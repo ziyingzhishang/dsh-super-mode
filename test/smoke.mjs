@@ -133,8 +133,13 @@ function testRules() {
   r0.source === "bundled" && r0.rules.length === 5 ? ok("无 rules.json → 内置 5 条") : fail("内置规则库");
   const hit = checkRules(s, { intent: "帮我排查一下这个 bug" });
   hit.mode === "record-only" && hit.rule === "R-READ" && hit.admitted === false ? ok("内置规则命中仍为 record-only") : fail(`内置命中 ${JSON.stringify(hit)}`);
-  checkRules(s, { intent: "xxx", requested: true }).admitted === true ? ok("explicit 放行") : fail("explicit");
-  checkRules(s, { intent: "今天天气怎么样" }).mode === "deny" ? ok("未命中 → deny") : fail("未命中 deny");
+  const ex = checkRules(s, { intent: "xxx", requested: true });
+  ex.admitted === true ? ok("explicit 放行") : fail("explicit");
+  !("rule" in ex) && !("source" in ex) ? ok("explicit 不返回 rule/source（不给 schema 塞 null）") : fail("explicit 返回了 null 字段");
+  const miss = checkRules(s, { intent: "今天天气怎么样" });
+  miss.mode === "deny" ? ok("未命中 → deny") : fail("未命中 deny");
+  !("rule" in miss) ? ok("deny 不返回 rule null") : fail("deny 返回了 rule null");
+  Object.values(checkRules(s, { intent: "排查" })).every((v) => v !== null) ? ok("返回值无 null（schema type 单一）") : fail("返回值含 null");
 
   writeFileSync(path.join(dir, "rules.json"), JSON.stringify({ rules: [{ id: "U-1", describe: "自定义", keywords: ["自定义词"] }] }));
   const r1 = s.loadRules();

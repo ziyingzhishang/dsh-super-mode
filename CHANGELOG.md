@@ -37,3 +37,7 @@
 
 ### 测试
 - 重写 `test/smoke.mjs`：清单/patch 守卫、工单状态机、attention 去重·老化·归档、规则库三级、摘要体积上限、工具注册与手册。
+
+### 修复
+- `rules_check` 顶层输出不再给 `rule` / `source` 塞 `null`：DSH 的 enforced JSON Schema 子集只认单标量 `type`，null 会触发 `must be a string`（历史会话里 rules_check 每次报错的根因）；无值即省略键。
+- `attention` 输出 schema 补声明 `summary`；清理工具描述与手册里已不存在的「面板」措辞。

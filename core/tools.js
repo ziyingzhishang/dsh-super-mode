@@ -73,7 +73,7 @@ export function buildTools(store) {
           title: { type: "string", description: "工单标题（open 必填）。" },
           request: { type: "string", description: "原始请求内容（open 填写）。" },
           authorization: { type: "string", description: "授权依据：explicit 或规则号（open 填写）。" },
-          sessionId: { type: "string", description: "关联会话 ID（缺省自动取调用会话，面板 L3 会话行 join 用）。" },
+          sessionId: { type: "string", description: "关联会话 ID（缺省自动取调用会话或关联工单 sessionId）。" },
           cwd: { type: "string", description: "关联工作区绝对路径（缺省自动取调用会话 cwd，供项目域隔离）。" },
           status: { type: "string", enum: ["open", "assigned", "working", "blocked", "done", "failed"], description: "按状态过滤（list 可选）。" },
           assignee: { type: "string", description: "执行者（assign 填写）。" },
@@ -130,7 +130,7 @@ export function buildTools(store) {
 
     attention: {
       name: "attention",
-      description: "人的关注面板登记/销账：需要人行动的时刻（decision 待决策 / review 待审阅 / help 求助 / approval 待批准）登记一条，解决后立即 clear 销账。面板只显示未销账项。",
+      description: "人的关注项登记/销账：需要人行动的时刻（decision 待决策 / review 待审阅 / help 求助 / approval 待批准）登记一条，解决后立即 clear 销账。默认列表只回活跃未销账项（>72h 老化不进默认列表，includeStale 可取回）。",
       parameters: {
         type: "object",
         additionalProperties: false,
@@ -153,6 +153,7 @@ export function buildTools(store) {
             ok: { type: "boolean" },
             item: { type: "object" },
             items: { type: "array", items: { type: "object" } },
+            summary: { type: "object" },
             error: { type: "string" },
           },
         },
