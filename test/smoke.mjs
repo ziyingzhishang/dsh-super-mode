@@ -18,7 +18,7 @@ const tmp = () => mkdtempSync(path.join(os.tmpdir(), "sam-smoke-"));
 function testManifest() {
   const pkg = JSON.parse(read("package.json"));
   pkg.name === "@ziyingzhishang/dsh-super-mode" ? ok("package name") : fail(`package name ${pkg.name}`);
-  pkg.version === "1.0.0" ? ok("version 1.0.0") : fail(`version ${pkg.version}`);
+  pkg.version === "1.0.1" ? ok("version 1.0.1") : fail(`version ${pkg.version}`);
   pkg.dsh?.bundle?.patch === "./cordis.patch.yml" ? ok("dsh.bundle.patch") : fail("dsh.bundle.patch");
   pkg.exports?.["./core"] === "./core/index.js" ? ok("exports ./core") : fail("exports ./core");
   !pkg.exports?.["."] && !pkg.exports?.["./client"] ? ok("无根导出/无 client 导出") : fail("多余导出");
@@ -172,6 +172,23 @@ async function testTools() {
   const lst = await tools.attention.execute({ action: "list" });
   lst.ok && lst.items.length === 1 && typeof lst.summary === "object" ? ok("attention list 带 summary") : fail("attention list");
   lst.summary.active === 1 ? ok("summary.active=1") : fail("summary.active");
+  const listText = tools.attention.output.render({ action: "list" }, lst).map((p) => p.text).join("\n");
+  listText.startsWith("关注 1 条：活跃 1 / 老化 0") && listText.includes('"question":"Q"')
+    ? ok("attention list 文本：摘要行 + 条目") : fail(`attention list 文本缺摘要: ${listText.slice(0, 80)}`);
+  const cleared = await tools.attention.execute({
+    action: "clear", id: lst.items[0].id, outcome: "decided", note: "用户确认", sessionRef: "s-1",
+  });
+  cleared.ok && cleared.item?.resolution?.action === "decided"
+    && cleared.item.resolution.note === "用户确认" && cleared.item.resolution.sessionRef === "s-1"
+    ? ok("attention clear 带 outcome/note/sessionRef 回执") : fail(`clear 回执 ${JSON.stringify(cleared.item?.resolution)}`);
+  const after = await tools.attention.execute({ action: "list" });
+  const afterText = tools.attention.output.render({ action: "list" }, after).map((p) => p.text).join("\n");
+  after.items.length === 0 && afterText.startsWith("关注 0 条：活跃 0 / 老化 0")
+    ? ok("销账后 list 文本归零") : fail("销账后 list 未归零");
+  await tools.attention.execute({ action: "add", kind: "help", question: "Q2" });
+  const l2 = await tools.attention.execute({ action: "list" });
+  const c2 = await tools.attention.execute({ action: "clear", id: l2.items[0].id });
+  c2.ok && c2.item?.resolution?.action === null ? ok("clear 不带回执仍兼容（字段 null）") : fail("无回执 clear 破坏");
 
   const rc = await tools.rules_check.execute({ intent: "排查问题" });
   rc.ok && rc.mode === "record-only" ? ok("rules_check 工具走内置规则") : fail("rules_check 工具");

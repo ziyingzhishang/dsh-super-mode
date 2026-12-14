@@ -46,6 +46,8 @@
 - **去重**：同 `kind` + 同 `question` + 同 `workitemId` 的未销账项，重复登记返回原条目，不占新号。
 - **老化**：> **72h** 未销账 → 不进默认列表（`attention list` 默认只回活跃项；`includeStale:true` 可取回，`mode_status` 里以 `stale` 计数呈现）。
 - **自动归档**：> **7 天** 未销账 → 记一条 `resolution.action = "stale-archive"` 回执后迁入 `archive/`，不再回列表。
+- **销账回执**：`attention clear` 可带 `outcome`（如 decided / verified / approved）、`note`、`sessionRef`，写入 `resolution.{action,note,sessionRef}`；不带则字段为 null。
+- **列表文本**：`attention list` 先给一行「关注 N 条：活跃 A / 老化 S（最老 D 天）」，再给条目 JSON。
 - **展示上限**：`mode_status` / `attention list` 的 `visible` 最多 **8** 条。
 - 常量：`lib/store.js` 的 `ATTENTION_POLICY = { staleHours: 72, autoArchiveDays: 7, maxVisible: 8 }`。
 

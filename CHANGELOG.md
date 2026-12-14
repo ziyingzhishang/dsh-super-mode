@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1 — 2026-12-14
+
+- `attention` clear 可带 `outcome` / `note` / `sessionRef`，写入 `resolution.{action,note,sessionRef}` 回执（此前 clear 后三字段恒为 null）。不带仍兼容。
+- `attention list` 的文本 render 改为「摘要一行 + 条目 JSON」：`关注 N 条：活跃 A / 老化 S（最老 D 天）` + items（此前 summary 只在返回数据里，模型看不到）。
+
 ## 1.0.0 — 2026-12-14
 
 首个独立仓版本（从 `default-workspace/packages/superagent-mode` 迁出，改名为 `@ziyingzhishang/dsh-super-mode`）。

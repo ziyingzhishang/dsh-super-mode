@@ -1,6 +1,6 @@
 {
   "name": "@ziyingzhishang/dsh-super-mode",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "超级智能体模式：进度可见、打扰分层、规则驱动、派工-执行闭环的 DSH agent preset（模式 / 执行器）",
   "type": "module",
   "license": "MIT",

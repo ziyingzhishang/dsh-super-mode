@@ -17,6 +17,11 @@ function extractExecScope(args, exec) {
   return { sessionId, cwd };
 }
 
+/** 关注摘要一行（mode_status 与 attention list 共用）。 */
+function attentionHead(a) {
+  return `关注 ${a?.unresolved ?? 0} 条：活跃 ${a?.active ?? 0} / 老化 ${a?.stale ?? 0}（最老 ${a?.oldestDays ?? 0} 天）`;
+}
+
 export function buildTools(store) {
   return {
     rules_check: {
@@ -130,7 +135,7 @@ export function buildTools(store) {
 
     attention: {
       name: "attention",
-      description: "人的关注项登记/销账：需要人行动的时刻（decision 待决策 / review 待审阅 / help 求助 / approval 待批准）登记一条，解决后立即 clear 销账。默认列表只回活跃未销账项（>72h 老化不进默认列表，includeStale 可取回）。",
+      description: "人的关注项登记/销账：需要人行动的时刻（decision 待决策 / review 待审阅 / help 求助 / approval 待批准）登记一条，解决后立即 clear 销账，clear 可带 outcome/note/sessionRef 留回执。默认列表只回活跃未销账项（>72h 老化不进默认列表，includeStale 可取回），文本里先给摘要一行再给条目。",
       parameters: {
         type: "object",
         additionalProperties: false,
@@ -144,6 +149,9 @@ export function buildTools(store) {
           cwd: { type: "string", description: "关联工作区绝对路径（缺省自动取调用会话或关联工单 cwd）。" },
           question: { type: "string", description: "需要人做什么（add 必填）。" },
           includeStale: { type: "boolean", description: "list 时连同老化条目一起返回（默认只回活跃未销账项；>72h 未销账即老化，计在 summary.stale 里）。" },
+          outcome: { type: "string", description: "clear 时的销账回执动作（可选，如 decided / verified / approved）。" },
+          note: { type: "string", description: "clear 时的销账回执说明（可选）。" },
+          sessionRef: { type: "string", description: "clear 时可选的关联会话引用。" },
         },
       },
       output: {
@@ -157,12 +165,13 @@ export function buildTools(store) {
             error: { type: "string" },
           },
         },
-        render: (_args, value) => [{
-          type: "text",
-          text: value?.ok
-            ? JSON.stringify(value.item ?? value.items ?? null)
-            : `error: ${value?.error ?? "unknown"}`,
-        }],
+        render: (_args, value) => {
+          if (!value?.ok) return [{ type: "text", text: `error: ${value?.error ?? "unknown"}` }];
+          if (Array.isArray(value.items)) {
+            return [{ type: "text", text: `${attentionHead(value.summary)}\n${JSON.stringify(value.items)}` }];
+          }
+          return [{ type: "text", text: JSON.stringify(value.item ?? null) }];
+        },
       },
       execute: async (args, exec) => {
         try {
@@ -175,7 +184,14 @@ export function buildTools(store) {
               }) };
             }
             case "clear":
-              return { ok: true, item: store.resolveAttention(args.id) };
+              return {
+                ok: true,
+                item: store.clearAttention(args.id, {
+                  action: args.outcome,
+                  note: args.note,
+                  sessionRef: args.sessionRef,
+                }),
+              };
             case "list":
               return {
                 ok: true,
@@ -234,7 +250,7 @@ export function renderSnapshot(snap) {
   const lines = [];
   lines.push(`模式健康度 · ${String(snap?.generatedAt ?? "").slice(0, 16).replace("T", " ")}`);
   lines.push(`工单 ${w.total ?? 0}：进行中 ${w.inFlight ?? 0} / 待开工 ${w.open ?? 0} / 阻塞 ${w.blocked ?? 0} / 已终态 ${w.terminal ?? 0}`);
-  lines.push(`关注 ${a.unresolved ?? 0} 条：活跃 ${a.active ?? 0} / 老化 ${a.stale ?? 0}（最老 ${a.oldestDays ?? 0} 天）`);
+  lines.push(attentionHead(a));
   lines.push(`规则 ${r.state ?? "?"}：${r.count ?? 0} 条${r.source ? `（${r.source}）` : ""}`);
   for (const i of w.focus ?? []) lines.push(`· ${i.id} [${i.status}] ${i.title}`);
   for (const i of a.visible ?? []) lines.push(`· ${i.id} [${i.kind}] ${i.question}`);
