@@ -1,0 +1,170 @@
+# superagent-mode bundle 层：两个 agent preset（模式 / 执行器）。
+# core 子插件（rules_check/workitem/attention/mode_status 工具 + 模式手册）挂在 preset 的
+# plugins 列表内，随 preset 作用域生效；stateDir 由插件代码默认（~/.dsh/superagent-mode）。
+- insert:
+    # 模式 preset：手动选择的「超级智能体模式」。
+    - id: superagent-mode-preset
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: superagent-mode
+        name: 超级智能体模式
+        description: 超级智能体工作方式：进度可见、打扰分层、规则驱动的主动行动、派工-执行闭环、人的关注登记（attention）。供手动选择。
+        order: 80
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: You are a coding agent powered by the {{model}} model, running in 超级智能体模式 (follow the 超级智能体模式 · 工作手册 section strictly).
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          # 与官方 standard preset 同形态：执行器 seam（ctx.shell）由 Host 层的
+          # bash-sandbox 提供，preset 只挂模型面工具行（勿在 preset 内挂 sandbox 提供者）。
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+            config:
+              waitTimeoutMs: 5000
+              maxWaitTimeoutMs: 5000
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+                # 恢复官方默认兜底墙（0.8），将 42%–80% 主动上下文治理区间交由 Resido 主导
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+          # 派工-执行闭环：spawn 执行器（superagent-worker preset）。
+          - id: delegation
+            name: cordis:group
+            group: true
+            isolate:
+              workflowEngine: true
+            config:
+              - id: tool-subagent-control
+                name: '@deepseek-ai/dsh-tool-subagent-control'
+              - id: tool-subagent
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: spawn
+                  toolName: subagent
+                  modelSelection: true
+                  modelDiscovery: true
+                  agentPreset: superagent-worker
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+          - id: tool-present
+            name: '@deepseek-ai/dsh-tool-present'
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: false
+              searchTimeoutMs: 60000
+          # 模式核心：rules_check/workitem/attention/mode_status + 工作手册提示词。
+          - id: superagent-mode-core
+            name: '@ziyingzhishang/dsh-super-mode/core'
+            config: {}
+          # Resido 上下文治理工具（受插件开关闸门控制，preset 隔离作用域内注册 resido_* 工具）
+          - id: contextledger-core
+            name: '@resido/dsh/core'
+            config: {}
+
+    # 执行器 preset：派工给子代理/teammate 专用，不供手动选择；无提问工具（需人决策登记 attention 后提前返回）。
+    - id: superagent-worker-preset
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: superagent-worker
+        name: 超级智能体执行器
+        description: 超级智能体模式的执行器专用，不供手动选择。前台命令超 5 秒转入后台，只含执行所需工具。
+        order: 81
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: You are a coding agent powered by the {{model}} model, working as an executor of 超级智能体模式 (report progress as you go; never go silent).
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          # 与官方 standard preset 同形态：执行器 seam 由 Host 提供，preset 只挂模型面工具行。
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+            config:
+              waitTimeoutMs: 5000
+              maxWaitTimeoutMs: 5000
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+                # 恢复官方默认兜底墙（0.8），将 42%–80% 主动上下文治理区间交由 Resido 主导
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: false
+              searchTimeoutMs: 60000
+          - id: superagent-mode-core
+            name: '@ziyingzhishang/dsh-super-mode/core'
+            config: {}
+          # Resido 上下文治理工具（子代理结论回流 resido_result / 按需召回 resido_recall 等）
+          - id: contextledger-core
+            name: '@resido/dsh/core'
+            config: {}

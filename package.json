@@ -1,0 +1,23 @@
+{
+  "name": "@ziyingzhishang/dsh-super-mode",
+  "version": "1.0.0",
+  "description": "超级智能体模式：进度可见、打扰分层、规则驱动、派工-执行闭环的 DSH agent preset（模式 / 执行器）",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ziyingzhishang/dsh-super-mode.git"
+  },
+  "homepage": "https://github.com/ziyingzhishang/dsh-super-mode#readme",
+  "keywords": ["dsh", "dsh-plugin", "agent-preset", "super-agent"],
+  "exports": {
+    "./core": "./core/index.js"
+  },
+  "files": ["core/", "lib/", "test/", "cordis.patch.yml", "README.md", "CHANGELOG.md"],
+  "scripts": {
+    "test": "node test/smoke.mjs"
+  },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" }
+  }
+}
