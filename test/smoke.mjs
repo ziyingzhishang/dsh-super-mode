@@ -1,5 +1,5 @@
 /** 自包含冒烟测试：node test/smoke.mjs（无依赖，不碰真实状态库）。 */
-import { readFileSync, existsSync, mkdtempSync, readdirSync, writeFileSync, rmSync } from "node:fs";
+import { readFileSync, existsSync, mkdtempSync, readdirSync, writeFileSync, rmSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createStore, ATTENTION_POLICY } from "../lib/store.js";
@@ -88,10 +88,12 @@ function testAttentionLifecycle() {
   c.id !== a.id ? ok("不同 kind 不去重") : fail("kind 不同也被去重");
   const d = s.addAttention({ kind: "decision", question: "另一个问题" });
   d.id !== a.id ? ok("不同 question 不去重") : fail("question 不同也被去重");
-  ATTENTION_POLICY.staleHours === 72 && ATTENTION_POLICY.autoArchiveDays === 7 && ATTENTION_POLICY.maxVisible === 8
-    ? ok("ATTENTION_POLICY 72h/7d/8") : fail("ATTENTION_POLICY 异常");
+  ATTENTION_POLICY.staleHours === 72 && ATTENTION_POLICY.autoArchiveDays === false
+    && ATTENTION_POLICY.manualArchiveDays === 7 && ATTENTION_POLICY.maxVisible === 8
+    ? ok("ATTENTION_POLICY 72h / 自动归档关闭 / 手工阈值 7d / 8")
+    : fail("ATTENTION_POLICY 异常");
 
-  // 手工把一条改老：80h → 老化（不默认出现，includeStale 可回）；8 天 → 自动归档
+  // 手工把两条改老：80h → 老化；8 天 → 仍必须保留，读操作不得自动归档。
   const raw = JSON.parse(readFileSync(path.join(dir, "attention.json"), "utf8"));
   const old = raw.items.find((i) => i.id === c.id);
   old.createdAt = new Date(Date.now() - 80 * 3600 * 1000).toISOString();
@@ -99,15 +101,32 @@ function testAttentionLifecycle() {
   veryOld.createdAt = new Date(Date.now() - 8 * 24 * 3600 * 1000).toISOString();
   writeFileSync(path.join(dir, "attention.json"), JSON.stringify(raw, null, 2));
 
-  const active = s.listAttention();
-  active.map((i) => i.id).includes(c.id) ? fail("老化条目仍出现在默认列表") : ok("老化(>72h)不进默认列表");
-  active.length === 1 ? ok("默认只剩活跃 1 条") : fail(`默认活跃数 ${active.length}`);
-  s.listAttention({ includeStale: true }).length === 3 ? ok("includeStale 可回老化条目") : fail("includeStale");
+  const listed = s.listAttention();
+  listed.map((i) => i.id).includes(c.id) && listed.map((i) => i.id).includes(d.id)
+    ? ok("默认列表不隐藏老化条目") : fail("默认列表仍隐藏老化条目");
+  listed.length === 3 ? ok("默认列表含全部 3 条未销账") : fail(`默认未销账数 ${listed.length}`);
   const sum0 = s.attentionSummary();
   sum0.active === 1 && sum0.stale === 2 ? ok("summary active=1 stale=2") : fail(`summary ${JSON.stringify(sum0)}`);
 
+  const before = readFileSync(path.join(dir, "attention.json"), "utf8");
+  const mtimeBefore = statSync(path.join(dir, "attention.json")).mtimeMs;
+  const snapStable = s.snapshot();
+  s.snapshot();
+  readFileSync(path.join(dir, "attention.json"), "utf8") === before
+    && statSync(path.join(dir, "attention.json")).mtimeMs === mtimeBefore
+    && !existsSync(path.join(dir, "archive"))
+    ? ok("mode_status/snapshot 读操作不写 attention、不建 archive")
+    : fail("snapshot 读操作改动了 attention/archive");
+  const snapText = renderSnapshot(snapStable);
+  snapStable.attention.stale === 2 && snapStable.attention.unresolved === 3
+    && snapStable.attention.visible.some((i) => i.id === c.id && i.aging === true)
+    && snapStable.attention.visible.some((i) => i.id === d.id && i.aging === true)
+    && snapText.includes(c.id) && snapText.includes(d.id)
+    ? ok("老化项在 mode_status 摘要与文本中可见")
+    : fail("老化项仍被 mode_status 隐藏");
+
   const arch = s.archiveStaleAttention({});
-  arch.archived === 1 && arch.ids[0] === d.id ? ok(">7d 未销账自动归档 1 条") : fail(`archive ${JSON.stringify(arch)}`);
+  arch.archived === 1 && arch.ids[0] === d.id ? ok("仅显式手工归档 >7d 的 1 条") : fail(`archive ${JSON.stringify(arch)}`);
   const files = readdirSync(path.join(dir, "archive"));
   files.some((f) => /^attention-\d{4}-\d{2}\.json$/.test(f)) ? ok("归档文件按月落盘") : fail("无归档文件");
   const arc = JSON.parse(readFileSync(path.join(dir, "archive", files.find((f) => f.startsWith("attention-"))), "utf8"));
@@ -122,6 +141,17 @@ function testAttentionLifecycle() {
   snap.workitems.focus.length <= ATTENTION_POLICY.maxVisible ? ok("focus ≤ 8") : fail("focus 超 8");
   snap.attention.visible.length <= ATTENTION_POLICY.maxVisible ? ok("attention.visible ≤ 8") : fail("visible 超 8");
   JSON.stringify(snap).length < 4000 ? ok(`snapshot 体积有界 (${JSON.stringify(snap).length})`) : fail("snapshot 过大");
+
+  // 超过 8 条时必须显式给出被折叠数量与 IDs，不能用“前 8 条”静默隐藏。
+  for (let i = 0; i < 10; i++) s.addAttention({ kind: "help", question: `折叠测试 ${i}` });
+  const manySnap = s.snapshot();
+  const hidden = manySnap.attention.hidden;
+  const visibleIds = new Set(manySnap.attention.visible.map((i) => i.id));
+  hidden?.count === 4 && hidden.ids.length === 4 && hidden.ids.every((id) => !visibleIds.has(id))
+    ? ok("摘要折叠 4 条时给出数量+全部 IDs") : fail(`折叠元数据 ${JSON.stringify(hidden)}`);
+  const manyText = renderSnapshot(manySnap);
+  manyText.includes(`还有 ${hidden?.count} 条`) && hidden.ids.every((id) => manyText.includes(id))
+    ? ok("mode_status 文本列出折叠数量+IDs") : fail("mode_status 文本静默折叠");
   rmSync(dir, { recursive: true, force: true });
 }
 

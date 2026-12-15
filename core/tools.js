@@ -135,7 +135,7 @@ export function buildTools(store) {
 
     attention: {
       name: "attention",
-      description: "人的关注项登记/销账：需要人行动的时刻（decision 待决策 / review 待审阅 / help 求助 / approval 待批准）登记一条，解决后立即 clear 销账，clear 可带 outcome/note/sessionRef 留回执。默认列表只回活跃未销账项（>72h 老化不进默认列表，includeStale 可取回），文本里先给摘要一行再给条目。",
+      description: "人的关注项登记/销账：需要人行动的时刻（decision 待决策 / review 待审阅 / help 求助 / approval 待批准）登记一条，解决后立即 clear 销账，clear 可带 outcome/note/sessionRef 留回执。默认列表返回全部未销账项（>72h 仍标 aging 且不会自动归档），文本里先给摘要一行再给条目。",
       parameters: {
         type: "object",
         additionalProperties: false,
@@ -148,7 +148,7 @@ export function buildTools(store) {
           sessionId: { type: "string", description: "关联会话 ID（缺省自动取调用会话或关联工单 sessionId）。" },
           cwd: { type: "string", description: "关联工作区绝对路径（缺省自动取调用会话或关联工单 cwd）。" },
           question: { type: "string", description: "需要人做什么（add 必填）。" },
-          includeStale: { type: "boolean", description: "list 时连同老化条目一起返回（默认只回活跃未销账项；>72h 未销账即老化，计在 summary.stale 里）。" },
+          includeStale: { type: "boolean", description: "list 时可显式传 false 筛掉 >72h 老化项；默认 true，全部未销账项都可见。" },
           outcome: { type: "string", description: "clear 时的销账回执动作（可选，如 decided / verified / approved）。" },
           note: { type: "string", description: "clear 时的销账回执说明（可选）。" },
           sessionRef: { type: "string", description: "clear 时可选的关联会话引用。" },
@@ -195,7 +195,7 @@ export function buildTools(store) {
             case "list":
               return {
                 ok: true,
-                items: store.listAttention({ includeStale: args.includeStale === true }),
+                items: store.listAttention({ includeStale: args.includeStale !== false }),
                 summary: store.attentionSummary(),
               };
             default:
@@ -254,5 +254,8 @@ export function renderSnapshot(snap) {
   lines.push(`规则 ${r.state ?? "?"}：${r.count ?? 0} 条${r.source ? `（${r.source}）` : ""}`);
   for (const i of w.focus ?? []) lines.push(`· ${i.id} [${i.status}] ${i.title}`);
   for (const i of a.visible ?? []) lines.push(`· ${i.id} [${i.kind}] ${i.question}`);
+  if ((a.hidden?.count ?? 0) > 0) {
+    lines.push(`· 还有 ${a.hidden.count} 条未展示：${(a.hidden.ids ?? []).join(", ")}`);
+  }
   return lines.join("\n");
 }
