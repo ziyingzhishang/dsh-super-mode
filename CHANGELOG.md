@@ -1,8 +1,78 @@
 # Changelog
 
-## Unreleased — v1.0.2 Phase2（2026-12-15）
+## 1.0.2 — 2026-12-15
 
-### 写入合同：done / fail / clear
+### Phase10 — 工作项 dock 的亮/暗主题与单行悬浮折叠态
+- `client.js` 的 dock 调色板现同时定义亮色与暗色 token，并跟随宿主设置 `body[data-ds-dark-theme]` 切换 `.sam-panel` 的 `color-scheme`；覆盖面板外壳、标题、状态图标、展开详情、验收表单的 label/textarea/accept/reject，以及折叠态的阴影和图标。面板不引入自己的主题开关或主题持久化。
+- 标题行新增带 `aria-expanded` / `aria-controls="sam-panel-body"` 的折叠按钮：折叠后面板收成 42px 单行，与 composer 同宽同中心；下边沿保持展开态的原始位置，折叠行随底部锚定的 composer 下移而不遮挡输入框。折叠规则移除负 `margin-bottom`，恢复常规堆叠间距；主体、拖拽柄与反馈条隐藏，620px 及以下隐藏计数。折叠偏好以 `superagent-mode:sam-panel-collapsed.v1` 跨刷新保存；同一次挂载内折叠再展开保留已打开的记录与钉住的顶边高度，刷新后重新展开则清除偏好并回到内容自适应高度。
+- 扩展 `tools/verify-workitem-dock.mjs`：在真实 `client.js` 渲染中通过宿主属性切换亮/暗主题，读取面板、标题、详情、主操作与验收表单的计算颜色，并核对两种主题下 19 组主要文案/控件 token 的对比度不低于 4.5:1；在六档宽度下验证折叠态的 42px 单行、无滚动溢出、与 composer 的宽度/中心、折叠前后底边偏差 ≤ 0.5px、保留非负堆叠间距且无重叠、折叠保留展开态、跨刷新折叠与重新展开恢复自动高度。动态 CDP 审计现为 64 项，报告同步输出 `docs/ui-workitem-dock-report.json`。
+- 双语文档同步主题钩子、对比度覆盖范围、折叠状态字段与偏好键，并链接 64 项动态审计报告；`npm run verify:ui` 的说明改为六视口与主题/折叠审计。既有双语效果图已按当前 `client.js` 重渲染以纳入折叠控件，截图仍只使用合成数据。
+
+### Phase9 — 工作项 dock 的紧凑行、宽度对齐、持久化高度与状态动效
+- 已验收／旧记录改为 34px 紧凑行，旧记录「不可验收」的说明移入展开态；活动行仍保留完整标题与摘要。展开时钉住面板顶边，新增内容只增加 `.sam-body` 的内部滚动高度，不会把面板向上推；最后一行收起后解除顶边锁定，恢复展开前的有效高度（未手动设高时即内容自适应）。归档分组展开同样先钉住当前高度。
+- 新增顶部拖拽柄：指针拖动或键盘（方向键、Home/End）调整高度，双击重置。手动高度以 `superagent-mode:sam-panel-height.v1` 写入 `localStorage` 并跨刷新保留；可见高度上限为会话滚动区高度的一半，窗口变矮时按新上限收紧但保留偏好值。容器或 composer 卡片尺寸变化时用 `ResizeObserver` 重算上限与对齐。
+- dock 宽度与中心跟随 composer 卡片，覆盖 1440–320px 的六档宽度。「进行中」状态图标以 1.6s 线性无限旋转，`prefers-reduced-motion: reduce` 时静止；展开仍会播放短入场动画。DOM 激活后才挂载几何管理，裁切与滚动均使用 dynamic 实测而非固定像素。
+- 新增 `tools/verify-workitem-dock.mjs`：用 chrome-headless-shell + CDP 在真实 `client.js` 与宿主变体 harness 上执行鼠标拖拽、点击、滚动、刷新、媒体查询等交互，验证六档宽度对齐、34px 行高、旧记录说明展开才见、顶边固定与内部滚动、拖拽持久化与 50% 上限、动效及 reduced-motion，并输出 `docs/ui-workitem-dock-report.json`；`tools/verify-ui-layout.mjs` 的既有五视口 37 项回归保持通过。`tools/` 纳入发布清单，`npm run verify:ui` 顺序运行两份审计；`test/smoke.mjs` 校验命令与文件。
+- `test/client.mjs` 与 `tools/ui-cdp.mjs` 扩展宿主 DOM 变体、紧凑归档行、说明移入展开态、拖拽与持久化接线、键盘/双击重置及动效样式断言。同步更新双语文档与面板效果图；效果图脚本在展开后通过拖柄双击复位为内容自适应，并按 `.sam-body` 的真实 `scrollHeight` 校验无内部裁切，再做动态视口适配。`npm test` 全量通过。
+
+### Phase8 — 验收意见改为选填（对齐 SAM UI 原型）
+- `/sam-review` 的语法改为 `<工单 id> <accepted|rejected> <revision> [备注]`：备注可省略或只含空白，统一归一化为 `note: ""`；前三个参数、revision 冲突与资格校验保持不变。
+- `recordAcceptance()` 允许省略或空备注；显式传入非字符串仍拒绝。`client.js` 的验收表单文案改为「验收意见（选填）」，空意见不再禁用「通过／不通过」，提交桥接不再追加尾随空格；归档记录没有意见时显示「未填写验收意见。」（英文对应文案同步）。
+- 同步 README、双语技术参考、CHANGELOG 与中英文效果图：更新 `/sam-review` 语法、可选备注和空意见展示，并把中文 README 的按钮名与当前面板统一为「通过／不通过」。
+- 扩展 `test/acceptance.mjs` 与 `test/client.mjs`：覆盖无备注解析与格式化、store 省略备注和非字符串拒绝、宿主命令省略备注写入、空备注表单提交、提交桥接不追加尾随参数及归档空意见展示；`npm test` 全量通过。
+
+### Phase7 — 人工验收写回（取代 Phase6 的“只读面板”边界）
+- 新增仅宿主人类命令入口 `/sam-review <工单 id> <accepted|rejected> <revision> <备注>`（`core/acceptance-command.js`；Phase8 起备注改为选填），不走模型工具往返。命令校验当前 revision、`done` 状态及可验收的结构化回执后调用 `recordAcceptance()`，以 `byType:"user"`、`by:"local-user"` 和宿主 `commandId` 落账；缺少 `commandId` 或任何校验失败都不改数据。
+- 命令成功后通过 host `appendPluginRecord` 刷新 owner 会话的 `samWorkitems` 投影；账本写入成功但投影发布失败时明确回报「已记录，但当前会话投影未刷新」。不新增验收型 agent 工具，不改工单状态机。
+- 在 `peerDependencies` 声明可选宿主 `@deepseek-ai/dsh-session-store`：未声明时 DSH 的 linked-import 运行时不会把宿主的 session-store 暴露给该包，导致 `appendPluginRecord` 的 bare import 失败、验收记录成功却报 `unavailable`。并修正失败提示，不再声称重载会补写缺失的投影记录。
+- `client.js` 的 `SamWorkitemDock` 为当前会话中 `done` 且回执结构有效的工作项提供验收备注（Phase8 起选填）、**Accept** / **Reject** 和绑定的 revision；调用 `remote.commands.execute(sessionId, "/sam-review …")`，提交中禁用重复操作，失败保留备注并内联显示宿主错误。写入后重新投影可显示 `acceptance`；revision 变化后仍标 stale。
+- 修复写回后的 dock 状态文案：折叠标题和展开标题原先把所有 `done` 固定写成「未验证」，即使验收投影已更新；现在直接显示当前 revision 的验收结果（通过／未通过／过期／旧记录未验证），避免摘要已更新而工单行仍看似未验收。
+- README、双语技术参考与四张架构／流程图 SVG 同步为“面板提交宿主命令”的边界。四张 PNG 由 chrome-headless-shell CDP 动态测量 `scrollHeight` 后重渲染；工作项面板的英文／中文效果图也随验收表单重渲染。修正架构图第 3 节标题与说明的边界重叠，并补上 `/sam-review` 命令和第 3 节的本地化标题。
+- 新增 `test/acceptance.mjs` 并扩展 `test/client.mjs`：覆盖命令解析、备注／revision／资格校验、人工来源与 `commandId` 持久化、owner 投影刷新、发布失败提示，以及 dock 的资格门控、提交路径、失败留稿；`npm test` 全量通过。
+
+### Phase6 — SAM 工作项投影与只读面板
+- 两个 superagent preset 都不再挂载 `@deepseek-ai/dsh-tool-todo`；`workitem` 成为这些 preset 唯一的任务对象，原生 Todo 仍留给挂载它的宿主 preset。
+- 新增会话投影 `samWorkitems`（`stateVersion: 2`）：只折叠 owner 会话的 `workitem` 工具结果与 `plugin:super-mode/sam-workitem` 记录，按 revision 去重，过滤其他会话与坏记录；`pending` 只留在内部，不进入 `wire.view()`／摘要。旧版字符串 `result` 在 projection 层归一化为 `{summary, legacy: true}` 并标 `verification.state: "legacy-unverified"`，因此含旧结果的会话不再被 schema 拒绝；历史 jsonl 与 store 原语义不变。stateVersion 提升使旧缓存回退重折。
+- 跨会话成功写入通过宿主正式 API `appendPluginRecord` 发布到 owner 会话；缺失或发布失败只记警告，不把成功的账本写入改成工具失败。
+- 新增 Web `client.js` 与 `dsh.client` 元数据：在 `conversation.input.dock` 注册双语只读 `SamWorkitemDock`，折叠显示状态、进度、证据快照、独立验收与模型自报。done 仍标 unverified；没有验收操作、写入按钮或宿主路由。`recordAcceptance()` 仍没有可信宿主入口。
+- 修正 Web 客户端入口注册：`dsh-client-modules` 只扫描活动包根 Loader 条目的 `dsh.client`，因此新增无行为的 Host 根插件 `index.js`，由 `cordis.patch.yml` 插入 `@ziyingzhishang/dsh-super-mode` 包根条目激活扫描；`exports["."]` 与 `files` 一并声明。此前只声明 `dsh.client` 而未激活根条目，`client.js` 不会进入 Web boot manifest，只读面板无法注册。
+- README、双语技术参考与架构／流程图同步：删除「没有 UI」「Todo 独立于 SAM」等过时说法，改为工作项投影与只读面板的边界。
+- 新增 `test/projection.mjs` 与 `test/client.mjs`，`npm test` 全量通过；`smoke.mjs` 增补 preset 无 Todo 工具、client 导出与打包清单断言。
+
+### 双语入口、运行文案与文档资产
+- 重写 [README.md](README.md) 与新增 [README.zh-CN.md](README.zh-CN.md)：以「先读三句话」说明 advisory / 回执 / 单用户边界，用组件架构图、运行流程图与五步循环讲清运作方式，并补安装、locale、适用性、校验命令与文档导航。`verify --state` 与 `workitem list` 明确移出主循环，标为只读诊断 / 查询；`blocked` 注明为 store 状态而非公开 action。
+- 新增 [技术参考](docs/reference.md) 与[中文技术参考](docs/reference.zh-CN.md)，保留状态库、schema、授权、attention、事件链、事务、写入合同与已知限制的完整契约。
+- 新增中英文[架构图](docs/architecture.svg)（[中文](docs/architecture.zh-CN.svg)）与[运行流程图](docs/flow.svg)（[中文](docs/flow.zh-CN.svg)），明确 preset、core 治理工具、本地账本与只读工作项面板的边界；另附三张合成数据效果图：[mode_status 英文](docs/effect-mode-status.en.png)、[mode_status 中文](docs/effect-mode-status.zh-CN.png)、[workitem done 回执](docs/effect-workitem-receipt.en.png)。效果图不是真实账号截图。
+- `core` 新增运行时 locale（`zh` / `en`）：优先显式 `config.locale`，其次 DSH 宿主语言偏好、操作系统 locale、英文；工具描述与《工作手册》支持英文，中文行为保持默认。包元数据通过 `locale/en.json`、`locale/zh.json` 提供双语 title/description，并加入 `exports` / `files` 打包清单。
+
+### Phase3 — 授权契约与 advisory 措辞
+- `workitem.open` 的 `authorization` 改为结构化对象并删除默认值：`explicit` 必须有用户原话 `quote`（可选 `ref:{sessionId,messageId}`）；`rule` 必须带 `ruleId` / `rulesVersion` / `decisionId`，且 decision 必须存在、是 `record-only` 并完全匹配。所有新授权的 `verified` 恒为 `false`，标 `declaredBy:"agent-self-report"`——本地自证不是宿主已核验。
+- 旧字符串授权只读兼容为 `basis:"legacy"`、`legacy:"explicit"`、`state:"legacy-unverified"`；新写入直接用字符串会被拒绝。
+- `rules_check` 输出 `enforced:false`、`verified:false`、`selfReported:true`；`requested:true` 无 quote 返回 `needs_human`，规则命中只到 `record-only`，不宣称已批准。工具说明与手册改为 advisory（不拦截宿主写入）。
+- 新增 `rule-decisions.json`：每次 `rules_check` 都落一条 `RD-n` 决定记录并追加 `rules.check` 事件；输出带 `decisionId` / `rulesVersion`（命中还带 `ruleId`）。记录失败返回 `decisionRecorded:false`，绝不伪造 decisionId。rule 授权引用本地决定记录，仍不等于用户批准。
+
+### Phase4 — schema 握手、路径解析与公共读面
+- 新增 `lib/schema.js`：`SCHEMA_VERSION = 2`；两个主 JSON 顶层写 `schemaVersion`；缺省或 1 只读兼容，未知/非法 major 明确报错，不 fail-soft 成空。
+- `core/contract.js` 导出 `getPublicSnapshot()`（纯读、不建目录、无全量正文）与 `SNAPSHOT_API_VERSION = "1"`；`core/paths.js` 单一路径实现：显式 `stateDir` > `SUPERAGENT_MODE_DIR` > `DSH_HOME/superagent-mode` > `~/.dsh/superagent-mode`。两个 env 冲突时 `mode_status` 显示 warning；新目录权限 0700。
+- `mode_status` 增加 `schemaVersion`、解析后的 `stateDir`、`paused（只读）`、路径警告、状态摘要对账结果。README 新增 Validity/适用性、跨仓读面合同与真门禁边界；package 声明可选 peer `@resido/dsh`。
+
+### Phase5 — 状态对账、写事务与只读护栏
+- 每条新事件嵌入写入后的主状态摘要（`stateDigest`: 逐文件 SHA-256、字节数与计数），覆盖 `workitems.json`、`attention.json`、`rule-decisions.json` 与 `archive/*.json`。`verify --state` 在链校验之后逐文件对账：`anchored` / `state_mismatch`（列差异）/ `state_unanchored` / `events_invalid` / `transaction_pending` / `empty`；`--json` 可机读。旧链缺摘要需要 bootstrap 追加 `state.checkpoint`，不假装已核对。
+- 新增 `lib/txn.js`：每次写先备份全部主状态与 `events.jsonl`，改写完落 `COMMITTED` 后清理；业务异常立即回滚，提交前崩溃由下一次写先恢复旧镜像（并删掉该事务新建的状态/归档文件）。`verify --state` 遇到未决事务只报告，不擅自恢复。
+- 写入闸门：状态摘要与最新事件不一致时拒绝写；`SUPERAGENT_MODE_READ_ONLY=1` 动态拦截所有 SAM 状态写入口（工单/关注项/规则决定/归档/bootstrap），`mode_status` 显示 `paused`，读面仍可用。它**不能**阻止宿主的 `write` / `bash`。
+- `mode_status` 保留 unverified / legacy-unverified / unresolved aging 与事件链状态，并新增 schema、stateDir、摘要对账输出。README 更新事务/摘要验证边界，替换原「状态与事件不是同一事务」的已知限制。
+
+### 测试（Phase3–5 新增 4 类 + 全量回归）
+- 新增授权契约用例：无 authorization、旧 string 禁止新写、explicit 缺 quote、未知 basis、rule 的 decisionId / ruleId / rulesVersion 不匹配均拒绝；explicit 存 quote/ref 且 verified:false；规则命中落 decision 记录且 rule 授权可引用；旧 string 只读映射 legacy-unverified。
+- 新增 schema 与状态摘要用例：顶层 schemaVersion、未知 major 可见拒绝、公共快照字段与纯读、`verify --state --json` anchored / state_mismatch 退出码与差异文件、摘要不一致时写入拒绝。
+- 新增 PathResolution：四层优先级与 env 冲突 warning。
+- 新增 read-only：9 类写入口全部拒绝、状态与事件零变化、`mode_status` 与公共快照显示 paused、读路径仍可用。
+- 新增 txn recovery：未决事务下 verify 只读报 pending、下一次写先回滚并删新建归档文件、失败写回滚清除事务目录、恢复后链/摘要一致且新写入落地。
+- `npm test` 全量通过（含既有 Phase1/2 的事件链、并发、revision、写入合同与 CLI 用例）。
+
+### Phase2 — 写入合同（2026-12-15）
+
+#### 写入合同：done / fail / clear
 - `done` 必须提交结构化 `result`：非空 `summary`，以及至少一个 `artifacts[]`（路径引用的存在性会核对，可选 sha256 比对）、`checks[]`（command + exitCode + evidence）或 `references[]`。空 result / 无 evidence 报错且不写入（关闭 F-TRACE-4、F-CTRL-4）。
 - `done` 必须有 `cwd`（优先取入参，其次 exec scope；拿不到就拒绝，不编造）；`assign` 必须带 `assignee`（关闭 F-TRACE-5 的新写入部分，旧数据只标缺口）。
 - `fail` 必须带 `reason`，只写 `reason` 字段、不再写入 `result`（关闭 F-CTRL-4）。
@@ -13,16 +83,16 @@
 - `listWorkitems()` 返回数组上的 `quality` 计数（cwd 覆盖率、assignee 覆盖率、unverified/legacy/accepted/stale 数、未验收 done 数），`mode_status` 增加一行质量摘要；`snapshot().workitems.quality` 同源（cwd 与 assignee 覆盖为 F-TRACE-5 的度量）。
 - **未关闭（按计划留待后续）**：authorization 结构（F-TRACE-3 / F-HUM-5 等）不属于本步；acceptance 的「证明来自用户/宿主」需要宿主通路，本步不宣称已具备。
 
-### 测试
+#### 测试
 - `test/smoke.mjs` 新增 Phase2 写入合同用例：空 done / 无 evidence / 无 cwd 拒绝且不改 revision、结构化回执与哈希核对、fail 必填 reason 且不能写 result、assign 缺 assignee 拒绝、acceptance 只能 `user|host` 且 stale 可识别、clear 缺字段拒绝与 at/source/quote 持久化、旧记录只读 `legacy-unverified` 与 quality 统计。`npm test` 全绿。
 
-## Unreleased — v1.0.2 Phase1（2026-12-15）
+### Phase1 — 事件链与写一致性（2026-12-15）
 
-### Phase0：先停掉静默吞数据
+#### Phase0：先停掉静默吞数据
 - 停用 `snapshot()` 的自动 stale 归档；`attention` 默认列表恢复包含 >72h 未销账项（仍标 `aging`，`mode_status` 单列 `stale` 计数并给出折叠 IDs）。旧 `stale-archive` 不会被自动复活；后续需人工逐条确认（关闭 F-HUM-3 / F-HUM-4 的默认隐藏部分）。
 - 读写路径均无自动归档副作用；`archiveStaleAttention()` 保留为显式管理 API。
 
-### Phase1：events.jsonl 哈希链 + 写锁 + revision
+#### Phase1：events.jsonl 哈希链 + 写锁 + revision
 - 新增 `lib/eventlog.js`：`events.jsonl` 追加式事件，canonical JSON + SHA-256 + `prevHash` 链；内容篡改、删行、插入重复行、重排都能 `verify` 并报第一条损坏的物理行号（F-TRACE-2 / F-CTRL-8）。
 - 新增 `.state.lock` 目录锁：`seq` 分配、状态写入、事件追加跨进程串行；两进程并发 40 写的测试无丢失、无重复 seq（F-CTRL-7）。
 - `workitem.revision` 每次迁移 +1；`workitem` 工具的 assign/progress/done/fail 必填 `expectedRevision`，过期或缺失时拒绝且不改数据（F-CTRL-7）。这是写冲突保护，不是身份授权。
@@ -31,7 +101,7 @@
 - 新增 `HISTORY-GAPS.md`：承认 WI-1..199 共 199 条永久缺失，旧数据无事件级 before/after。
 - README 写明验证边界：无外部锚点时是可被重算的有限 tamper-evident，不宣称防篡改；并记录状态与事件分两步写在崩溃/IO 错误下可能出现的间隙。
 
-### 测试
+#### 测试
 - `test/smoke.mjs` 增加事件链、篡改/删行/插行/重排、读路径零副作用、两进程并发写、revision 冲突、CLI verify/bootstrap 的回归用例。`npm test` 全绿。
 
 ## 1.0.1 — 2026-12-14

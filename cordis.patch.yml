@@ -1,7 +1,11 @@
-# superagent-mode bundle 层：两个 agent preset（模式 / 执行器）。
+# superagent-mode bundle 层：启用 UI 扫描的包根条目 + 两个 agent preset（模式 / 执行器）。
 # core 子插件（rules_check/workitem/attention/mode_status 工具 + 模式手册）挂在 preset 的
 # plugins 列表内，随 preset 作用域生效；stateDir 由插件代码默认（~/.dsh/superagent-mode）。
 - insert:
+    # UI 的 Host 半：dsh-client-modules 只扫描活动 Loader 条目的 dsh.client。
+    # 这个无行为包根条目让 client.js 进入 Web boot manifest；缺它则面板不会注册。
+    - id: superagent-mode-ui
+      name: '@ziyingzhishang/dsh-super-mode'
     # 模式 preset：手动选择的「超级智能体模式」。
     - id: superagent-mode-preset
       name: '@deepseek-ai/dsh-agent-preset'
@@ -75,10 +79,6 @@
                   modelSelection: true
                   modelDiscovery: true
                   agentPreset: superagent-worker
-          - id: tool-todo
-            name: '@deepseek-ai/dsh-tool-todo'
-            config:
-              allowParallelInProgress: true
           - id: tool-ask-user
             name: '@deepseek-ai/dsh-tool-ask-user'
           - id: tool-present
@@ -152,10 +152,6 @@
                 name: '@deepseek-ai/dsh-command-compact'
               - id: tool-result-pruner
                 name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
-          - id: tool-todo
-            name: '@deepseek-ai/dsh-tool-todo'
-            config:
-              allowParallelInProgress: true
           - id: tool-web
             name: '@deepseek-ai/dsh-tool-web'
             config:

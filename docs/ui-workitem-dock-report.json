@@ -1,0 +1,3759 @@
+{
+  "generatedAt": "2026-12-15T10:34:04.090Z",
+  "harness": "chrome-headless-shell over CDP with real pointer events and dynamic DOM measurement (no screenshot-coordinate assertions)",
+  "node": "v24.14.1",
+  "browser": "HeadlessChrome/156.0.8078.4",
+  "protocol": "1.3",
+  "source": "client.js (served unchanged; synthetic host harness with composer-card and conversation-scroll geometry)",
+  "storageKey": "superagent-mode:sam-panel-height.v1",
+  "collapsedStorageKey": "superagent-mode:sam-panel-collapsed.v1",
+  "passed": true,
+  "checks": [
+    {
+      "id": "align.desktop.width",
+      "label": "dock width equals the composer card at 1440px",
+      "ok": true,
+      "evidence": {
+        "width": 720,
+        "cardWidth": 720,
+        "delta": 0
+      }
+    },
+    {
+      "id": "align.desktop.center",
+      "label": "dock centre equals the composer card centre at 1440px",
+      "ok": true,
+      "evidence": {
+        "center": 826.5,
+        "cardCenter": 826.5,
+        "delta": 0
+      }
+    },
+    {
+      "id": "align.laptop.width",
+      "label": "dock width equals the composer card at 1100px",
+      "ok": true,
+      "evidence": {
+        "width": 720,
+        "cardWidth": 720,
+        "delta": 0
+      }
+    },
+    {
+      "id": "align.laptop.center",
+      "label": "dock centre equals the composer card centre at 1100px",
+      "ok": true,
+      "evidence": {
+        "center": 656.5,
+        "cardCenter": 656.5,
+        "delta": 0
+      }
+    },
+    {
+      "id": "align.sidebar-hidden.width",
+      "label": "dock width equals the composer card at 1000px",
+      "ok": true,
+      "evidence": {
+        "width": 720,
+        "cardWidth": 720,
+        "delta": 0
+      }
+    },
+    {
+      "id": "align.sidebar-hidden.center",
+      "label": "dock centre equals the composer card centre at 1000px",
+      "ok": true,
+      "evidence": {
+        "center": 492.5,
+        "cardCenter": 492.5,
+        "delta": 0
+      }
+    },
+    {
+      "id": "align.breakpoint.width",
+      "label": "dock width equals the composer card at 760px",
+      "ok": true,
+      "evidence": {
+        "width": 689,
+        "cardWidth": 689,
+        "delta": 0
+      }
+    },
+    {
+      "id": "align.breakpoint.center",
+      "label": "dock centre equals the composer card centre at 760px",
+      "ok": true,
+      "evidence": {
+        "center": 372.5,
+        "cardCenter": 372.5,
+        "delta": 0
+      }
+    },
+    {
+      "id": "align.phone.width",
+      "label": "dock width equals the composer card at 390px",
+      "ok": true,
+      "evidence": {
+        "width": 319,
+        "cardWidth": 319,
+        "delta": 0
+      }
+    },
+    {
+      "id": "align.phone.center",
+      "label": "dock centre equals the composer card centre at 390px",
+      "ok": true,
+      "evidence": {
+        "center": 187.5,
+        "cardCenter": 187.5,
+        "delta": 0
+      }
+    },
+    {
+      "id": "align.narrow.width",
+      "label": "dock width equals the composer card at 320px",
+      "ok": true,
+      "evidence": {
+        "width": 249,
+        "cardWidth": 249,
+        "delta": 0
+      }
+    },
+    {
+      "id": "align.narrow.center",
+      "label": "dock centre equals the composer card centre at 320px",
+      "ok": true,
+      "evidence": {
+        "center": 152.5,
+        "cardCenter": 152.5,
+        "delta": 0
+      }
+    },
+    {
+      "id": "render.sanity",
+      "label": "the host conversation and all synthetic records render (no blank DOM)",
+      "ok": true,
+      "evidence": {
+        "rows": 5,
+        "visibleRows": 3,
+        "statusIcons": 5
+      }
+    },
+    {
+      "id": "errors.mount",
+      "label": "no console or harness errors after mount",
+      "ok": true,
+      "evidence": []
+    },
+    {
+      "id": "height.default.auto",
+      "label": "the dock starts at content height without a pinned or stored height",
+      "ok": true,
+      "evidence": {
+        "heightVar": "",
+        "storage": null,
+        "bodyScroll": {
+          "scrollHeight": 248,
+          "clientHeight": 248,
+          "scrollTop": 0,
+          "overflowY": "auto"
+        }
+      }
+    },
+    {
+      "id": "height.cap.half",
+      "label": "the maximum height is half the conversation scroller, exposed on the handle",
+      "ok": true,
+      "evidence": {
+        "capVar": "427px",
+        "handle": {
+          "now": "305",
+          "max": "427",
+          "min": "160",
+          "expanded": null
+        },
+        "scrollerHeight": 854,
+        "expectedCap": 427
+      }
+    },
+    {
+      "id": "motion.spin.running",
+      "label": "the working status icon runs the default spin animation",
+      "ok": true,
+      "evidence": {
+        "animationName": "sam-status-spin",
+        "duration": "1.6s",
+        "playState": "running",
+        "currentTime": 66.64499998316168,
+        "angle": 14.995130520716776
+      }
+    },
+    {
+      "id": "motion.spin.advances",
+      "label": "the working status icon keeps rotating over time",
+      "ok": true,
+      "evidence": {
+        "first": {
+          "animationName": "sam-status-spin",
+          "duration": "1.6s",
+          "playState": "running",
+          "currentTime": 66.64499998316168,
+          "angle": 14.995130520716776
+        },
+        "second": {
+          "animationName": "sam-status-spin",
+          "duration": "1.6s",
+          "playState": "running",
+          "currentTime": 316.6349999831617,
+          "angle": 71.24288407183732
+        },
+        "timeDelta": 249.99000000000004,
+        "angleDelta": 56.247753551120546
+      }
+    },
+    {
+      "id": "motion.spin.scope",
+      "label": "only the working status icon spins; other status marks stay static",
+      "ok": true,
+      "evidence": [
+        {
+          "id": "WI-21",
+          "animationName": "none"
+        },
+        {
+          "id": "WI-22",
+          "animationName": "none"
+        },
+        {
+          "id": "WI-19",
+          "animationName": "none"
+        },
+        {
+          "id": "WI-20",
+          "animationName": "none"
+        }
+      ]
+    },
+    {
+      "id": "motion.reduced",
+      "label": "prefers-reduced-motion stops the status spin",
+      "ok": true,
+      "evidence": {
+        "animationName": "none",
+        "runningSpins": 0
+      }
+    },
+    {
+      "id": "expand.top.fixed",
+      "label": "expanding a row keeps the panel top fixed (within 1px)",
+      "ok": true,
+      "evidence": {
+        "topBefore": 490.90625,
+        "topAfter": 491,
+        "topDelta": 0.09375,
+        "heightBefore": 305.09375,
+        "heightAfter": 305,
+        "heightDelta": 0.09375
+      }
+    },
+    {
+      "id": "expand.inner.scroll",
+      "label": "expanded content creates an internal scroll area instead of growing the panel",
+      "ok": true,
+      "evidence": {
+        "overflowY": "auto",
+        "scrollHeight": 761,
+        "clientHeight": 248,
+        "heightVar": "305px"
+      }
+    },
+    {
+      "id": "expand.inner.scrolls",
+      "label": "the inner body scrolls while the pinned top stays put",
+      "ok": true,
+      "evidence": {
+        "scrollTop": 513,
+        "bodyScrollTop": 513,
+        "top": 491,
+        "topBefore": 490.90625
+      }
+    },
+    {
+      "id": "collapse.release",
+      "label": "collapsing the last expanded row releases the pinned height back to auto",
+      "ok": true,
+      "evidence": {
+        "top": 490.90625,
+        "height": 305.09375,
+        "heightVar": "",
+        "storage": null,
+        "bodyScroll": {
+          "scrollHeight": 248,
+          "clientHeight": 248,
+          "scrollTop": 0,
+          "overflowY": "auto"
+        }
+      }
+    },
+    {
+      "id": "drag.resize",
+      "label": "dragging the handle upward resizes the dock to the pointer height",
+      "ok": true,
+      "evidence": {
+        "desired": 371,
+        "height": 371,
+        "previousBottom": 796,
+        "bottom": 796,
+        "storage": "371"
+      }
+    },
+    {
+      "id": "drag.persist.reload",
+      "label": "the dragged height survives a full page reload",
+      "ok": true,
+      "evidence": {
+        "before": 371,
+        "after": 371,
+        "storage": "371",
+        "handleNow": "371"
+      }
+    },
+    {
+      "id": "drag.clamp.max",
+      "label": "dragging beyond the scroller cap clamps the dock to 50% of the conversation area",
+      "ok": true,
+      "evidence": {
+        "cap": 427,
+        "height": 427,
+        "handleMax": "427",
+        "storage": "427",
+        "scrollerHeight": 854
+      }
+    },
+    {
+      "id": "drag.cap.follows.viewport",
+      "label": "a shorter window lowers the visible cap and clamp without erasing the stored height",
+      "ok": true,
+      "evidence": {
+        "viewportHeight": 700,
+        "height": 327,
+        "cap": 327,
+        "handleMax": "327",
+        "storage": "427"
+      }
+    },
+    {
+      "id": "drag.cap.restores",
+      "label": "restoring the window height restores the stored dragged height",
+      "ok": true,
+      "evidence": {
+        "height": 427,
+        "storage": "427"
+      }
+    },
+    {
+      "id": "drag.manual.restores.after.expand",
+      "label": "expanding and then collapsing the last row restores the chosen manual height",
+      "ok": true,
+      "evidence": {
+        "expandedTop": 369,
+        "previousTop": 369,
+        "expandedHeight": 427,
+        "collapsedHeight": 427,
+        "chosenHeight": 427,
+        "storage": "427"
+      }
+    },
+    {
+      "id": "drag.reset.auto",
+      "label": "double-clicking the handle clears the stored height and returns to auto height",
+      "ok": true,
+      "evidence": {
+        "storage": null,
+        "heightVar": "",
+        "height": 305.09375,
+        "top": 490.90625
+      }
+    },
+    {
+      "id": "archive34.WI-19",
+      "label": "archived record WI-19 collapses to a 34px row",
+      "ok": true,
+      "evidence": {
+        "height": 34,
+        "cssHeight": "34px",
+        "minHeight": "34px",
+        "compact": true,
+        "visible": true,
+        "expanded": "false"
+      }
+    },
+    {
+      "id": "archive34.WI-20",
+      "label": "archived record WI-20 collapses to a 34px row",
+      "ok": true,
+      "evidence": {
+        "height": 34,
+        "cssHeight": "34px",
+        "minHeight": "34px",
+        "compact": true,
+        "visible": true,
+        "expanded": "false"
+      }
+    },
+    {
+      "id": "legacy.note.collapsed",
+      "label": "the legacy not-acceptable explanation is absent from the collapsed 34px row",
+      "ok": true,
+      "evidence": {
+        "rowText": "旧格式导入记录\n旧记录 · 未验证"
+      }
+    },
+    {
+      "id": "archive34.no.expanded.content",
+      "label": "opening archived rows keeps the panel top fixed while the new rows appear in the inner scroller",
+      "ok": true,
+      "evidence": {
+        "topAfterLegacy": 491,
+        "topAfterAccepted": 491,
+        "scrollHeightAfterLegacy": 291,
+        "scrollHeightAfterAccepted": 334
+      }
+    },
+    {
+      "id": "legacy.note.expanded",
+      "label": "the legacy explanation appears only after the archived record is expanded",
+      "ok": true,
+      "evidence": {
+        "expanded": "true",
+        "hasNotice": true,
+        "detailVisible": true,
+        "scrollHeight": 523,
+        "clientHeight": 248,
+        "top": 491
+      }
+    },
+    {
+      "id": "archive.item.top.fixed",
+      "label": "expanding an archived row scrolls its detail inside the pinned dock without moving the top",
+      "ok": true,
+      "evidence": {
+        "topBefore": 491,
+        "topAfter": 491,
+        "scrollHeightBefore": 334,
+        "scrollHeightAfter": 523,
+        "clientHeight": 248
+      }
+    },
+    {
+      "id": "archive.item.scrolls",
+      "label": "the expanded legacy detail is reachable through the dock's own scroll area",
+      "ok": true,
+      "evidence": {
+        "scrollTop": 275
+      }
+    },
+    {
+      "id": "compact.initial.expanded",
+      "label": "the dock starts expanded with its full body visible and no stored collapse preference",
+      "ok": true,
+      "evidence": {
+        "collapsed": false,
+        "bodyDisplay": "block",
+        "aria": {
+          "label": "折叠工作项面板",
+          "expanded": "true",
+          "controls": "sam-panel-body"
+        },
+        "storage": null
+      }
+    },
+    {
+      "id": "theme.light.default",
+      "label": "the default light palette renders its tokens on the panel, header, detail copy and primary action",
+      "ok": true,
+      "evidence": {
+        "themeAttr": false,
+        "scheme": "light",
+        "panelBackground": "rgb(255, 253, 246)",
+        "titleColor": "rgb(46, 41, 33)",
+        "summaryColor": "rgb(63, 56, 45)",
+        "primary": {
+          "background": "rgb(46, 41, 34)",
+          "color": "rgb(255, 250, 240)"
+        }
+      }
+    },
+    {
+      "id": "theme.dark.host.attr",
+      "label": "body[data-ds-dark-theme] switches the dock, header, active detail and primary action to the dark tokens",
+      "ok": true,
+      "evidence": {
+        "themeAttr": true,
+        "scheme": "dark",
+        "panelBackground": "rgb(34, 30, 26)",
+        "titleColor": "rgb(245, 238, 225)",
+        "summaryColor": "rgb(221, 211, 194)",
+        "primary": {
+          "background": "rgb(237, 228, 214)",
+          "color": "rgb(36, 31, 25)"
+        }
+      }
+    },
+    {
+      "id": "theme.light.reverts",
+      "label": "removing the host dark attribute restores every measured light-theme surface",
+      "ok": true,
+      "evidence": {
+        "scheme": "light",
+        "panelBackground": "rgb(255, 253, 246)",
+        "titleColor": "rgb(46, 41, 33)"
+      }
+    },
+    {
+      "id": "theme.light.contrast",
+      "label": "primary copy and controls keep at least 4.5:1 contrast in the light theme",
+      "ok": true,
+      "evidence": [
+        {
+          "foreground": "--sam-ink",
+          "background": "--sam-bg",
+          "ratio": 14.58
+        },
+        {
+          "foreground": "--sam-ink-strong",
+          "background": "--sam-bg",
+          "ratio": 14.18
+        },
+        {
+          "foreground": "--sam-body",
+          "background": "--sam-bg",
+          "ratio": 11.37
+        },
+        {
+          "foreground": "--sam-body",
+          "background": "--sam-surface",
+          "ratio": 10.37
+        },
+        {
+          "foreground": "--sam-body-2",
+          "background": "--sam-surface",
+          "ratio": 7.95
+        },
+        {
+          "foreground": "--sam-muted",
+          "background": "--sam-bg",
+          "ratio": 5.53
+        },
+        {
+          "foreground": "--sam-accent",
+          "background": "--sam-bg",
+          "ratio": 5.68
+        },
+        {
+          "foreground": "--sam-link",
+          "background": "--sam-surface",
+          "ratio": 5.82
+        },
+        {
+          "foreground": "--sam-review",
+          "background": "--sam-bg",
+          "ratio": 5.95
+        },
+        {
+          "foreground": "--sam-danger",
+          "background": "--sam-bg",
+          "ratio": 6.59
+        },
+        {
+          "foreground": "--sam-rejected",
+          "background": "--sam-bg",
+          "ratio": 6.49
+        },
+        {
+          "foreground": "--sam-working",
+          "background": "--sam-bg",
+          "ratio": 6.11
+        },
+        {
+          "foreground": "--sam-success",
+          "background": "--sam-bg",
+          "ratio": 6.45
+        },
+        {
+          "foreground": "--sam-primary",
+          "background": "--sam-on-primary",
+          "ratio": 13.86
+        },
+        {
+          "foreground": "--sam-accept",
+          "background": "--sam-on-accept",
+          "ratio": 7.94
+        },
+        {
+          "foreground": "--sam-ok-ink",
+          "background": "--sam-ok-bg",
+          "ratio": 7.49
+        },
+        {
+          "foreground": "--sam-err-ink",
+          "background": "--sam-err-bg",
+          "ratio": 6.29
+        },
+        {
+          "foreground": "--sam-button-ink",
+          "background": "--sam-surface",
+          "ratio": 6.39
+        },
+        {
+          "foreground": "--sam-input-ink",
+          "background": "--sam-input-bg",
+          "ratio": 15.36
+        }
+      ]
+    },
+    {
+      "id": "theme.dark.contrast",
+      "label": "primary copy and controls keep at least 4.5:1 contrast in the dark theme",
+      "ok": true,
+      "evidence": [
+        {
+          "foreground": "--sam-ink",
+          "background": "--sam-bg",
+          "ratio": 13.71
+        },
+        {
+          "foreground": "--sam-ink-strong",
+          "background": "--sam-bg",
+          "ratio": 14.35
+        },
+        {
+          "foreground": "--sam-body",
+          "background": "--sam-bg",
+          "ratio": 11.17
+        },
+        {
+          "foreground": "--sam-body",
+          "background": "--sam-surface",
+          "ratio": 10.12
+        },
+        {
+          "foreground": "--sam-body-2",
+          "background": "--sam-surface",
+          "ratio": 8.1
+        },
+        {
+          "foreground": "--sam-muted",
+          "background": "--sam-bg",
+          "ratio": 7.34
+        },
+        {
+          "foreground": "--sam-accent",
+          "background": "--sam-bg",
+          "ratio": 7.67
+        },
+        {
+          "foreground": "--sam-link",
+          "background": "--sam-surface",
+          "ratio": 7.25
+        },
+        {
+          "foreground": "--sam-review",
+          "background": "--sam-bg",
+          "ratio": 8.05
+        },
+        {
+          "foreground": "--sam-danger",
+          "background": "--sam-bg",
+          "ratio": 7.95
+        },
+        {
+          "foreground": "--sam-rejected",
+          "background": "--sam-bg",
+          "ratio": 8.22
+        },
+        {
+          "foreground": "--sam-working",
+          "background": "--sam-bg",
+          "ratio": 9.68
+        },
+        {
+          "foreground": "--sam-success",
+          "background": "--sam-bg",
+          "ratio": 9.38
+        },
+        {
+          "foreground": "--sam-primary",
+          "background": "--sam-on-primary",
+          "ratio": 12.97
+        },
+        {
+          "foreground": "--sam-accept",
+          "background": "--sam-on-accept",
+          "ratio": 6.13
+        },
+        {
+          "foreground": "--sam-ok-ink",
+          "background": "--sam-ok-bg",
+          "ratio": 8.47
+        },
+        {
+          "foreground": "--sam-err-ink",
+          "background": "--sam-err-bg",
+          "ratio": 7.53
+        },
+        {
+          "foreground": "--sam-button-ink",
+          "background": "--sam-surface",
+          "ratio": 9.21
+        },
+        {
+          "foreground": "--sam-input-ink",
+          "background": "--sam-input-bg",
+          "ratio": 14.64
+        }
+      ]
+    },
+    {
+      "id": "theme.form.light",
+      "label": "the acceptance label, textarea, accept and reject controls follow light input/button tokens",
+      "ok": true,
+      "evidence": {
+        "scheme": "light",
+        "textarea": {
+          "background": "rgb(255, 253, 247)",
+          "color": "rgb(39, 35, 29)"
+        },
+        "accept": {
+          "background": "rgb(49, 85, 66)",
+          "color": "rgb(247, 250, 242)"
+        },
+        "reject": {
+          "color": "rgb(99, 86, 68)",
+          "border": "rgb(196, 181, 158)"
+        }
+      }
+    },
+    {
+      "id": "theme.form.dark",
+      "label": "opening the host dark theme re-skins the live acceptance form without leaving light inputs or buttons",
+      "ok": true,
+      "evidence": {
+        "themeAttr": true,
+        "scheme": "dark",
+        "textarea": {
+          "background": "rgb(27, 24, 21)",
+          "color": "rgb(240, 233, 220)"
+        },
+        "accept": {
+          "background": "rgb(44, 106, 78)",
+          "color": "rgb(247, 251, 247)"
+        },
+        "reject": {
+          "color": "rgb(214, 201, 182)",
+          "border": "rgb(81, 70, 58)"
+        }
+      }
+    },
+    {
+      "id": "theme.collapsed.light",
+      "label": "the collapsed header renders the light palette after the form's dark state is removed",
+      "ok": true,
+      "evidence": {
+        "themeAttr": false,
+        "scheme": "light",
+        "panelBackground": "rgb(255, 253, 246)",
+        "titleColor": "rgb(46, 41, 33)",
+        "iconColor": "rgb(148, 136, 117)"
+      }
+    },
+    {
+      "id": "theme.collapsed.dark",
+      "label": "the one-line collapsed header also switches its background, title and toggle icon to dark tokens",
+      "ok": true,
+      "evidence": {
+        "scheme": "dark",
+        "panelBackground": "rgb(34, 30, 26)",
+        "titleColor": "rgb(245, 238, 225)",
+        "iconColor": "rgb(169, 156, 137)"
+      }
+    },
+    {
+      "id": "compact.desktop.oneLine",
+      "label": "at 1440px the collapsed dock is a single 42px header row with no clipped or wrapped content",
+      "ok": true,
+      "evidence": {
+        "panelHeight": 42,
+        "headHeight": 40,
+        "visibleChildren": 3,
+        "centerSpread": 0.0078125,
+        "headScroll": {
+          "scrollWidth": 718,
+          "clientWidth": 718,
+          "scrollHeight": 40,
+          "clientHeight": 40
+        },
+        "panelScroll": {
+          "scrollWidth": 718,
+          "clientWidth": 718,
+          "scrollHeight": 40,
+          "clientHeight": 40
+        },
+        "bodyDisplay": "none",
+        "resizerDisplay": "none",
+        "aria": {
+          "label": "展开工作项面板",
+          "expanded": "false",
+          "controls": "sam-panel-body"
+        },
+        "storage": "1"
+      }
+    },
+    {
+      "id": "compact.desktop.keepsBottomEdge",
+      "label": "at 1440px the collapsed pill keeps the expanded panel's bottom edge, follows the composer width and centre, and leaves the composer uncovered",
+      "ok": true,
+      "evidence": {
+        "expandedBottom": 796,
+        "collapsedBottom": 796,
+        "bottomDelta": 0,
+        "gapBefore": 8,
+        "gapAfter": 8,
+        "overlap": -8,
+        "panelHeight": 42,
+        "widthDelta": 0,
+        "centerDelta": 0
+      }
+    },
+    {
+      "id": "compact.laptop.oneLine",
+      "label": "at 1100px the collapsed dock is a single 42px header row with no clipped or wrapped content",
+      "ok": true,
+      "evidence": {
+        "panelHeight": 42,
+        "headHeight": 40,
+        "visibleChildren": 3,
+        "centerSpread": 0.0078125,
+        "headScroll": {
+          "scrollWidth": 718,
+          "clientWidth": 718,
+          "scrollHeight": 40,
+          "clientHeight": 40
+        },
+        "panelScroll": {
+          "scrollWidth": 718,
+          "clientWidth": 718,
+          "scrollHeight": 40,
+          "clientHeight": 40
+        },
+        "bodyDisplay": "none",
+        "resizerDisplay": "none",
+        "aria": {
+          "label": "展开工作项面板",
+          "expanded": "false",
+          "controls": "sam-panel-body"
+        },
+        "storage": "1"
+      }
+    },
+    {
+      "id": "compact.laptop.keepsBottomEdge",
+      "label": "at 1100px the collapsed pill keeps the expanded panel's bottom edge, follows the composer width and centre, and leaves the composer uncovered",
+      "ok": true,
+      "evidence": {
+        "expandedBottom": 796,
+        "collapsedBottom": 796,
+        "bottomDelta": 0,
+        "gapBefore": 8,
+        "gapAfter": 8,
+        "overlap": -8,
+        "panelHeight": 42,
+        "widthDelta": 0,
+        "centerDelta": 0
+      }
+    },
+    {
+      "id": "compact.sidebar-hidden.oneLine",
+      "label": "at 1000px the collapsed dock is a single 42px header row with no clipped or wrapped content",
+      "ok": true,
+      "evidence": {
+        "panelHeight": 42,
+        "headHeight": 40,
+        "visibleChildren": 3,
+        "centerSpread": 0.0078125,
+        "headScroll": {
+          "scrollWidth": 718,
+          "clientWidth": 718,
+          "scrollHeight": 40,
+          "clientHeight": 40
+        },
+        "panelScroll": {
+          "scrollWidth": 718,
+          "clientWidth": 718,
+          "scrollHeight": 40,
+          "clientHeight": 40
+        },
+        "bodyDisplay": "none",
+        "resizerDisplay": "none",
+        "aria": {
+          "label": "展开工作项面板",
+          "expanded": "false",
+          "controls": "sam-panel-body"
+        },
+        "storage": "1"
+      }
+    },
+    {
+      "id": "compact.sidebar-hidden.keepsBottomEdge",
+      "label": "at 1000px the collapsed pill keeps the expanded panel's bottom edge, follows the composer width and centre, and leaves the composer uncovered",
+      "ok": true,
+      "evidence": {
+        "expandedBottom": 696,
+        "collapsedBottom": 696,
+        "bottomDelta": 0,
+        "gapBefore": 8,
+        "gapAfter": 8,
+        "overlap": -8,
+        "panelHeight": 42,
+        "widthDelta": 0,
+        "centerDelta": 0
+      }
+    },
+    {
+      "id": "compact.breakpoint.oneLine",
+      "label": "at 760px the collapsed dock is a single 42px header row with no clipped or wrapped content",
+      "ok": true,
+      "evidence": {
+        "panelHeight": 42,
+        "headHeight": 40,
+        "visibleChildren": 3,
+        "centerSpread": 0.0078125,
+        "headScroll": {
+          "scrollWidth": 687,
+          "clientWidth": 687,
+          "scrollHeight": 40,
+          "clientHeight": 40
+        },
+        "panelScroll": {
+          "scrollWidth": 687,
+          "clientWidth": 687,
+          "scrollHeight": 40,
+          "clientHeight": 40
+        },
+        "bodyDisplay": "none",
+        "resizerDisplay": "none",
+        "aria": {
+          "label": "展开工作项面板",
+          "expanded": "false",
+          "controls": "sam-panel-body"
+        },
+        "storage": "1"
+      }
+    },
+    {
+      "id": "compact.breakpoint.keepsBottomEdge",
+      "label": "at 760px the collapsed pill keeps the expanded panel's bottom edge, follows the composer width and centre, and leaves the composer uncovered",
+      "ok": true,
+      "evidence": {
+        "expandedBottom": 796,
+        "collapsedBottom": 796,
+        "bottomDelta": 0,
+        "gapBefore": 8,
+        "gapAfter": 8,
+        "overlap": -8,
+        "panelHeight": 42,
+        "widthDelta": 0,
+        "centerDelta": 0
+      }
+    },
+    {
+      "id": "compact.phone.oneLine",
+      "label": "at 390px the collapsed dock is a single 42px header row with no clipped or wrapped content",
+      "ok": true,
+      "evidence": {
+        "panelHeight": 42,
+        "headHeight": 40,
+        "visibleChildren": 2,
+        "centerSpread": 0.0078125,
+        "headScroll": {
+          "scrollWidth": 317,
+          "clientWidth": 317,
+          "scrollHeight": 40,
+          "clientHeight": 40
+        },
+        "panelScroll": {
+          "scrollWidth": 317,
+          "clientWidth": 317,
+          "scrollHeight": 40,
+          "clientHeight": 40
+        },
+        "bodyDisplay": "none",
+        "resizerDisplay": "none",
+        "aria": {
+          "label": "展开工作项面板",
+          "expanded": "false",
+          "controls": "sam-panel-body"
+        },
+        "storage": "1"
+      }
+    },
+    {
+      "id": "compact.phone.keepsBottomEdge",
+      "label": "at 390px the collapsed pill keeps the expanded panel's bottom edge, follows the composer width and centre, and leaves the composer uncovered",
+      "ok": true,
+      "evidence": {
+        "expandedBottom": 740,
+        "collapsedBottom": 740,
+        "bottomDelta": 0,
+        "gapBefore": 8,
+        "gapAfter": 8,
+        "overlap": -8,
+        "panelHeight": 42,
+        "widthDelta": 0,
+        "centerDelta": 0
+      }
+    },
+    {
+      "id": "compact.narrow.oneLine",
+      "label": "at 320px the collapsed dock is a single 42px header row with no clipped or wrapped content",
+      "ok": true,
+      "evidence": {
+        "panelHeight": 42,
+        "headHeight": 40,
+        "visibleChildren": 2,
+        "centerSpread": 0.0078125,
+        "headScroll": {
+          "scrollWidth": 247,
+          "clientWidth": 247,
+          "scrollHeight": 40,
+          "clientHeight": 40
+        },
+        "panelScroll": {
+          "scrollWidth": 247,
+          "clientWidth": 247,
+          "scrollHeight": 40,
+          "clientHeight": 40
+        },
+        "bodyDisplay": "none",
+        "resizerDisplay": "none",
+        "aria": {
+          "label": "展开工作项面板",
+          "expanded": "false",
+          "controls": "sam-panel-body"
+        },
+        "storage": "1"
+      }
+    },
+    {
+      "id": "compact.narrow.keepsBottomEdge",
+      "label": "at 320px the collapsed pill keeps the expanded panel's bottom edge, follows the composer width and centre, and leaves the composer uncovered",
+      "ok": true,
+      "evidence": {
+        "expandedBottom": 616,
+        "collapsedBottom": 616,
+        "bottomDelta": 0,
+        "gapBefore": 8,
+        "gapAfter": 8,
+        "overlap": -8,
+        "panelHeight": 42,
+        "widthDelta": 0,
+        "centerDelta": 0
+      }
+    },
+    {
+      "id": "compact.preserves.expandedRow",
+      "label": "collapsing the dock hides but preserves the expanded work-item detail and reopening restores the pinned height",
+      "ok": true,
+      "evidence": {
+        "expandedRowsWhenCollapsed": 1,
+        "expandedRowsAfterReopen": 1,
+        "heightWhenPinned": 305,
+        "heightAfterReopen": 305,
+        "topWhenPinned": 491,
+        "topAfterReopen": 491,
+        "storage": null,
+        "bottomWhenPinned": 796,
+        "bottomWhenCollapsed": 796,
+        "overlapWhenCollapsed": -8
+      }
+    },
+    {
+      "id": "compact.persist.reload",
+      "label": "a collapsed dock stays a one-line pill at the expanded panel's bottom edge across a full page reload",
+      "ok": true,
+      "evidence": {
+        "heightBeforeReload": 42,
+        "heightAfterReload": 42,
+        "expandedBottom": 796,
+        "bottomBeforeReload": 796,
+        "bottomAfterReload": 796,
+        "overlapAfterReload": -8,
+        "collapsedAfterReload": true,
+        "storage": "1",
+        "aria": {
+          "label": "展开工作项面板",
+          "expanded": "false",
+          "controls": "sam-panel-body"
+        }
+      }
+    },
+    {
+      "id": "compact.reopen.restoresAuto",
+      "label": "expanding after a persisted-collapsed reload clears the preference and restores the automatic content height",
+      "ok": true,
+      "evidence": {
+        "collapsed": false,
+        "storage": null,
+        "aria": {
+          "label": "折叠工作项面板",
+          "expanded": "true",
+          "controls": "sam-panel-body"
+        },
+        "heightVar": "",
+        "height": 305.09375,
+        "freshHeight": 305.09375
+      }
+    },
+    {
+      "id": "errors.final",
+      "label": "no console or harness errors after all interactions",
+      "ok": true,
+      "evidence": []
+    }
+  ],
+  "measurements": {
+    "alignment": [
+      {
+        "name": "desktop",
+        "width": 1440,
+        "height": 900,
+        "panelWidth": 720,
+        "cardWidth": 720,
+        "panelX": 466.5,
+        "cardX": 466.5,
+        "widthDelta": 0,
+        "centerDelta": 0
+      },
+      {
+        "name": "laptop",
+        "width": 1100,
+        "height": 900,
+        "panelWidth": 720,
+        "cardWidth": 720,
+        "panelX": 296.5,
+        "cardX": 296.5,
+        "widthDelta": 0,
+        "centerDelta": 0
+      },
+      {
+        "name": "sidebar-hidden",
+        "width": 1000,
+        "height": 800,
+        "panelWidth": 720,
+        "cardWidth": 720,
+        "panelX": 132.5,
+        "cardX": 132.5,
+        "widthDelta": 0,
+        "centerDelta": 0
+      },
+      {
+        "name": "breakpoint",
+        "width": 760,
+        "height": 900,
+        "panelWidth": 689,
+        "cardWidth": 689,
+        "panelX": 28,
+        "cardX": 28,
+        "widthDelta": 0,
+        "centerDelta": 0
+      },
+      {
+        "name": "phone",
+        "width": 390,
+        "height": 844,
+        "panelWidth": 319,
+        "cardWidth": 319,
+        "panelX": 28,
+        "cardX": 28,
+        "widthDelta": 0,
+        "centerDelta": 0
+      },
+      {
+        "name": "narrow",
+        "width": 320,
+        "height": 720,
+        "panelWidth": 249,
+        "cardWidth": 249,
+        "panelX": 28,
+        "cardX": 28,
+        "widthDelta": 0,
+        "centerDelta": 0
+      }
+    ],
+    "baseline": {
+      "present": true,
+      "panel": {
+        "x": 386.5,
+        "y": 490.90625,
+        "width": 720,
+        "height": 305.09375,
+        "right": 1106.5,
+        "bottom": 796
+      },
+      "body": {
+        "x": 387.5,
+        "y": 546.90625,
+        "width": 718,
+        "height": 248.09375,
+        "right": 1105.5,
+        "bottom": 795
+      },
+      "scroller": {
+        "x": 228,
+        "y": 46,
+        "width": 1052,
+        "height": 854,
+        "right": 1280,
+        "bottom": 900
+      },
+      "card": {
+        "x": 386.5,
+        "y": 804,
+        "width": 720,
+        "height": 84,
+        "right": 1106.5,
+        "bottom": 888
+      },
+      "handleRect": {
+        "x": 387.5,
+        "y": 491.90625,
+        "width": 718,
+        "height": 12,
+        "right": 1105.5,
+        "bottom": 503.90625
+      },
+      "handle": {
+        "now": "305",
+        "max": "427",
+        "min": "160",
+        "expanded": null
+      },
+      "bodyScroll": {
+        "scrollHeight": 248,
+        "clientHeight": 248,
+        "scrollTop": 0,
+        "overflowY": "auto"
+      },
+      "heightVar": "",
+      "capVar": "427px",
+      "storage": null,
+      "style": "width: 720px; margin-inline: auto; --sam-panel-cap: 427px;",
+      "counts": {
+        "rows": 5,
+        "visibleRows": 3,
+        "statusIcons": 5
+      },
+      "harnessErrors": []
+    },
+    "animation": {
+      "first": {
+        "animationName": "sam-status-spin",
+        "duration": "1.6s",
+        "playState": "running",
+        "currentTime": 66.64499998316168,
+        "angle": 14.995130520716776
+      },
+      "second": {
+        "animationName": "sam-status-spin",
+        "duration": "1.6s",
+        "playState": "running",
+        "currentTime": 316.6349999831617,
+        "angle": 71.24288407183732
+      },
+      "others": [
+        {
+          "id": "WI-21",
+          "animationName": "none"
+        },
+        {
+          "id": "WI-22",
+          "animationName": "none"
+        },
+        {
+          "id": "WI-19",
+          "animationName": "none"
+        },
+        {
+          "id": "WI-20",
+          "animationName": "none"
+        }
+      ],
+      "runningSpins": 1
+    },
+    "expanded": {
+      "toggleId": "WI-21",
+      "before": {
+        "present": true,
+        "panel": {
+          "x": 386.5,
+          "y": 490.90625,
+          "width": 720,
+          "height": 305.09375,
+          "right": 1106.5,
+          "bottom": 796
+        },
+        "body": {
+          "x": 387.5,
+          "y": 546.90625,
+          "width": 718,
+          "height": 248.09375,
+          "right": 1105.5,
+          "bottom": 795
+        },
+        "scroller": {
+          "x": 228,
+          "y": 46,
+          "width": 1052,
+          "height": 854,
+          "right": 1280,
+          "bottom": 900
+        },
+        "card": {
+          "x": 386.5,
+          "y": 804,
+          "width": 720,
+          "height": 84,
+          "right": 1106.5,
+          "bottom": 888
+        },
+        "handleRect": {
+          "x": 387.5,
+          "y": 491.90625,
+          "width": 718,
+          "height": 12,
+          "right": 1105.5,
+          "bottom": 503.90625
+        },
+        "handle": {
+          "now": "305",
+          "max": "427",
+          "min": "160",
+          "expanded": null
+        },
+        "bodyScroll": {
+          "scrollHeight": 248,
+          "clientHeight": 248,
+          "scrollTop": 0,
+          "overflowY": "auto"
+        },
+        "heightVar": "",
+        "capVar": "427px",
+        "storage": null,
+        "style": "width: 720px; margin-inline: auto; --sam-panel-cap: 427px;",
+        "counts": {
+          "rows": 5,
+          "visibleRows": 3,
+          "statusIcons": 5
+        },
+        "harnessErrors": []
+      },
+      "after": {
+        "present": true,
+        "panel": {
+          "x": 386.5,
+          "y": 491,
+          "width": 720,
+          "height": 305,
+          "right": 1106.5,
+          "bottom": 796
+        },
+        "body": {
+          "x": 387.5,
+          "y": 547,
+          "width": 718,
+          "height": 248,
+          "right": 1105.5,
+          "bottom": 795
+        },
+        "scroller": {
+          "x": 228,
+          "y": 46,
+          "width": 1052,
+          "height": 854,
+          "right": 1280,
+          "bottom": 900
+        },
+        "card": {
+          "x": 386.5,
+          "y": 804,
+          "width": 720,
+          "height": 84,
+          "right": 1106.5,
+          "bottom": 888
+        },
+        "handleRect": {
+          "x": 387.5,
+          "y": 492,
+          "width": 718,
+          "height": 12,
+          "right": 1105.5,
+          "bottom": 504
+        },
+        "handle": {
+          "now": "305",
+          "max": "427",
+          "min": "160",
+          "expanded": null
+        },
+        "bodyScroll": {
+          "scrollHeight": 761,
+          "clientHeight": 248,
+          "scrollTop": 0,
+          "overflowY": "auto"
+        },
+        "heightVar": "305px",
+        "capVar": "427px",
+        "storage": null,
+        "style": "width: 720px; margin-inline: auto; --sam-panel-cap: 427px; --sam-panel-height: 305px;",
+        "counts": {
+          "rows": 5,
+          "visibleRows": 3,
+          "statusIcons": 5
+        },
+        "harnessErrors": []
+      }
+    },
+    "drag": {
+      "desired": 371,
+      "dragged": {
+        "present": true,
+        "panel": {
+          "x": 386.5,
+          "y": 425,
+          "width": 720,
+          "height": 371,
+          "right": 1106.5,
+          "bottom": 796
+        },
+        "body": {
+          "x": 387.5,
+          "y": 481,
+          "width": 718,
+          "height": 314,
+          "right": 1105.5,
+          "bottom": 795
+        },
+        "scroller": {
+          "x": 228,
+          "y": 46,
+          "width": 1052,
+          "height": 854,
+          "right": 1280,
+          "bottom": 900
+        },
+        "card": {
+          "x": 386.5,
+          "y": 804,
+          "width": 720,
+          "height": 84,
+          "right": 1106.5,
+          "bottom": 888
+        },
+        "handleRect": {
+          "x": 387.5,
+          "y": 426,
+          "width": 718,
+          "height": 12,
+          "right": 1105.5,
+          "bottom": 438
+        },
+        "handle": {
+          "now": "371",
+          "max": "427",
+          "min": "160",
+          "expanded": null
+        },
+        "bodyScroll": {
+          "scrollHeight": 314,
+          "clientHeight": 314,
+          "scrollTop": 0,
+          "overflowY": "auto"
+        },
+        "heightVar": "371px",
+        "capVar": "427px",
+        "storage": "371",
+        "style": "width: 720px; margin-inline: auto; --sam-panel-cap: 427px; --sam-panel-height: 371px;",
+        "counts": {
+          "rows": 5,
+          "visibleRows": 3,
+          "statusIcons": 5
+        },
+        "harnessErrors": []
+      },
+      "reloaded": {
+        "present": true,
+        "panel": {
+          "x": 386.5,
+          "y": 425,
+          "width": 720,
+          "height": 371,
+          "right": 1106.5,
+          "bottom": 796
+        },
+        "body": {
+          "x": 387.5,
+          "y": 481,
+          "width": 718,
+          "height": 314,
+          "right": 1105.5,
+          "bottom": 795
+        },
+        "scroller": {
+          "x": 228,
+          "y": 46,
+          "width": 1052,
+          "height": 854,
+          "right": 1280,
+          "bottom": 900
+        },
+        "card": {
+          "x": 386.5,
+          "y": 804,
+          "width": 720,
+          "height": 84,
+          "right": 1106.5,
+          "bottom": 888
+        },
+        "handleRect": {
+          "x": 387.5,
+          "y": 426,
+          "width": 718,
+          "height": 12,
+          "right": 1105.5,
+          "bottom": 438
+        },
+        "handle": {
+          "now": "371",
+          "max": "427",
+          "min": "160",
+          "expanded": null
+        },
+        "bodyScroll": {
+          "scrollHeight": 314,
+          "clientHeight": 314,
+          "scrollTop": 0,
+          "overflowY": "auto"
+        },
+        "heightVar": "371px",
+        "capVar": "427px",
+        "storage": "371",
+        "style": "width: 720px; margin-inline: auto; --sam-panel-cap: 427px; --sam-panel-height: 371px;",
+        "counts": {
+          "rows": 5,
+          "visibleRows": 3,
+          "statusIcons": 5
+        },
+        "harnessErrors": []
+      },
+      "maxed": {
+        "present": true,
+        "panel": {
+          "x": 386.5,
+          "y": 369,
+          "width": 720,
+          "height": 427,
+          "right": 1106.5,
+          "bottom": 796
+        },
+        "body": {
+          "x": 387.5,
+          "y": 425,
+          "width": 718,
+          "height": 370,
+          "right": 1105.5,
+          "bottom": 795
+        },
+        "scroller": {
+          "x": 228,
+          "y": 46,
+          "width": 1052,
+          "height": 854,
+          "right": 1280,
+          "bottom": 900
+        },
+        "card": {
+          "x": 386.5,
+          "y": 804,
+          "width": 720,
+          "height": 84,
+          "right": 1106.5,
+          "bottom": 888
+        },
+        "handleRect": {
+          "x": 387.5,
+          "y": 370,
+          "width": 718,
+          "height": 12,
+          "right": 1105.5,
+          "bottom": 382
+        },
+        "handle": {
+          "now": "427",
+          "max": "427",
+          "min": "160",
+          "expanded": null
+        },
+        "bodyScroll": {
+          "scrollHeight": 370,
+          "clientHeight": 370,
+          "scrollTop": 0,
+          "overflowY": "auto"
+        },
+        "heightVar": "427px",
+        "capVar": "427px",
+        "storage": "427",
+        "style": "width: 720px; margin-inline: auto; --sam-panel-cap: 427px; --sam-panel-height: 427px;",
+        "counts": {
+          "rows": 5,
+          "visibleRows": 3,
+          "statusIcons": 5
+        },
+        "harnessErrors": []
+      },
+      "shorter": {
+        "present": true,
+        "panel": {
+          "x": 386.5,
+          "y": 269,
+          "width": 720,
+          "height": 327,
+          "right": 1106.5,
+          "bottom": 596
+        },
+        "body": {
+          "x": 387.5,
+          "y": 325,
+          "width": 718,
+          "height": 270,
+          "right": 1105.5,
+          "bottom": 595
+        },
+        "scroller": {
+          "x": 228,
+          "y": 46,
+          "width": 1052,
+          "height": 654,
+          "right": 1280,
+          "bottom": 700
+        },
+        "card": {
+          "x": 386.5,
+          "y": 604,
+          "width": 720,
+          "height": 84,
+          "right": 1106.5,
+          "bottom": 688
+        },
+        "handleRect": {
+          "x": 387.5,
+          "y": 270,
+          "width": 718,
+          "height": 12,
+          "right": 1105.5,
+          "bottom": 282
+        },
+        "handle": {
+          "now": "327",
+          "max": "327",
+          "min": "160",
+          "expanded": null
+        },
+        "bodyScroll": {
+          "scrollHeight": 270,
+          "clientHeight": 270,
+          "scrollTop": 0,
+          "overflowY": "auto"
+        },
+        "heightVar": "427px",
+        "capVar": "327px",
+        "storage": "427",
+        "style": "width: 720px; margin-inline: auto; --sam-panel-cap: 327px; --sam-panel-height: 427px;",
+        "counts": {
+          "rows": 5,
+          "visibleRows": 3,
+          "statusIcons": 5
+        },
+        "harnessErrors": []
+      },
+      "manualExpandCollapse": {
+        "expanded": {
+          "present": true,
+          "panel": {
+            "x": 386.5,
+            "y": 369,
+            "width": 720,
+            "height": 427,
+            "right": 1106.5,
+            "bottom": 796
+          },
+          "body": {
+            "x": 387.5,
+            "y": 425,
+            "width": 718,
+            "height": 370,
+            "right": 1105.5,
+            "bottom": 795
+          },
+          "scroller": {
+            "x": 228,
+            "y": 46,
+            "width": 1052,
+            "height": 854,
+            "right": 1280,
+            "bottom": 900
+          },
+          "card": {
+            "x": 386.5,
+            "y": 804,
+            "width": 720,
+            "height": 84,
+            "right": 1106.5,
+            "bottom": 888
+          },
+          "handleRect": {
+            "x": 387.5,
+            "y": 370,
+            "width": 718,
+            "height": 12,
+            "right": 1105.5,
+            "bottom": 382
+          },
+          "handle": {
+            "now": "427",
+            "max": "427",
+            "min": "160",
+            "expanded": null
+          },
+          "bodyScroll": {
+            "scrollHeight": 761,
+            "clientHeight": 370,
+            "scrollTop": 0,
+            "overflowY": "auto"
+          },
+          "heightVar": "427px",
+          "capVar": "427px",
+          "storage": "427",
+          "style": "width: 720px; margin-inline: auto; --sam-panel-cap: 427px; --sam-panel-height: 427px;",
+          "counts": {
+            "rows": 5,
+            "visibleRows": 3,
+            "statusIcons": 5
+          },
+          "harnessErrors": []
+        },
+        "collapsed": {
+          "present": true,
+          "panel": {
+            "x": 386.5,
+            "y": 369,
+            "width": 720,
+            "height": 427,
+            "right": 1106.5,
+            "bottom": 796
+          },
+          "body": {
+            "x": 387.5,
+            "y": 425,
+            "width": 718,
+            "height": 370,
+            "right": 1105.5,
+            "bottom": 795
+          },
+          "scroller": {
+            "x": 228,
+            "y": 46,
+            "width": 1052,
+            "height": 854,
+            "right": 1280,
+            "bottom": 900
+          },
+          "card": {
+            "x": 386.5,
+            "y": 804,
+            "width": 720,
+            "height": 84,
+            "right": 1106.5,
+            "bottom": 888
+          },
+          "handleRect": {
+            "x": 387.5,
+            "y": 370,
+            "width": 718,
+            "height": 12,
+            "right": 1105.5,
+            "bottom": 382
+          },
+          "handle": {
+            "now": "427",
+            "max": "427",
+            "min": "160",
+            "expanded": null
+          },
+          "bodyScroll": {
+            "scrollHeight": 370,
+            "clientHeight": 370,
+            "scrollTop": 0,
+            "overflowY": "auto"
+          },
+          "heightVar": "427px",
+          "capVar": "427px",
+          "storage": "427",
+          "style": "width: 720px; margin-inline: auto; --sam-panel-cap: 427px; --sam-panel-height: 427px;",
+          "counts": {
+            "rows": 5,
+            "visibleRows": 3,
+            "statusIcons": 5
+          },
+          "harnessErrors": []
+        }
+      }
+    },
+    "archive": {
+      "afterLegacyOpen": {
+        "present": true,
+        "panel": {
+          "x": 386.5,
+          "y": 491,
+          "width": 720,
+          "height": 305,
+          "right": 1106.5,
+          "bottom": 796
+        },
+        "body": {
+          "x": 387.5,
+          "y": 547,
+          "width": 718,
+          "height": 248,
+          "right": 1105.5,
+          "bottom": 795
+        },
+        "scroller": {
+          "x": 228,
+          "y": 46,
+          "width": 1052,
+          "height": 854,
+          "right": 1280,
+          "bottom": 900
+        },
+        "card": {
+          "x": 386.5,
+          "y": 804,
+          "width": 720,
+          "height": 84,
+          "right": 1106.5,
+          "bottom": 888
+        },
+        "handleRect": {
+          "x": 387.5,
+          "y": 492,
+          "width": 718,
+          "height": 12,
+          "right": 1105.5,
+          "bottom": 504
+        },
+        "handle": {
+          "now": "305",
+          "max": "427",
+          "min": "160",
+          "expanded": null
+        },
+        "bodyScroll": {
+          "scrollHeight": 291,
+          "clientHeight": 248,
+          "scrollTop": 0,
+          "overflowY": "auto"
+        },
+        "heightVar": "305px",
+        "capVar": "427px",
+        "storage": null,
+        "style": "width: 720px; margin-inline: auto; --sam-panel-cap: 427px; --sam-panel-height: 305px;",
+        "counts": {
+          "rows": 5,
+          "visibleRows": 4,
+          "statusIcons": 5
+        },
+        "harnessErrors": []
+      },
+      "afterAcceptedOpen": {
+        "present": true,
+        "panel": {
+          "x": 386.5,
+          "y": 491,
+          "width": 720,
+          "height": 305,
+          "right": 1106.5,
+          "bottom": 796
+        },
+        "body": {
+          "x": 387.5,
+          "y": 547,
+          "width": 718,
+          "height": 248,
+          "right": 1105.5,
+          "bottom": 795
+        },
+        "scroller": {
+          "x": 228,
+          "y": 46,
+          "width": 1052,
+          "height": 854,
+          "right": 1280,
+          "bottom": 900
+        },
+        "card": {
+          "x": 386.5,
+          "y": 804,
+          "width": 720,
+          "height": 84,
+          "right": 1106.5,
+          "bottom": 888
+        },
+        "handleRect": {
+          "x": 387.5,
+          "y": 492,
+          "width": 718,
+          "height": 12,
+          "right": 1105.5,
+          "bottom": 504
+        },
+        "handle": {
+          "now": "305",
+          "max": "427",
+          "min": "160",
+          "expanded": null
+        },
+        "bodyScroll": {
+          "scrollHeight": 334,
+          "clientHeight": 248,
+          "scrollTop": 0,
+          "overflowY": "auto"
+        },
+        "heightVar": "305px",
+        "capVar": "427px",
+        "storage": null,
+        "style": "width: 720px; margin-inline: auto; --sam-panel-cap: 427px; --sam-panel-height: 305px;",
+        "counts": {
+          "rows": 5,
+          "visibleRows": 5,
+          "statusIcons": 5
+        },
+        "harnessErrors": []
+      },
+      "archived": {
+        "legacy": {
+          "id": "WI-19",
+          "height": 34,
+          "cssHeight": "34px",
+          "minHeight": "34px",
+          "compact": true,
+          "expanded": "false",
+          "detail": false,
+          "visible": true,
+          "text": "旧格式导入记录\n旧记录 · 未验证"
+        },
+        "accepted": {
+          "id": "WI-20",
+          "height": 34,
+          "cssHeight": "34px",
+          "minHeight": "34px",
+          "compact": true,
+          "expanded": "false",
+          "detail": false,
+          "visible": true,
+          "text": "统一导出目录命名\n已验收"
+        }
+      },
+      "legacyExpanded": {
+        "measure": {
+          "present": true,
+          "panel": {
+            "x": 386.5,
+            "y": 491,
+            "width": 720,
+            "height": 305,
+            "right": 1106.5,
+            "bottom": 796
+          },
+          "body": {
+            "x": 387.5,
+            "y": 547,
+            "width": 718,
+            "height": 248,
+            "right": 1105.5,
+            "bottom": 795
+          },
+          "scroller": {
+            "x": 228,
+            "y": 46,
+            "width": 1052,
+            "height": 854,
+            "right": 1280,
+            "bottom": 900
+          },
+          "card": {
+            "x": 386.5,
+            "y": 804,
+            "width": 720,
+            "height": 84,
+            "right": 1106.5,
+            "bottom": 888
+          },
+          "handleRect": {
+            "x": 387.5,
+            "y": 492,
+            "width": 718,
+            "height": 12,
+            "right": 1105.5,
+            "bottom": 504
+          },
+          "handle": {
+            "now": "305",
+            "max": "427",
+            "min": "160",
+            "expanded": null
+          },
+          "bodyScroll": {
+            "scrollHeight": 523,
+            "clientHeight": 248,
+            "scrollTop": 0,
+            "overflowY": "auto"
+          },
+          "heightVar": "305px",
+          "capVar": "427px",
+          "storage": null,
+          "style": "width: 720px; margin-inline: auto; --sam-panel-cap: 427px; --sam-panel-height: 305px;",
+          "counts": {
+            "rows": 5,
+            "visibleRows": 5,
+            "statusIcons": 5
+          },
+          "harnessErrors": []
+        },
+        "facts": {
+          "expanded": "true",
+          "hasNotice": true,
+          "detailVisible": true,
+          "scrollHeight": 523,
+          "clientHeight": 248,
+          "top": 491
+        }
+      }
+    },
+    "theme": {
+      "lightMain": {
+        "themeAttr": false,
+        "darkClass": false,
+        "scheme": "light",
+        "panel": {
+          "background": "rgb(255, 253, 246)",
+          "color": "rgb(43, 39, 33)",
+          "border": "rgb(198, 185, 163)",
+          "shadow": "rgba(72, 49, 17, 0.106) 0px 12px 36px 0px, rgb(255, 255, 255) 0px 1px 0px 0px inset"
+        },
+        "tokens": {
+          "--sam-bg": "#fffdf6",
+          "--sam-surface": "#f8f2e5",
+          "--sam-ink": "#2b2721",
+          "--sam-ink-strong": "#2e2921",
+          "--sam-body": "#3f382d",
+          "--sam-body-2": "#51493c",
+          "--sam-muted": "#706658",
+          "--sam-accent": "#a8482e",
+          "--sam-link": "#8c4d37",
+          "--sam-icon-muted": "#948875",
+          "--sam-primary": "#2e2922",
+          "--sam-on-primary": "#fffaf0",
+          "--sam-accept": "#315542",
+          "--sam-on-accept": "#f7faf2",
+          "--sam-review": "#a4452d",
+          "--sam-danger": "#9b3e33",
+          "--sam-rejected": "#8e4941",
+          "--sam-working": "#65614f",
+          "--sam-success": "#4a6353",
+          "--sam-ok-bg": "#eef4ec",
+          "--sam-ok-ink": "#315542",
+          "--sam-err-bg": "#f8ebe5",
+          "--sam-err-ink": "#8e3d31",
+          "--sam-button-ink": "#635644",
+          "--sam-button-border": "#c4b59e",
+          "--sam-label-strong": "#5e5242",
+          "--sam-input-bg": "#fffdf7",
+          "--sam-input-ink": "#27231d",
+          "--sam-input-border": "#c7b79e"
+        },
+        "title": {
+          "background": "rgba(0, 0, 0, 0)",
+          "color": "rgb(46, 41, 33)",
+          "border": "rgb(46, 41, 33)",
+          "visible": true,
+          "text": "SAM 工作项\n会话投影"
+        },
+        "collapseButton": {
+          "background": "rgba(0, 0, 0, 0)",
+          "color": "rgb(148, 136, 117)",
+          "border": "rgba(0, 0, 0, 0)",
+          "visible": true,
+          "text": ""
+        },
+        "summary": {
+          "background": "rgba(0, 0, 0, 0)",
+          "color": "rgb(63, 56, 45)",
+          "border": "rgb(63, 56, 45)",
+          "visible": true,
+          "text": "说明已补齐到 6 节，示例与正文一致；3 处引用的复核通过。可以验收，也可以退回修改。"
+        },
+        "primary": {
+          "background": "rgb(46, 41, 34)",
+          "color": "rgb(255, 250, 240)",
+          "border": "rgb(46, 41, 34)",
+          "visible": true,
+          "text": "验收这项"
+        },
+        "formLabel": null,
+        "textarea": null,
+        "accept": null,
+        "reject": null,
+        "counts": [
+          {
+            "text": "1 待验收",
+            "color": "rgb(164, 69, 45)"
+          },
+          {
+            "text": "1 受阻",
+            "color": "rgb(155, 62, 51)"
+          },
+          {
+            "text": "1 进行中",
+            "color": "rgb(101, 97, 79)"
+          },
+          {
+            "text": "1 旧记录",
+            "color": "rgb(138, 127, 110)"
+          },
+          {
+            "text": "1 已验收",
+            "color": "rgb(61, 104, 83)"
+          }
+        ]
+      },
+      "darkMain": {
+        "themeAttr": true,
+        "darkClass": true,
+        "scheme": "dark",
+        "panel": {
+          "background": "rgb(34, 30, 26)",
+          "color": "rgb(240, 233, 220)",
+          "border": "rgb(87, 76, 63)",
+          "shadow": "rgba(0, 0, 0, 0.38) 0px 12px 36px 0px, rgb(58, 49, 40) 0px 1px 0px 0px inset"
+        },
+        "tokens": {
+          "--sam-bg": "#221e1a",
+          "--sam-surface": "#2b261f",
+          "--sam-ink": "#f0e9dc",
+          "--sam-ink-strong": "#f5eee1",
+          "--sam-body": "#ddd3c2",
+          "--sam-body-2": "#c9bda9",
+          "--sam-muted": "#b8ab98",
+          "--sam-accent": "#f09c77",
+          "--sam-link": "#eaa486",
+          "--sam-icon-muted": "#a99c89",
+          "--sam-primary": "#ede4d6",
+          "--sam-on-primary": "#241f19",
+          "--sam-accept": "#2c6a4e",
+          "--sam-on-accept": "#f7fbf7",
+          "--sam-review": "#f3a17e",
+          "--sam-danger": "#f29e92",
+          "--sam-rejected": "#eaa69c",
+          "--sam-working": "#cdc6ad",
+          "--sam-success": "#a0cdb6",
+          "--sam-ok-bg": "#22322a",
+          "--sam-ok-ink": "#a6d8be",
+          "--sam-err-bg": "#38241f",
+          "--sam-err-ink": "#f2a89b",
+          "--sam-button-ink": "#d6c9b6",
+          "--sam-button-border": "#51463a",
+          "--sam-label-strong": "#d4c7b2",
+          "--sam-input-bg": "#1b1815",
+          "--sam-input-ink": "#f0e9dc",
+          "--sam-input-border": "#554b3e"
+        },
+        "title": {
+          "background": "rgba(0, 0, 0, 0)",
+          "color": "rgb(245, 238, 225)",
+          "border": "rgb(245, 238, 225)",
+          "visible": true,
+          "text": "SAM 工作项\n会话投影"
+        },
+        "collapseButton": {
+          "background": "rgba(0, 0, 0, 0)",
+          "color": "rgb(169, 156, 137)",
+          "border": "rgba(0, 0, 0, 0)",
+          "visible": true,
+          "text": ""
+        },
+        "summary": {
+          "background": "rgba(0, 0, 0, 0)",
+          "color": "rgb(221, 211, 194)",
+          "border": "rgb(221, 211, 194)",
+          "visible": true,
+          "text": "说明已补齐到 6 节，示例与正文一致；3 处引用的复核通过。可以验收，也可以退回修改。"
+        },
+        "primary": {
+          "background": "rgb(237, 228, 214)",
+          "color": "rgb(36, 31, 25)",
+          "border": "rgb(237, 228, 214)",
+          "visible": true,
+          "text": "验收这项"
+        },
+        "formLabel": null,
+        "textarea": null,
+        "accept": null,
+        "reject": null,
+        "counts": [
+          {
+            "text": "1 待验收",
+            "color": "rgb(243, 161, 126)"
+          },
+          {
+            "text": "1 受阻",
+            "color": "rgb(242, 158, 146)"
+          },
+          {
+            "text": "1 进行中",
+            "color": "rgb(205, 198, 173)"
+          },
+          {
+            "text": "1 旧记录",
+            "color": "rgb(169, 156, 136)"
+          },
+          {
+            "text": "1 已验收",
+            "color": "rgb(134, 201, 165)"
+          }
+        ]
+      },
+      "lightRestored": {
+        "themeAttr": false,
+        "darkClass": false,
+        "scheme": "light",
+        "panel": {
+          "background": "rgb(255, 253, 246)",
+          "color": "rgb(43, 39, 33)",
+          "border": "rgb(198, 185, 163)",
+          "shadow": "rgba(72, 49, 17, 0.106) 0px 12px 36px 0px, rgb(255, 255, 255) 0px 1px 0px 0px inset"
+        },
+        "tokens": {
+          "--sam-bg": "#fffdf6",
+          "--sam-surface": "#f8f2e5",
+          "--sam-ink": "#2b2721",
+          "--sam-ink-strong": "#2e2921",
+          "--sam-body": "#3f382d",
+          "--sam-body-2": "#51493c",
+          "--sam-muted": "#706658",
+          "--sam-accent": "#a8482e",
+          "--sam-link": "#8c4d37",
+          "--sam-icon-muted": "#948875",
+          "--sam-primary": "#2e2922",
+          "--sam-on-primary": "#fffaf0",
+          "--sam-accept": "#315542",
+          "--sam-on-accept": "#f7faf2",
+          "--sam-review": "#a4452d",
+          "--sam-danger": "#9b3e33",
+          "--sam-rejected": "#8e4941",
+          "--sam-working": "#65614f",
+          "--sam-success": "#4a6353",
+          "--sam-ok-bg": "#eef4ec",
+          "--sam-ok-ink": "#315542",
+          "--sam-err-bg": "#f8ebe5",
+          "--sam-err-ink": "#8e3d31",
+          "--sam-button-ink": "#635644",
+          "--sam-button-border": "#c4b59e",
+          "--sam-label-strong": "#5e5242",
+          "--sam-input-bg": "#fffdf7",
+          "--sam-input-ink": "#27231d",
+          "--sam-input-border": "#c7b79e"
+        },
+        "title": {
+          "background": "rgba(0, 0, 0, 0)",
+          "color": "rgb(46, 41, 33)",
+          "border": "rgb(46, 41, 33)",
+          "visible": true,
+          "text": "SAM 工作项\n会话投影"
+        },
+        "collapseButton": {
+          "background": "rgba(0, 0, 0, 0)",
+          "color": "rgb(148, 136, 117)",
+          "border": "rgba(0, 0, 0, 0)",
+          "visible": true,
+          "text": ""
+        },
+        "summary": {
+          "background": "rgba(0, 0, 0, 0)",
+          "color": "rgb(63, 56, 45)",
+          "border": "rgb(63, 56, 45)",
+          "visible": true,
+          "text": "说明已补齐到 6 节，示例与正文一致；3 处引用的复核通过。可以验收，也可以退回修改。"
+        },
+        "primary": {
+          "background": "rgb(46, 41, 34)",
+          "color": "rgb(255, 250, 240)",
+          "border": "rgb(46, 41, 34)",
+          "visible": true,
+          "text": "验收这项"
+        },
+        "formLabel": null,
+        "textarea": null,
+        "accept": null,
+        "reject": null,
+        "counts": [
+          {
+            "text": "1 待验收",
+            "color": "rgb(164, 69, 45)"
+          },
+          {
+            "text": "1 受阻",
+            "color": "rgb(155, 62, 51)"
+          },
+          {
+            "text": "1 进行中",
+            "color": "rgb(101, 97, 79)"
+          },
+          {
+            "text": "1 旧记录",
+            "color": "rgb(138, 127, 110)"
+          },
+          {
+            "text": "1 已验收",
+            "color": "rgb(61, 104, 83)"
+          }
+        ]
+      },
+      "form": {
+        "lightForm": {
+          "themeAttr": false,
+          "darkClass": false,
+          "scheme": "light",
+          "panel": {
+            "background": "rgb(255, 253, 246)",
+            "color": "rgb(43, 39, 33)",
+            "border": "rgb(198, 185, 163)",
+            "shadow": "rgba(72, 49, 17, 0.106) 0px 12px 36px 0px, rgb(255, 255, 255) 0px 1px 0px 0px inset"
+          },
+          "tokens": {
+            "--sam-bg": "#fffdf6",
+            "--sam-surface": "#f8f2e5",
+            "--sam-ink": "#2b2721",
+            "--sam-ink-strong": "#2e2921",
+            "--sam-body": "#3f382d",
+            "--sam-body-2": "#51493c",
+            "--sam-muted": "#706658",
+            "--sam-accent": "#a8482e",
+            "--sam-link": "#8c4d37",
+            "--sam-icon-muted": "#948875",
+            "--sam-primary": "#2e2922",
+            "--sam-on-primary": "#fffaf0",
+            "--sam-accept": "#315542",
+            "--sam-on-accept": "#f7faf2",
+            "--sam-review": "#a4452d",
+            "--sam-danger": "#9b3e33",
+            "--sam-rejected": "#8e4941",
+            "--sam-working": "#65614f",
+            "--sam-success": "#4a6353",
+            "--sam-ok-bg": "#eef4ec",
+            "--sam-ok-ink": "#315542",
+            "--sam-err-bg": "#f8ebe5",
+            "--sam-err-ink": "#8e3d31",
+            "--sam-button-ink": "#635644",
+            "--sam-button-border": "#c4b59e",
+            "--sam-label-strong": "#5e5242",
+            "--sam-input-bg": "#fffdf7",
+            "--sam-input-ink": "#27231d",
+            "--sam-input-border": "#c7b79e"
+          },
+          "title": {
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(46, 41, 33)",
+            "border": "rgb(46, 41, 33)",
+            "visible": true,
+            "text": "SAM 工作项\n会话投影"
+          },
+          "collapseButton": {
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(148, 136, 117)",
+            "border": "rgba(0, 0, 0, 0)",
+            "visible": true,
+            "text": ""
+          },
+          "summary": {
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(63, 56, 45)",
+            "border": "rgb(63, 56, 45)",
+            "visible": true,
+            "text": "说明已补齐到 6 节，示例与正文一致；3 处引用的复核通过。可以验收，也可以退回修改。"
+          },
+          "primary": null,
+          "formLabel": {
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(94, 82, 66)",
+            "border": "rgb(94, 82, 66)",
+            "visible": true,
+            "text": "验收意见（选填）"
+          },
+          "textarea": {
+            "background": "rgb(255, 253, 247)",
+            "color": "rgb(39, 35, 29)",
+            "border": "rgb(199, 183, 158)",
+            "visible": true,
+            "text": ""
+          },
+          "accept": {
+            "background": "rgb(49, 85, 66)",
+            "color": "rgb(247, 250, 242)",
+            "border": "rgb(49, 85, 66)",
+            "visible": true,
+            "text": "接受"
+          },
+          "reject": {
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(99, 86, 68)",
+            "border": "rgb(196, 181, 158)",
+            "visible": true,
+            "text": "退回修改"
+          },
+          "counts": [
+            {
+              "text": "1 待验收",
+              "color": "rgb(164, 69, 45)"
+            },
+            {
+              "text": "1 受阻",
+              "color": "rgb(155, 62, 51)"
+            },
+            {
+              "text": "1 进行中",
+              "color": "rgb(101, 97, 79)"
+            },
+            {
+              "text": "1 旧记录",
+              "color": "rgb(138, 127, 110)"
+            },
+            {
+              "text": "1 已验收",
+              "color": "rgb(61, 104, 83)"
+            }
+          ]
+        },
+        "darkForm": {
+          "themeAttr": true,
+          "darkClass": true,
+          "scheme": "dark",
+          "panel": {
+            "background": "rgb(34, 30, 26)",
+            "color": "rgb(240, 233, 220)",
+            "border": "rgb(87, 76, 63)",
+            "shadow": "rgba(0, 0, 0, 0.38) 0px 12px 36px 0px, rgb(58, 49, 40) 0px 1px 0px 0px inset"
+          },
+          "tokens": {
+            "--sam-bg": "#221e1a",
+            "--sam-surface": "#2b261f",
+            "--sam-ink": "#f0e9dc",
+            "--sam-ink-strong": "#f5eee1",
+            "--sam-body": "#ddd3c2",
+            "--sam-body-2": "#c9bda9",
+            "--sam-muted": "#b8ab98",
+            "--sam-accent": "#f09c77",
+            "--sam-link": "#eaa486",
+            "--sam-icon-muted": "#a99c89",
+            "--sam-primary": "#ede4d6",
+            "--sam-on-primary": "#241f19",
+            "--sam-accept": "#2c6a4e",
+            "--sam-on-accept": "#f7fbf7",
+            "--sam-review": "#f3a17e",
+            "--sam-danger": "#f29e92",
+            "--sam-rejected": "#eaa69c",
+            "--sam-working": "#cdc6ad",
+            "--sam-success": "#a0cdb6",
+            "--sam-ok-bg": "#22322a",
+            "--sam-ok-ink": "#a6d8be",
+            "--sam-err-bg": "#38241f",
+            "--sam-err-ink": "#f2a89b",
+            "--sam-button-ink": "#d6c9b6",
+            "--sam-button-border": "#51463a",
+            "--sam-label-strong": "#d4c7b2",
+            "--sam-input-bg": "#1b1815",
+            "--sam-input-ink": "#f0e9dc",
+            "--sam-input-border": "#554b3e"
+          },
+          "title": {
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(245, 238, 225)",
+            "border": "rgb(245, 238, 225)",
+            "visible": true,
+            "text": "SAM 工作项\n会话投影"
+          },
+          "collapseButton": {
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(169, 156, 137)",
+            "border": "rgba(0, 0, 0, 0)",
+            "visible": true,
+            "text": ""
+          },
+          "summary": {
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(221, 211, 194)",
+            "border": "rgb(221, 211, 194)",
+            "visible": true,
+            "text": "说明已补齐到 6 节，示例与正文一致；3 处引用的复核通过。可以验收，也可以退回修改。"
+          },
+          "primary": null,
+          "formLabel": {
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(212, 199, 178)",
+            "border": "rgb(212, 199, 178)",
+            "visible": true,
+            "text": "验收意见（选填）"
+          },
+          "textarea": {
+            "background": "rgb(27, 24, 21)",
+            "color": "rgb(240, 233, 220)",
+            "border": "rgb(85, 75, 62)",
+            "visible": true,
+            "text": ""
+          },
+          "accept": {
+            "background": "rgb(44, 106, 78)",
+            "color": "rgb(247, 251, 247)",
+            "border": "rgb(44, 106, 78)",
+            "visible": true,
+            "text": "接受"
+          },
+          "reject": {
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(214, 201, 182)",
+            "border": "rgb(81, 70, 58)",
+            "visible": true,
+            "text": "退回修改"
+          },
+          "counts": [
+            {
+              "text": "1 待验收",
+              "color": "rgb(243, 161, 126)"
+            },
+            {
+              "text": "1 受阻",
+              "color": "rgb(242, 158, 146)"
+            },
+            {
+              "text": "1 进行中",
+              "color": "rgb(205, 198, 173)"
+            },
+            {
+              "text": "1 旧记录",
+              "color": "rgb(169, 156, 136)"
+            },
+            {
+              "text": "1 已验收",
+              "color": "rgb(134, 201, 165)"
+            }
+          ]
+        }
+      },
+      "collapsed": {
+        "light": {
+          "themeAttr": false,
+          "darkClass": false,
+          "scheme": "light",
+          "panel": {
+            "background": "rgb(255, 253, 246)",
+            "color": "rgb(43, 39, 33)",
+            "border": "rgb(198, 185, 163)",
+            "shadow": "rgba(72, 49, 17, 0.18) 0px 16px 34px 0px, rgb(255, 255, 255) 0px 1px 0px 0px inset"
+          },
+          "tokens": {
+            "--sam-bg": "#fffdf6",
+            "--sam-surface": "#f8f2e5",
+            "--sam-ink": "#2b2721",
+            "--sam-ink-strong": "#2e2921",
+            "--sam-body": "#3f382d",
+            "--sam-body-2": "#51493c",
+            "--sam-muted": "#706658",
+            "--sam-accent": "#a8482e",
+            "--sam-link": "#8c4d37",
+            "--sam-icon-muted": "#948875",
+            "--sam-primary": "#2e2922",
+            "--sam-on-primary": "#fffaf0",
+            "--sam-accept": "#315542",
+            "--sam-on-accept": "#f7faf2",
+            "--sam-review": "#a4452d",
+            "--sam-danger": "#9b3e33",
+            "--sam-rejected": "#8e4941",
+            "--sam-working": "#65614f",
+            "--sam-success": "#4a6353",
+            "--sam-ok-bg": "#eef4ec",
+            "--sam-ok-ink": "#315542",
+            "--sam-err-bg": "#f8ebe5",
+            "--sam-err-ink": "#8e3d31",
+            "--sam-button-ink": "#635644",
+            "--sam-button-border": "#c4b59e",
+            "--sam-label-strong": "#5e5242",
+            "--sam-input-bg": "#fffdf7",
+            "--sam-input-ink": "#27231d",
+            "--sam-input-border": "#c7b79e"
+          },
+          "title": {
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(46, 41, 33)",
+            "border": "rgb(46, 41, 33)",
+            "visible": true,
+            "text": "SAM 工作项"
+          },
+          "collapseButton": {
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(148, 136, 117)",
+            "border": "rgba(0, 0, 0, 0)",
+            "visible": true,
+            "text": ""
+          },
+          "summary": {
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(63, 56, 45)",
+            "border": "rgb(63, 56, 45)",
+            "visible": false,
+            "text": "说明已补齐到 6 节，示例与正文一致；3 处引用的复核通过。可以验收，也可以退回修改。"
+          },
+          "primary": null,
+          "formLabel": {
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(94, 82, 66)",
+            "border": "rgb(94, 82, 66)",
+            "visible": false,
+            "text": "验收意见（选填）"
+          },
+          "textarea": {
+            "background": "rgb(255, 253, 247)",
+            "color": "rgb(39, 35, 29)",
+            "border": "rgb(199, 183, 158)",
+            "visible": false,
+            "text": ""
+          },
+          "accept": {
+            "background": "rgb(49, 85, 66)",
+            "color": "rgb(247, 250, 242)",
+            "border": "rgb(49, 85, 66)",
+            "visible": false,
+            "text": "接受"
+          },
+          "reject": {
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(99, 86, 68)",
+            "border": "rgb(196, 181, 158)",
+            "visible": false,
+            "text": "退回修改"
+          },
+          "counts": [
+            {
+              "text": "1 待验收",
+              "color": "rgb(164, 69, 45)"
+            },
+            {
+              "text": "1 受阻",
+              "color": "rgb(155, 62, 51)"
+            },
+            {
+              "text": "1 进行中",
+              "color": "rgb(101, 97, 79)"
+            },
+            {
+              "text": "1 旧记录",
+              "color": "rgb(138, 127, 110)"
+            },
+            {
+              "text": "1 已验收",
+              "color": "rgb(61, 104, 83)"
+            }
+          ]
+        },
+        "dark": {
+          "themeAttr": true,
+          "darkClass": true,
+          "scheme": "dark",
+          "panel": {
+            "background": "rgb(34, 30, 26)",
+            "color": "rgb(240, 233, 220)",
+            "border": "rgb(87, 76, 63)",
+            "shadow": "rgba(0, 0, 0, 0.55) 0px 18px 38px 0px, rgb(58, 49, 40) 0px 1px 0px 0px inset"
+          },
+          "tokens": {
+            "--sam-bg": "#221e1a",
+            "--sam-surface": "#2b261f",
+            "--sam-ink": "#f0e9dc",
+            "--sam-ink-strong": "#f5eee1",
+            "--sam-body": "#ddd3c2",
+            "--sam-body-2": "#c9bda9",
+            "--sam-muted": "#b8ab98",
+            "--sam-accent": "#f09c77",
+            "--sam-link": "#eaa486",
+            "--sam-icon-muted": "#a99c89",
+            "--sam-primary": "#ede4d6",
+            "--sam-on-primary": "#241f19",
+            "--sam-accept": "#2c6a4e",
+            "--sam-on-accept": "#f7fbf7",
+            "--sam-review": "#f3a17e",
+            "--sam-danger": "#f29e92",
+            "--sam-rejected": "#eaa69c",
+            "--sam-working": "#cdc6ad",
+            "--sam-success": "#a0cdb6",
+            "--sam-ok-bg": "#22322a",
+            "--sam-ok-ink": "#a6d8be",
+            "--sam-err-bg": "#38241f",
+            "--sam-err-ink": "#f2a89b",
+            "--sam-button-ink": "#d6c9b6",
+            "--sam-button-border": "#51463a",
+            "--sam-label-strong": "#d4c7b2",
+            "--sam-input-bg": "#1b1815",
+            "--sam-input-ink": "#f0e9dc",
+            "--sam-input-border": "#554b3e"
+          },
+          "title": {
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(245, 238, 225)",
+            "border": "rgb(245, 238, 225)",
+            "visible": true,
+            "text": "SAM 工作项"
+          },
+          "collapseButton": {
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(169, 156, 137)",
+            "border": "rgba(0, 0, 0, 0)",
+            "visible": true,
+            "text": ""
+          },
+          "summary": {
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(221, 211, 194)",
+            "border": "rgb(221, 211, 194)",
+            "visible": false,
+            "text": "说明已补齐到 6 节，示例与正文一致；3 处引用的复核通过。可以验收，也可以退回修改。"
+          },
+          "primary": null,
+          "formLabel": {
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(212, 199, 178)",
+            "border": "rgb(212, 199, 178)",
+            "visible": false,
+            "text": "验收意见（选填）"
+          },
+          "textarea": {
+            "background": "rgb(27, 24, 21)",
+            "color": "rgb(240, 233, 220)",
+            "border": "rgb(85, 75, 62)",
+            "visible": false,
+            "text": ""
+          },
+          "accept": {
+            "background": "rgb(44, 106, 78)",
+            "color": "rgb(247, 251, 247)",
+            "border": "rgb(44, 106, 78)",
+            "visible": false,
+            "text": "接受"
+          },
+          "reject": {
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(214, 201, 182)",
+            "border": "rgb(81, 70, 58)",
+            "visible": false,
+            "text": "退回修改"
+          },
+          "counts": [
+            {
+              "text": "1 待验收",
+              "color": "rgb(243, 161, 126)"
+            },
+            {
+              "text": "1 受阻",
+              "color": "rgb(242, 158, 146)"
+            },
+            {
+              "text": "1 进行中",
+              "color": "rgb(205, 198, 173)"
+            },
+            {
+              "text": "1 旧记录",
+              "color": "rgb(169, 156, 136)"
+            },
+            {
+              "text": "1 已验收",
+              "color": "rgb(134, 201, 165)"
+            }
+          ]
+        }
+      }
+    },
+    "compact": [
+      {
+        "viewport": {
+          "name": "desktop",
+          "width": 1440,
+          "height": 900
+        },
+        "expandedBefore": {
+          "present": true,
+          "collapsed": false,
+          "className": "sam-panel",
+          "panel": {
+            "x": 466.5,
+            "y": 490.90625,
+            "width": 720,
+            "height": 305.09375,
+            "right": 1186.5,
+            "bottom": 796
+          },
+          "head": {
+            "x": 467.5,
+            "y": 503.90625,
+            "width": 718,
+            "height": 43,
+            "right": 1185.5,
+            "bottom": 546.90625
+          },
+          "card": {
+            "x": 466.5,
+            "y": 804,
+            "width": 720,
+            "height": 84,
+            "right": 1186.5,
+            "bottom": 888
+          },
+          "overlap": -8,
+          "children": [
+            {
+              "className": "sam-title",
+              "centerY": 524.8984375,
+              "width": 156.390625,
+              "height": 20.296875
+            },
+            {
+              "className": "sam-counts",
+              "centerY": 524.8984375,
+              "width": 322.765625,
+              "height": 17.390625
+            },
+            {
+              "className": "sam-collapse",
+              "centerY": 524.90625,
+              "width": 28,
+              "height": 28
+            }
+          ],
+          "headScroll": {
+            "scrollWidth": 718,
+            "clientWidth": 718,
+            "scrollHeight": 42,
+            "clientHeight": 42
+          },
+          "panelScroll": {
+            "scrollWidth": 718,
+            "clientWidth": 718,
+            "scrollHeight": 303,
+            "clientHeight": 303
+          },
+          "bodyDisplay": "block",
+          "resizerDisplay": "block",
+          "feedbackDisplay": null,
+          "countsDisplay": "flex",
+          "aria": {
+            "label": "折叠工作项面板",
+            "expanded": "true",
+            "controls": "sam-panel-body"
+          },
+          "storage": null,
+          "heightVar": "",
+          "expandedRows": 0
+        },
+        "collapsedAfter": {
+          "present": true,
+          "collapsed": true,
+          "className": "sam-panel is-collapsed",
+          "panel": {
+            "x": 466.5,
+            "y": 754,
+            "width": 720,
+            "height": 42,
+            "right": 1186.5,
+            "bottom": 796
+          },
+          "head": {
+            "x": 467.5,
+            "y": 755,
+            "width": 718,
+            "height": 40,
+            "right": 1185.5,
+            "bottom": 795
+          },
+          "card": {
+            "x": 466.5,
+            "y": 804,
+            "width": 720,
+            "height": 84,
+            "right": 1186.5,
+            "bottom": 888
+          },
+          "overlap": -8,
+          "children": [
+            {
+              "className": "sam-title",
+              "centerY": 774.9921875,
+              "width": 349.796875,
+              "height": 20.296875
+            },
+            {
+              "className": "sam-counts",
+              "centerY": 774.9921875,
+              "width": 302.203125,
+              "height": 16.671875
+            },
+            {
+              "className": "sam-collapse",
+              "centerY": 775,
+              "width": 28,
+              "height": 28
+            }
+          ],
+          "headScroll": {
+            "scrollWidth": 718,
+            "clientWidth": 718,
+            "scrollHeight": 40,
+            "clientHeight": 40
+          },
+          "panelScroll": {
+            "scrollWidth": 718,
+            "clientWidth": 718,
+            "scrollHeight": 40,
+            "clientHeight": 40
+          },
+          "bodyDisplay": "none",
+          "resizerDisplay": "none",
+          "feedbackDisplay": null,
+          "countsDisplay": "flex",
+          "aria": {
+            "label": "展开工作项面板",
+            "expanded": "false",
+            "controls": "sam-panel-body"
+          },
+          "storage": "1",
+          "heightVar": "",
+          "expandedRows": 0
+        },
+        "centerSpread": 0.0078125,
+        "widthDelta": 0,
+        "centerDelta": 0,
+        "bottomDelta": 0,
+        "gapBefore": 8,
+        "gapAfter": 8
+      },
+      {
+        "viewport": {
+          "name": "laptop",
+          "width": 1100,
+          "height": 900
+        },
+        "expandedBefore": {
+          "present": true,
+          "collapsed": false,
+          "className": "sam-panel",
+          "panel": {
+            "x": 296.5,
+            "y": 490.90625,
+            "width": 720,
+            "height": 305.09375,
+            "right": 1016.5,
+            "bottom": 796
+          },
+          "head": {
+            "x": 297.5,
+            "y": 503.90625,
+            "width": 718,
+            "height": 43,
+            "right": 1015.5,
+            "bottom": 546.90625
+          },
+          "card": {
+            "x": 296.5,
+            "y": 804,
+            "width": 720,
+            "height": 84,
+            "right": 1016.5,
+            "bottom": 888
+          },
+          "overlap": -8,
+          "children": [
+            {
+              "className": "sam-title",
+              "centerY": 524.8984375,
+              "width": 156.390625,
+              "height": 20.296875
+            },
+            {
+              "className": "sam-counts",
+              "centerY": 524.8984375,
+              "width": 322.765625,
+              "height": 17.390625
+            },
+            {
+              "className": "sam-collapse",
+              "centerY": 524.90625,
+              "width": 28,
+              "height": 28
+            }
+          ],
+          "headScroll": {
+            "scrollWidth": 718,
+            "clientWidth": 718,
+            "scrollHeight": 42,
+            "clientHeight": 42
+          },
+          "panelScroll": {
+            "scrollWidth": 718,
+            "clientWidth": 718,
+            "scrollHeight": 303,
+            "clientHeight": 303
+          },
+          "bodyDisplay": "block",
+          "resizerDisplay": "block",
+          "feedbackDisplay": null,
+          "countsDisplay": "flex",
+          "aria": {
+            "label": "折叠工作项面板",
+            "expanded": "true",
+            "controls": "sam-panel-body"
+          },
+          "storage": null,
+          "heightVar": "",
+          "expandedRows": 0
+        },
+        "collapsedAfter": {
+          "present": true,
+          "collapsed": true,
+          "className": "sam-panel is-collapsed",
+          "panel": {
+            "x": 296.5,
+            "y": 754,
+            "width": 720,
+            "height": 42,
+            "right": 1016.5,
+            "bottom": 796
+          },
+          "head": {
+            "x": 297.5,
+            "y": 755,
+            "width": 718,
+            "height": 40,
+            "right": 1015.5,
+            "bottom": 795
+          },
+          "card": {
+            "x": 296.5,
+            "y": 804,
+            "width": 720,
+            "height": 84,
+            "right": 1016.5,
+            "bottom": 888
+          },
+          "overlap": -8,
+          "children": [
+            {
+              "className": "sam-title",
+              "centerY": 774.9921875,
+              "width": 349.796875,
+              "height": 20.296875
+            },
+            {
+              "className": "sam-counts",
+              "centerY": 774.9921875,
+              "width": 302.203125,
+              "height": 16.671875
+            },
+            {
+              "className": "sam-collapse",
+              "centerY": 775,
+              "width": 28,
+              "height": 28
+            }
+          ],
+          "headScroll": {
+            "scrollWidth": 718,
+            "clientWidth": 718,
+            "scrollHeight": 40,
+            "clientHeight": 40
+          },
+          "panelScroll": {
+            "scrollWidth": 718,
+            "clientWidth": 718,
+            "scrollHeight": 40,
+            "clientHeight": 40
+          },
+          "bodyDisplay": "none",
+          "resizerDisplay": "none",
+          "feedbackDisplay": null,
+          "countsDisplay": "flex",
+          "aria": {
+            "label": "展开工作项面板",
+            "expanded": "false",
+            "controls": "sam-panel-body"
+          },
+          "storage": "1",
+          "heightVar": "",
+          "expandedRows": 0
+        },
+        "centerSpread": 0.0078125,
+        "widthDelta": 0,
+        "centerDelta": 0,
+        "bottomDelta": 0,
+        "gapBefore": 8,
+        "gapAfter": 8
+      },
+      {
+        "viewport": {
+          "name": "sidebar-hidden",
+          "width": 1000,
+          "height": 800
+        },
+        "expandedBefore": {
+          "present": true,
+          "collapsed": false,
+          "className": "sam-panel",
+          "panel": {
+            "x": 132.5,
+            "y": 390.90625,
+            "width": 720,
+            "height": 305.09375,
+            "right": 852.5,
+            "bottom": 696
+          },
+          "head": {
+            "x": 133.5,
+            "y": 403.90625,
+            "width": 718,
+            "height": 43,
+            "right": 851.5,
+            "bottom": 446.90625
+          },
+          "card": {
+            "x": 132.5,
+            "y": 704,
+            "width": 720,
+            "height": 84,
+            "right": 852.5,
+            "bottom": 788
+          },
+          "overlap": -8,
+          "children": [
+            {
+              "className": "sam-title",
+              "centerY": 424.8984375,
+              "width": 156.390625,
+              "height": 20.296875
+            },
+            {
+              "className": "sam-counts",
+              "centerY": 424.8984375,
+              "width": 322.765625,
+              "height": 17.390625
+            },
+            {
+              "className": "sam-collapse",
+              "centerY": 424.90625,
+              "width": 28,
+              "height": 28
+            }
+          ],
+          "headScroll": {
+            "scrollWidth": 718,
+            "clientWidth": 718,
+            "scrollHeight": 42,
+            "clientHeight": 42
+          },
+          "panelScroll": {
+            "scrollWidth": 718,
+            "clientWidth": 718,
+            "scrollHeight": 303,
+            "clientHeight": 303
+          },
+          "bodyDisplay": "block",
+          "resizerDisplay": "block",
+          "feedbackDisplay": null,
+          "countsDisplay": "flex",
+          "aria": {
+            "label": "折叠工作项面板",
+            "expanded": "true",
+            "controls": "sam-panel-body"
+          },
+          "storage": null,
+          "heightVar": "",
+          "expandedRows": 0
+        },
+        "collapsedAfter": {
+          "present": true,
+          "collapsed": true,
+          "className": "sam-panel is-collapsed",
+          "panel": {
+            "x": 132.5,
+            "y": 654,
+            "width": 720,
+            "height": 42,
+            "right": 852.5,
+            "bottom": 696
+          },
+          "head": {
+            "x": 133.5,
+            "y": 655,
+            "width": 718,
+            "height": 40,
+            "right": 851.5,
+            "bottom": 695
+          },
+          "card": {
+            "x": 132.5,
+            "y": 704,
+            "width": 720,
+            "height": 84,
+            "right": 852.5,
+            "bottom": 788
+          },
+          "overlap": -8,
+          "children": [
+            {
+              "className": "sam-title",
+              "centerY": 674.9921875,
+              "width": 349.796875,
+              "height": 20.296875
+            },
+            {
+              "className": "sam-counts",
+              "centerY": 674.9921875,
+              "width": 302.203125,
+              "height": 16.671875
+            },
+            {
+              "className": "sam-collapse",
+              "centerY": 675,
+              "width": 28,
+              "height": 28
+            }
+          ],
+          "headScroll": {
+            "scrollWidth": 718,
+            "clientWidth": 718,
+            "scrollHeight": 40,
+            "clientHeight": 40
+          },
+          "panelScroll": {
+            "scrollWidth": 718,
+            "clientWidth": 718,
+            "scrollHeight": 40,
+            "clientHeight": 40
+          },
+          "bodyDisplay": "none",
+          "resizerDisplay": "none",
+          "feedbackDisplay": null,
+          "countsDisplay": "flex",
+          "aria": {
+            "label": "展开工作项面板",
+            "expanded": "false",
+            "controls": "sam-panel-body"
+          },
+          "storage": "1",
+          "heightVar": "",
+          "expandedRows": 0
+        },
+        "centerSpread": 0.0078125,
+        "widthDelta": 0,
+        "centerDelta": 0,
+        "bottomDelta": 0,
+        "gapBefore": 8,
+        "gapAfter": 8
+      },
+      {
+        "viewport": {
+          "name": "breakpoint",
+          "width": 760,
+          "height": 900
+        },
+        "expandedBefore": {
+          "present": true,
+          "collapsed": false,
+          "className": "sam-panel",
+          "panel": {
+            "x": 28,
+            "y": 468.546875,
+            "width": 689,
+            "height": 327.453125,
+            "right": 717,
+            "bottom": 796
+          },
+          "head": {
+            "x": 29,
+            "y": 481.546875,
+            "width": 687,
+            "height": 66.671875,
+            "right": 716,
+            "bottom": 548.21875
+          },
+          "card": {
+            "x": 28,
+            "y": 804,
+            "width": 689,
+            "height": 84,
+            "right": 717,
+            "bottom": 888
+          },
+          "overlap": -8,
+          "children": [
+            {
+              "className": "sam-title",
+              "centerY": 503.5390625,
+              "width": 156.390625,
+              "height": 20.296875
+            },
+            {
+              "className": "sam-counts",
+              "centerY": 530.8828125,
+              "width": 663,
+              "height": 16.671875
+            },
+            {
+              "className": "sam-collapse",
+              "centerY": 503.546875,
+              "width": 28,
+              "height": 28
+            }
+          ],
+          "headScroll": {
+            "scrollWidth": 687,
+            "clientWidth": 687,
+            "scrollHeight": 66,
+            "clientHeight": 66
+          },
+          "panelScroll": {
+            "scrollWidth": 687,
+            "clientWidth": 687,
+            "scrollHeight": 325,
+            "clientHeight": 325
+          },
+          "bodyDisplay": "block",
+          "resizerDisplay": "block",
+          "feedbackDisplay": null,
+          "countsDisplay": "flex",
+          "aria": {
+            "label": "折叠工作项面板",
+            "expanded": "true",
+            "controls": "sam-panel-body"
+          },
+          "storage": null,
+          "heightVar": "",
+          "expandedRows": 0
+        },
+        "collapsedAfter": {
+          "present": true,
+          "collapsed": true,
+          "className": "sam-panel is-collapsed",
+          "panel": {
+            "x": 28,
+            "y": 754,
+            "width": 689,
+            "height": 42,
+            "right": 717,
+            "bottom": 796
+          },
+          "head": {
+            "x": 29,
+            "y": 755,
+            "width": 687,
+            "height": 40,
+            "right": 716,
+            "bottom": 795
+          },
+          "card": {
+            "x": 28,
+            "y": 804,
+            "width": 689,
+            "height": 84,
+            "right": 717,
+            "bottom": 888
+          },
+          "overlap": -8,
+          "children": [
+            {
+              "className": "sam-title",
+              "centerY": 774.9921875,
+              "width": 318.796875,
+              "height": 20.296875
+            },
+            {
+              "className": "sam-counts",
+              "centerY": 774.9921875,
+              "width": 302.203125,
+              "height": 16.671875
+            },
+            {
+              "className": "sam-collapse",
+              "centerY": 775,
+              "width": 28,
+              "height": 28
+            }
+          ],
+          "headScroll": {
+            "scrollWidth": 687,
+            "clientWidth": 687,
+            "scrollHeight": 40,
+            "clientHeight": 40
+          },
+          "panelScroll": {
+            "scrollWidth": 687,
+            "clientWidth": 687,
+            "scrollHeight": 40,
+            "clientHeight": 40
+          },
+          "bodyDisplay": "none",
+          "resizerDisplay": "none",
+          "feedbackDisplay": null,
+          "countsDisplay": "flex",
+          "aria": {
+            "label": "展开工作项面板",
+            "expanded": "false",
+            "controls": "sam-panel-body"
+          },
+          "storage": "1",
+          "heightVar": "",
+          "expandedRows": 0
+        },
+        "centerSpread": 0.0078125,
+        "widthDelta": 0,
+        "centerDelta": 0,
+        "bottomDelta": 0,
+        "gapBefore": 8,
+        "gapAfter": 8
+      },
+      {
+        "viewport": {
+          "name": "phone",
+          "width": 390,
+          "height": 844
+        },
+        "expandedBefore": {
+          "present": true,
+          "collapsed": false,
+          "className": "sam-panel",
+          "panel": {
+            "x": 28,
+            "y": 391.875,
+            "width": 319,
+            "height": 348.125,
+            "right": 347,
+            "bottom": 740
+          },
+          "head": {
+            "x": 29,
+            "y": 404.875,
+            "width": 317,
+            "height": 87.34375,
+            "right": 346,
+            "bottom": 492.21875
+          },
+          "card": {
+            "x": 28,
+            "y": 748,
+            "width": 319,
+            "height": 84,
+            "right": 347,
+            "bottom": 832
+          },
+          "overlap": -8,
+          "children": [
+            {
+              "className": "sam-title",
+              "centerY": 426.8671875,
+              "width": 156.390625,
+              "height": 20.296875
+            },
+            {
+              "className": "sam-counts",
+              "centerY": 464.546875,
+              "width": 293,
+              "height": 37.34375
+            },
+            {
+              "className": "sam-collapse",
+              "centerY": 426.875,
+              "width": 28,
+              "height": 28
+            }
+          ],
+          "headScroll": {
+            "scrollWidth": 317,
+            "clientWidth": 317,
+            "scrollHeight": 86,
+            "clientHeight": 86
+          },
+          "panelScroll": {
+            "scrollWidth": 317,
+            "clientWidth": 317,
+            "scrollHeight": 346,
+            "clientHeight": 346
+          },
+          "bodyDisplay": "block",
+          "resizerDisplay": "block",
+          "feedbackDisplay": null,
+          "countsDisplay": "flex",
+          "aria": {
+            "label": "折叠工作项面板",
+            "expanded": "true",
+            "controls": "sam-panel-body"
+          },
+          "storage": null,
+          "heightVar": "",
+          "expandedRows": 0
+        },
+        "collapsedAfter": {
+          "present": true,
+          "collapsed": true,
+          "className": "sam-panel is-collapsed",
+          "panel": {
+            "x": 28,
+            "y": 698,
+            "width": 319,
+            "height": 42,
+            "right": 347,
+            "bottom": 740
+          },
+          "head": {
+            "x": 29,
+            "y": 699,
+            "width": 317,
+            "height": 40,
+            "right": 346,
+            "bottom": 739
+          },
+          "card": {
+            "x": 28,
+            "y": 748,
+            "width": 319,
+            "height": 84,
+            "right": 347,
+            "bottom": 832
+          },
+          "overlap": -8,
+          "children": [
+            {
+              "className": "sam-title",
+              "centerY": 718.9921875,
+              "width": 261,
+              "height": 20.296875
+            },
+            {
+              "className": "sam-collapse",
+              "centerY": 719,
+              "width": 28,
+              "height": 28
+            }
+          ],
+          "headScroll": {
+            "scrollWidth": 317,
+            "clientWidth": 317,
+            "scrollHeight": 40,
+            "clientHeight": 40
+          },
+          "panelScroll": {
+            "scrollWidth": 317,
+            "clientWidth": 317,
+            "scrollHeight": 40,
+            "clientHeight": 40
+          },
+          "bodyDisplay": "none",
+          "resizerDisplay": "none",
+          "feedbackDisplay": null,
+          "countsDisplay": "none",
+          "aria": {
+            "label": "展开工作项面板",
+            "expanded": "false",
+            "controls": "sam-panel-body"
+          },
+          "storage": "1",
+          "heightVar": "",
+          "expandedRows": 0
+        },
+        "centerSpread": 0.0078125,
+        "widthDelta": 0,
+        "centerDelta": 0,
+        "bottomDelta": 0,
+        "gapBefore": 8,
+        "gapAfter": 8
+      },
+      {
+        "viewport": {
+          "name": "narrow",
+          "width": 320,
+          "height": 720
+        },
+        "expandedBefore": {
+          "present": true,
+          "collapsed": false,
+          "className": "sam-panel",
+          "panel": {
+            "x": 28,
+            "y": 279,
+            "width": 249,
+            "height": 337,
+            "right": 277,
+            "bottom": 616
+          },
+          "head": {
+            "x": 29,
+            "y": 292,
+            "width": 247,
+            "height": 87.34375,
+            "right": 276,
+            "bottom": 379.34375
+          },
+          "card": {
+            "x": 28,
+            "y": 624,
+            "width": 249,
+            "height": 84,
+            "right": 277,
+            "bottom": 708
+          },
+          "overlap": -8,
+          "children": [
+            {
+              "className": "sam-title",
+              "centerY": 313.9921875,
+              "width": 156.390625,
+              "height": 20.296875
+            },
+            {
+              "className": "sam-counts",
+              "centerY": 351.671875,
+              "width": 223,
+              "height": 37.34375
+            },
+            {
+              "className": "sam-collapse",
+              "centerY": 314,
+              "width": 28,
+              "height": 28
+            }
+          ],
+          "headScroll": {
+            "scrollWidth": 247,
+            "clientWidth": 247,
+            "scrollHeight": 86,
+            "clientHeight": 86
+          },
+          "panelScroll": {
+            "scrollWidth": 247,
+            "clientWidth": 247,
+            "scrollHeight": 335,
+            "clientHeight": 335
+          },
+          "bodyDisplay": "block",
+          "resizerDisplay": "block",
+          "feedbackDisplay": null,
+          "countsDisplay": "flex",
+          "aria": {
+            "label": "折叠工作项面板",
+            "expanded": "true",
+            "controls": "sam-panel-body"
+          },
+          "storage": null,
+          "heightVar": "",
+          "expandedRows": 0
+        },
+        "collapsedAfter": {
+          "present": true,
+          "collapsed": true,
+          "className": "sam-panel is-collapsed",
+          "panel": {
+            "x": 28,
+            "y": 574,
+            "width": 249,
+            "height": 42,
+            "right": 277,
+            "bottom": 616
+          },
+          "head": {
+            "x": 29,
+            "y": 575,
+            "width": 247,
+            "height": 40,
+            "right": 276,
+            "bottom": 615
+          },
+          "card": {
+            "x": 28,
+            "y": 624,
+            "width": 249,
+            "height": 84,
+            "right": 277,
+            "bottom": 708
+          },
+          "overlap": -8,
+          "children": [
+            {
+              "className": "sam-title",
+              "centerY": 594.9921875,
+              "width": 191,
+              "height": 20.296875
+            },
+            {
+              "className": "sam-collapse",
+              "centerY": 595,
+              "width": 28,
+              "height": 28
+            }
+          ],
+          "headScroll": {
+            "scrollWidth": 247,
+            "clientWidth": 247,
+            "scrollHeight": 40,
+            "clientHeight": 40
+          },
+          "panelScroll": {
+            "scrollWidth": 247,
+            "clientWidth": 247,
+            "scrollHeight": 40,
+            "clientHeight": 40
+          },
+          "bodyDisplay": "none",
+          "resizerDisplay": "none",
+          "feedbackDisplay": null,
+          "countsDisplay": "none",
+          "aria": {
+            "label": "展开工作项面板",
+            "expanded": "false",
+            "controls": "sam-panel-body"
+          },
+          "storage": "1",
+          "heightVar": "",
+          "expandedRows": 0
+        },
+        "centerSpread": 0.0078125,
+        "widthDelta": 0,
+        "centerDelta": 0,
+        "bottomDelta": 0,
+        "gapBefore": 8,
+        "gapAfter": 8
+      }
+    ]
+  }
+}

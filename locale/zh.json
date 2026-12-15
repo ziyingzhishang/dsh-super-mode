@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "超级智能体模式",
+    "description": "面向 DeepSeek Harness 单用户长任务的自律账本：进度可见、打扰分层、结构化工单与关注项、带证据的回执、事件链完整性校验与中英双语手册。提供超级智能体 preset 与执行器 preset；rules_check 只是准入建议，不拦截宿主写入。",
+    "detail": "README.zh-CN.md"
+  }
+}

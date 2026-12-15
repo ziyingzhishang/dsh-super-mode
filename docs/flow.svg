@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1088" viewBox="0 0 1600 1088" role="img" aria-labelledby="svgtitle svgdesc">
+<title id="svgtitle">Super Agent Mode operating loop</title>
+<desc id="svgdesc">A typical path through five actions: mode_status, rules_check, workitem open, assign or progress, then done or fail. Checks are optional; the public tool cannot mark blocked and has no acceptance action. A person records a verdict through the dock and the host sam-review command. verify --state is only a diagnostic.</desc>
+<defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="5" stdDeviation="10" flood-color="#17243a" flood-opacity="0.07"/></filter>
+    <marker id="arrow" viewBox="0 0 12 12" refX="10.3" refY="6" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path d="M1 1.5 10 6 1 10.5z" fill="#738096"/></marker>
+    <marker id="arrowTeal" viewBox="0 0 12 12" refX="10.3" refY="6" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path d="M1 1.5 10 6 1 10.5z" fill="#0e7c72"/></marker>
+    
+  </defs>
+<rect x="0" y="0" width="1600" height="1088" rx="0" fill="#f3f6fb" stroke="none" stroke-width="1" />
+<rect x="0" y="0" width="1600" height="10" rx="0" fill="#0e7c72" stroke="none" stroke-width="1" />
+<text x="64" y="62" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="15" font-weight="700" fill="#0e7c72" text-anchor="start" letter-spacing="2.2">DSH PLUGIN  ·  OPERATING LOOP</text>
+<text x="64" y="133" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="56" font-weight="700" fill="#16233a" text-anchor="start">A typical operating loop</text>
+<text x="64" y="202" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="23" font-weight="500" fill="#51617a" text-anchor="start">A common path, not an enforced sequence. mode_status and rules_check are optional; open may jump straight to done or fail.</text>
+<rect x="64" y="238" width="267" height="381" rx="20" fill="#effaf7" stroke="#b7ddd5" stroke-width="1.5" filter="url(#shadow)"/>
+<text x="84" y="272" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="15" font-weight="700" fill="#0e7c72" text-anchor="start" letter-spacing="1.4">01</text>
+<text x="84" y="319" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="31" font-weight="700" fill="#17243b" text-anchor="start">Orient</text>
+<rect x="82" y="338" width="231" height="32" rx="9" fill="#ffffff" stroke="#b7ddd5" stroke-width="1" />
+<text x="92" y="360" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="16" font-weight="650" fill="#293a52" text-anchor="start">mode_status</text>
+<text x="84" y="399" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#40506a" text-anchor="start">Read current items,</text>
+<text x="84" y="425" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#40506a" text-anchor="start">attention, rule state</text>
+<text x="84" y="451" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#40506a" text-anchor="start">and ledger health.</text>
+<rect x="82" y="565" width="231" height="34" rx="10" fill="#ffffff" stroke="#b7ddd5" stroke-width="1" />
+<text x="96" y="588" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="15" font-weight="650" fill="#0e7c72" text-anchor="start">No state change</text>
+<path d="M336 418 H355" stroke="#7b8799" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="365" y="238" width="267" height="381" rx="20" fill="#fff9ed" stroke="#ead8ae" stroke-width="1.5" filter="url(#shadow)"/>
+<text x="385" y="272" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="15" font-weight="700" fill="#7a5700" text-anchor="start" letter-spacing="1.4">02</text>
+<text x="385" y="319" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="31" font-weight="700" fill="#17243b" text-anchor="start">Check</text>
+<rect x="383" y="338" width="231" height="32" rx="9" fill="#ffffff" stroke="#ead8ae" stroke-width="1" />
+<text x="393" y="360" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="16" font-weight="650" fill="#293a52" text-anchor="start">rules_check</text>
+<text x="385" y="399" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#40506a" text-anchor="start">Advisory admission record.</text>
+<text x="385" y="425" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#40506a" text-anchor="start">A rule hit is record-only,</text>
+<text x="385" y="451" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#40506a" text-anchor="start">not a gate or host proof.</text>
+<rect x="383" y="565" width="231" height="34" rx="10" fill="#ffffff" stroke="#ead8ae" stroke-width="1" />
+<text x="397" y="588" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="15" font-weight="650" fill="#7a5700" text-anchor="start">Writes a decision record</text>
+<path d="M637 418 H656" stroke="#7b8799" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="666" y="238" width="267" height="381" rx="20" fill="#f3f8ff" stroke="#bfd5ef" stroke-width="1.5" filter="url(#shadow)"/>
+<text x="686" y="272" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="15" font-weight="700" fill="#0b55a0" text-anchor="start" letter-spacing="1.4">03</text>
+<text x="686" y="319" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="31" font-weight="700" fill="#17243b" text-anchor="start">Open</text>
+<rect x="684" y="338" width="231" height="32" rx="9" fill="#ffffff" stroke="#bfd5ef" stroke-width="1" />
+<text x="694" y="360" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="16" font-weight="650" fill="#293a52" text-anchor="start">workitem open</text>
+<text x="686" y="399" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#40506a" text-anchor="start">Record title, request and</text>
+<text x="686" y="425" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#40506a" text-anchor="start">an authorization self-report.</text>
+<text x="686" y="451" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#40506a" text-anchor="start">explicit needs a quote.</text>
+<rect x="684" y="565" width="231" height="34" rx="10" fill="#ffffff" stroke="#bfd5ef" stroke-width="1" />
+<text x="698" y="588" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="15" font-weight="650" fill="#0b55a0" text-anchor="start">Returns a revision</text>
+<path d="M938 418 H957" stroke="#7b8799" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="967" y="238" width="267" height="381" rx="20" fill="#f3f8ff" stroke="#bfd5ef" stroke-width="1.5" filter="url(#shadow)"/>
+<text x="987" y="272" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="15" font-weight="700" fill="#0b55a0" text-anchor="start" letter-spacing="1.4">04</text>
+<text x="987" y="319" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="31" font-weight="700" fill="#17243b" text-anchor="start">Advance</text>
+<rect x="985" y="338" width="231" height="32" rx="9" fill="#ffffff" stroke="#bfd5ef" stroke-width="1" />
+<text x="995" y="360" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="16" font-weight="650" fill="#293a52" text-anchor="start">workitem assign</text>
+<rect x="985" y="377" width="231" height="32" rx="9" fill="#ffffff" stroke="#bfd5ef" stroke-width="1" />
+<text x="995" y="399" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="16" font-weight="650" fill="#293a52" text-anchor="start">workitem progress</text>
+<text x="987" y="433" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#40506a" text-anchor="start">assign names the executor.</text>
+<text x="987" y="459" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#40506a" text-anchor="start">progress records the change</text>
+<text x="987" y="485" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#40506a" text-anchor="start">and what comes next.</text>
+<rect x="985" y="565" width="231" height="34" rx="10" fill="#ffffff" stroke="#bfd5ef" stroke-width="1" />
+<text x="999" y="588" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="15" font-weight="650" fill="#0b55a0" text-anchor="start">Both need expectedRevision</text>
+<path d="M1239 418 H1258" stroke="#7b8799" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="1268" y="238" width="267" height="381" rx="20" fill="#f8f5ff" stroke="#d5caef" stroke-width="1.5" filter="url(#shadow)"/>
+<text x="1288" y="272" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="15" font-weight="700" fill="#6851a9" text-anchor="start" letter-spacing="1.4">05</text>
+<text x="1288" y="319" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="31" font-weight="700" fill="#17243b" text-anchor="start">Close</text>
+<rect x="1286" y="338" width="231" height="32" rx="9" fill="#ffffff" stroke="#d5caef" stroke-width="1" />
+<text x="1296" y="360" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="16" font-weight="650" fill="#293a52" text-anchor="start">workitem done</text>
+<rect x="1286" y="377" width="231" height="32" rx="9" fill="#ffffff" stroke="#d5caef" stroke-width="1" />
+<text x="1296" y="399" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="16" font-weight="650" fill="#293a52" text-anchor="start">workitem fail</text>
+<text x="1288" y="433" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#40506a" text-anchor="start">done: summary + at least</text>
+<text x="1288" y="459" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#40506a" text-anchor="start">one artifact, check or</text>
+<text x="1288" y="485" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#40506a" text-anchor="start">reference. fail: a reason.</text>
+<text x="1288" y="511" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#40506a" text-anchor="start">Both terminal.</text>
+<rect x="1286" y="565" width="231" height="34" rx="10" fill="#ffffff" stroke="#d5caef" stroke-width="1" />
+<text x="1300" y="588" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="15" font-weight="650" fill="#6851a9" text-anchor="start">done stays unverified</text>
+<rect x="64" y="662" width="730" height="205" rx="20" fill="#ffffff" stroke="#dbe3ef" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="88" y="697" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="14" font-weight="700" fill="#0b55a0" text-anchor="start" letter-spacing="1.4">ANY TIME · OFF THE MAIN ARROW</text>
+<circle cx="88" cy="725" r="3.5" fill="#7490b3"/>
+<text x="102" y="731" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="17" font-weight="400" fill="#42516b" text-anchor="start">workitem list — read-only; needs no expectedRevision.</text>
+<circle cx="88" cy="755" r="3.5" fill="#7490b3"/>
+<text x="102" y="761" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="17" font-weight="400" fill="#42516b" text-anchor="start">attention add / list / clear — human-action items, separate from acceptance.</text>
+<circle cx="88" cy="785" r="3.5" fill="#7490b3"/>
+<text x="102" y="791" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="17" font-weight="400" fill="#42516b" text-anchor="start">verify --state — a CLI diagnostic for chain and state digest, not a review step.</text>
+<rect x="812" y="662" width="724" height="205" rx="20" fill="#fff8f1" stroke="#e8d6bd" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="836" y="697" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="14" font-weight="700" fill="#a05f00" text-anchor="start" letter-spacing="1.4">BOUNDARIES · READ BEFORE YOU PROMISE</text>
+<circle cx="836" cy="725" r="3.5" fill="#7490b3"/>
+<text x="850" y="731" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="16.5" font-weight="400" fill="#6a4b23" text-anchor="start">rules_check never blocks a host write; only host permission can.</text>
+<circle cx="836" cy="755" r="3.5" fill="#7490b3"/>
+<text x="850" y="761" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="16.5" font-weight="400" fill="#6a4b23" text-anchor="start">done stays unverified until a human uses the dock's /sam-review command.</text>
+<circle cx="836" cy="785" r="3.5" fill="#7490b3"/>
+<text x="850" y="791" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="16.5" font-weight="400" fill="#6a4b23" text-anchor="start">Only the human /sam-review command records acceptance; no agent tool does.</text>
+<rect x="64" y="897" width="1472" height="76" rx="18" fill="#17253b" stroke="none" stroke-width="1" />
+<text x="88" y="930" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="14" font-weight="700" fill="#8ed9cf" text-anchor="start" letter-spacing="1.6">NEXT TURN</text>
+<text x="228" y="931" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="21" font-weight="600" fill="#f4f8ff" text-anchor="start">Start from mode_status again. A fresh session reads the ledger, not the chat.</text>
+<text x="88" y="960" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="17" font-weight="400" fill="#bdcde3" text-anchor="start">A work item is evidence-backed state, not a promise that the next tool call will obey it.</text>
+<text x="64" y="1017" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="15" font-weight="400" fill="#7a8598" text-anchor="start">Source of truth: core/tools.js (public action enum) · lib/store.js (transition table) · core/index.js (tools) · core/acceptance-command.js (human command).</text>
+<text x="64" y="1044" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="15" font-weight="400" fill="#7a8598" text-anchor="start">The arrows describe a common path. The tool accepts done / fail from any legal non-terminal state.</text>
+</svg>

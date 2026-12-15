@@ -1,7 +1,7 @@
 {
   "name": "@ziyingzhishang/dsh-super-mode",
-  "version": "1.0.1",
-  "description": "超级智能体模式：进度可见、打扰分层、规则驱动、派工-执行闭环的 DSH agent preset（模式 / 执行器）",
+  "version": "1.0.2",
+  "description": "Super Agent Mode: a self-disciplined ledger and advisory checks for long, single-user DSH tasks; agent presets for the super-agent and its worker (English / 简体中文).",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -11,15 +11,37 @@
   "homepage": "https://github.com/ziyingzhishang/dsh-super-mode#readme",
   "keywords": ["dsh", "dsh-plugin", "agent-preset", "super-agent"],
   "exports": {
-    "./core": "./core/index.js"
+    ".": "./index.js",
+    "./core": "./core/index.js",
+    "./client": "./client.js",
+    "./icon": "./icon.svg",
+    "./locale/*.json": "./locale/*.json"
   },
-  "files": ["core/", "lib/", "test/", "cordis.patch.yml", "README.md", "CHANGELOG.md", "HISTORY-GAPS.md"],
+  "files": ["index.js", "core/", "lib/", "client.js", "icon.svg", "test/", "tools/", "cordis.patch.yml", "README.md", "README.zh-CN.md", "docs/", "locale/*.json", "CHANGELOG.md", "HISTORY-GAPS.md"],
+  "peerDependencies": {
+    "@resido/dsh": ">=0.2.0",
+    "@deepseek-ai/dsh-session-store": ">=0.2.3-alpha.4"
+  },
+  "peerDependenciesMeta": {
+    "@resido/dsh": { "optional": true },
+    "@deepseek-ai/dsh-session-store": { "optional": true }
+  },
+  "devDependencies": { "@deepseek-ai/dsh-session-store": ">=0.2.3-alpha.4" },
   "scripts": {
-    "test": "node test/smoke.mjs",
+    "test": "node test/smoke.mjs && node test/projection.mjs && node test/acceptance.mjs && node test/client.mjs",
     "verify": "node core/cli.js verify",
-    "bootstrap": "node core/cli.js bootstrap"
+    "bootstrap": "node core/cli.js bootstrap",
+    "verify:ui": "node tools/verify-ui-layout.mjs && node tools/verify-workitem-dock.mjs"
   },
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml" }
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
   }
 }

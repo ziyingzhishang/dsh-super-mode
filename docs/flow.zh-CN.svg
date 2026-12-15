@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1088" viewBox="0 0 1600 1088" role="img" aria-labelledby="svgtitle svgdesc">
+<title id="svgtitle">超级智能体模式运行流程</title>
+<desc id="svgdesc">一个典型路径：mode_status、rules_check、workitem open、assign/progress、done/fail。检查可跳过；公开工具不能标记 blocked，不提供验收动作。人在面板通过宿主 sam-review 命令记录裁决。verify --state 只是诊断。</desc>
+<defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="5" stdDeviation="10" flood-color="#17243a" flood-opacity="0.07"/></filter>
+    <marker id="arrow" viewBox="0 0 12 12" refX="10.3" refY="6" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path d="M1 1.5 10 6 1 10.5z" fill="#738096"/></marker>
+    <marker id="arrowTeal" viewBox="0 0 12 12" refX="10.3" refY="6" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path d="M1 1.5 10 6 1 10.5z" fill="#0e7c72"/></marker>
+    
+  </defs>
+<rect x="0" y="0" width="1600" height="1088" rx="0" fill="#f3f6fb" stroke="none" stroke-width="1" />
+<rect x="0" y="0" width="1600" height="10" rx="0" fill="#0e7c72" stroke="none" stroke-width="1" />
+<text x="64" y="62" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="15" font-weight="700" fill="#0e7c72" text-anchor="start" letter-spacing="2.2">DSH 插件  ·  运行流程</text>
+<text x="64" y="133" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="56" font-weight="700" fill="#16233a" text-anchor="start">一个典型的运行循环</text>
+<text x="64" y="202" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="23" font-weight="500" fill="#51617a" text-anchor="start">这是一条常见路径，不是强制状态机。mode_status、rules_check 可跳过；open 可直接到 done 或 fail。</text>
+<rect x="64" y="238" width="267" height="381" rx="20" fill="#effaf7" stroke="#b7ddd5" stroke-width="1.5" filter="url(#shadow)"/>
+<text x="84" y="272" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="15" font-weight="700" fill="#0e7c72" text-anchor="start" letter-spacing="1.4">01</text>
+<text x="84" y="319" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="31" font-weight="700" fill="#17243b" text-anchor="start">定位</text>
+<rect x="82" y="338" width="231" height="32" rx="9" fill="#ffffff" stroke="#b7ddd5" stroke-width="1" />
+<text x="92" y="360" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="16" font-weight="650" fill="#293a52" text-anchor="start">mode_status</text>
+<text x="84" y="399" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#40506a" text-anchor="start">读当前工单、关注项，</text>
+<text x="84" y="425" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#40506a" text-anchor="start">规则状态与账本健康度。</text>
+<rect x="82" y="565" width="231" height="34" rx="10" fill="#ffffff" stroke="#b7ddd5" stroke-width="1" />
+<text x="96" y="588" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="15" font-weight="650" fill="#0e7c72" text-anchor="start">不改状态</text>
+<path d="M336 418 H355" stroke="#7b8799" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="365" y="238" width="267" height="381" rx="20" fill="#fff9ed" stroke="#ead8ae" stroke-width="1.5" filter="url(#shadow)"/>
+<text x="385" y="272" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="15" font-weight="700" fill="#7a5700" text-anchor="start" letter-spacing="1.4">02</text>
+<text x="385" y="319" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="31" font-weight="700" fill="#17243b" text-anchor="start">查规则</text>
+<rect x="383" y="338" width="231" height="32" rx="9" fill="#ffffff" stroke="#ead8ae" stroke-width="1" />
+<text x="393" y="360" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="16" font-weight="650" fill="#293a52" text-anchor="start">rules_check</text>
+<text x="385" y="399" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#40506a" text-anchor="start">只是准入建议。命中规则是</text>
+<text x="385" y="425" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#40506a" text-anchor="start">record-only，不是门禁，</text>
+<text x="385" y="451" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#40506a" text-anchor="start">也不是宿主证明。</text>
+<rect x="383" y="565" width="231" height="34" rx="10" fill="#ffffff" stroke="#ead8ae" stroke-width="1" />
+<text x="397" y="588" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="15" font-weight="650" fill="#7a5700" text-anchor="start">写入判定记录</text>
+<path d="M637 418 H656" stroke="#7b8799" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="666" y="238" width="267" height="381" rx="20" fill="#f3f8ff" stroke="#bfd5ef" stroke-width="1.5" filter="url(#shadow)"/>
+<text x="686" y="272" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="15" font-weight="700" fill="#0b55a0" text-anchor="start" letter-spacing="1.4">03</text>
+<text x="686" y="319" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="31" font-weight="700" fill="#17243b" text-anchor="start">开单</text>
+<rect x="684" y="338" width="231" height="32" rx="9" fill="#ffffff" stroke="#bfd5ef" stroke-width="1" />
+<text x="694" y="360" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="16" font-weight="650" fill="#293a52" text-anchor="start">workitem open</text>
+<text x="686" y="399" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#40506a" text-anchor="start">记录标题、原始请求与授权</text>
+<text x="686" y="425" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#40506a" text-anchor="start">自证；explicit 需要逐字</text>
+<text x="686" y="451" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#40506a" text-anchor="start">quote。</text>
+<rect x="684" y="565" width="231" height="34" rx="10" fill="#ffffff" stroke="#bfd5ef" stroke-width="1" />
+<text x="698" y="588" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="15" font-weight="650" fill="#0b55a0" text-anchor="start">返回 revision</text>
+<path d="M938 418 H957" stroke="#7b8799" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="967" y="238" width="267" height="381" rx="20" fill="#f3f8ff" stroke="#bfd5ef" stroke-width="1.5" filter="url(#shadow)"/>
+<text x="987" y="272" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="15" font-weight="700" fill="#0b55a0" text-anchor="start" letter-spacing="1.4">04</text>
+<text x="987" y="319" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="31" font-weight="700" fill="#17243b" text-anchor="start">推进</text>
+<rect x="985" y="338" width="231" height="32" rx="9" fill="#ffffff" stroke="#bfd5ef" stroke-width="1" />
+<text x="995" y="360" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="16" font-weight="650" fill="#293a52" text-anchor="start">workitem assign</text>
+<rect x="985" y="377" width="231" height="32" rx="9" fill="#ffffff" stroke="#bfd5ef" stroke-width="1" />
+<text x="995" y="399" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="16" font-weight="650" fill="#293a52" text-anchor="start">workitem progress</text>
+<text x="987" y="433" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#40506a" text-anchor="start">assign 指派执行人；</text>
+<text x="987" y="459" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#40506a" text-anchor="start">progress 记录进度，</text>
+<text x="987" y="485" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#40506a" text-anchor="start">并记下下一步。</text>
+<rect x="985" y="565" width="231" height="34" rx="10" fill="#ffffff" stroke="#bfd5ef" stroke-width="1" />
+<text x="999" y="588" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="15" font-weight="650" fill="#0b55a0" text-anchor="start">都需 expectedRevision</text>
+<path d="M1239 418 H1258" stroke="#7b8799" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="1268" y="238" width="267" height="381" rx="20" fill="#f8f5ff" stroke="#d5caef" stroke-width="1.5" filter="url(#shadow)"/>
+<text x="1288" y="272" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="15" font-weight="700" fill="#6851a9" text-anchor="start" letter-spacing="1.4">05</text>
+<text x="1288" y="319" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="31" font-weight="700" fill="#17243b" text-anchor="start">收尾</text>
+<rect x="1286" y="338" width="231" height="32" rx="9" fill="#ffffff" stroke="#d5caef" stroke-width="1" />
+<text x="1296" y="360" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="16" font-weight="650" fill="#293a52" text-anchor="start">workitem done</text>
+<rect x="1286" y="377" width="231" height="32" rx="9" fill="#ffffff" stroke="#d5caef" stroke-width="1" />
+<text x="1296" y="399" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="16" font-weight="650" fill="#293a52" text-anchor="start">workitem fail</text>
+<text x="1288" y="433" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#40506a" text-anchor="start">done：summary + 至少一项</text>
+<text x="1288" y="459" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#40506a" text-anchor="start">artifact / check / reference。</text>
+<text x="1288" y="485" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#40506a" text-anchor="start">fail：reason。</text>
+<text x="1288" y="511" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#40506a" text-anchor="start">两者均为终态。</text>
+<rect x="1286" y="565" width="231" height="34" rx="10" fill="#ffffff" stroke="#d5caef" stroke-width="1" />
+<text x="1300" y="588" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="15" font-weight="650" fill="#6851a9" text-anchor="start">done 仍是 unverified</text>
+<rect x="64" y="662" width="730" height="205" rx="20" fill="#ffffff" stroke="#dbe3ef" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="88" y="697" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="14" font-weight="700" fill="#0b55a0" text-anchor="start" letter-spacing="1.4">任意时刻 · 主线之外</text>
+<circle cx="88" cy="725" r="3.5" fill="#7490b3"/>
+<text x="102" y="731" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="17" font-weight="400" fill="#42516b" text-anchor="start">workitem list —— 只读，无需 expectedRevision。</text>
+<circle cx="88" cy="755" r="3.5" fill="#7490b3"/>
+<text x="102" y="761" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="17" font-weight="400" fill="#42516b" text-anchor="start">attention add / list / clear —— 人的关注项，独立于工单验收。</text>
+<circle cx="88" cy="785" r="3.5" fill="#7490b3"/>
+<text x="102" y="791" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="17" font-weight="400" fill="#42516b" text-anchor="start">verify --state —— CLI 诊断：校验事件链与状态摘要，不是复核步骤。</text>
+<rect x="812" y="662" width="724" height="205" rx="20" fill="#fff8f1" stroke="#e8d6bd" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="836" y="697" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="14" font-weight="700" fill="#a05f00" text-anchor="start" letter-spacing="1.4">边界 · 先看再承诺</text>
+<circle cx="836" cy="725" r="3.5" fill="#7490b3"/>
+<text x="850" y="731" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="16.5" font-weight="400" fill="#6a4b23" text-anchor="start">rules_check 不拦宿主写入；只有宿主权限能拦。</text>
+<circle cx="836" cy="755" r="3.5" fill="#7490b3"/>
+<text x="850" y="761" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="16.5" font-weight="400" fill="#6a4b23" text-anchor="start">done 仍是 unverified；人工验收走面板的宿主 /sam-review 命令。</text>
+<circle cx="836" cy="785" r="3.5" fill="#7490b3"/>
+<text x="850" y="791" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="16.5" font-weight="400" fill="#6a4b23" text-anchor="start">验收只由人工 /sam-review 命令写入；公开 workitem 工具不提供。</text>
+<rect x="64" y="897" width="1472" height="76" rx="18" fill="#17253b" stroke="none" stroke-width="1" />
+<text x="88" y="930" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="14" font-weight="700" fill="#8ed9cf" text-anchor="start" letter-spacing="1.6">下一轮</text>
+<text x="228" y="931" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="21" font-weight="600" fill="#f4f8ff" text-anchor="start">从 mode_status 重新开始。新会话读账本，而不是聊天记录。</text>
+<text x="88" y="960" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="17" font-weight="400" fill="#bdcde3" text-anchor="start">工单是有证据的状态，不保证下一次工具调用会遵守它。</text>
+<text x="64" y="1017" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="15" font-weight="400" fill="#7a8598" text-anchor="start">事实来源：core/tools.js（公开 action 枚举）· lib/store.js（状态转移表）· core/index.js（工具）· core/acceptance-command.js（人工命令）。</text>
+<text x="64" y="1044" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif" font-size="15" font-weight="400" fill="#7a8598" text-anchor="start">箭头描述常见路径；工具允许从任何合法非终态进入 done / fail。</text>
+</svg>

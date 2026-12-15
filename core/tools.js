@@ -1,5 +1,6 @@
 /** 模式核心工具：rules_check / workitem / attention / mode_status。buildTools 纯逻辑，registerTools 薄壳。 */
 import { checkRules } from "../lib/rules.js";
+import { attentionHead, DEFAULT_LOCALE, localizeToolDescriptions, normalizeLocale } from "./i18n.js";
 
 function extractExecScope(args, exec) {
   const sessionId = args?.sessionId
@@ -17,23 +18,28 @@ function extractExecScope(args, exec) {
   return { sessionId, cwd };
 }
 
-/** 关注摘要一行（mode_status 与 attention list 共用）。 */
-function attentionHead(a) {
-  return `关注 ${a?.unresolved ?? 0} 条：活跃 ${a?.active ?? 0} / 老化 ${a?.stale ?? 0}（最老 ${a?.oldestDays ?? 0} 天）`;
-}
-
-export function buildTools(store) {
-  return {
+export function buildTools(store, options = {}) {
+  const locale = normalizeLocale(typeof options === "string" ? options : options.locale) ?? DEFAULT_LOCALE;
+  const tools = {
     rules_check: {
       name: "rules_check",
-      description: "准入判定（主动行动前必查）：requested=true 为明确请求直接放行；否则按书面规则匹配（用户 rules.json 优先，缺失时回退内置最小只读规则库）——命中返回 record-only（只记录待批），未命中或规则库损坏返回 deny（fail-closed，不动）。",
+      description: "准入建议（advisory，非门禁，不拦截宿主写入）：主动行动前查规则。requested=true 只在附 quote 原文时作 explicit 自证（verified 恒 false），无 quote 返回 needs_human；规则命中仅 record-only 待人批准，未命中/损坏 deny。每次判定写一条本地决策记录并回传 decisionId 供 rule 授权引用；它不证明用户已批准。",
       parameters: {
         type: "object",
         additionalProperties: false,
         required: ["intent"],
         properties: {
           intent: { type: "string", description: "打算做的工作描述，用于规则关键词匹配。" },
-          requested: { type: "boolean", description: "是否有人明确请求该工作（明确指派）。" },
+          requested: { type: "boolean", description: "agent 自报是否有人明确请求；不代表 host 已核验。" },
+          quote: { type: "string", description: "用户明确请求的原话片段（不能是转述）。" },
+          ref: {
+            type: "object",
+            properties: {
+              sessionId: { type: "string" },
+              messageId: { type: "string" },
+            },
+            description: "可选消息引用；有宿主 messageId 就填，没有不要编造。",
+          },
         },
       },
       output: {
@@ -41,9 +47,17 @@ export function buildTools(store) {
           type: "object",
           properties: {
             ok: { type: "boolean" },
-            mode: { type: "string", enum: ["explicit", "record-only", "deny"] },
+            mode: { type: "string", enum: ["explicit", "record-only", "needs_human", "deny"] },
             admitted: { type: "boolean" },
+            enforced: { type: "boolean" },
+            verified: { type: "boolean" },
+            selfReported: { type: "boolean" },
+            decisionId: { type: "string" },
+            decisionRecorded: { type: "boolean" },
+            decisionError: { type: "string" },
+            rulesVersion: { type: "string" },
             rule: { type: "string" },
+            ruleId: { type: "string" },
             source: { type: "string" },
             reason: { type: "string" },
             error: { type: "string" },
@@ -52,13 +66,14 @@ export function buildTools(store) {
         render: (_args, value) => [{
           type: "text",
           text: value?.ok
-            ? `mode=${value.mode} admitted=${value.admitted} rule=${value.rule ?? "-"} source=${value.source ?? "-"} reason=${value.reason}`
+            ? JSON.stringify(value)
             : `error: ${value?.error ?? "unknown"}`,
         }],
       },
-      execute: async (args) => {
+      execute: async (args, exec) => {
         try {
-          return { ok: true, ...checkRules(store, args) };
+          const { sessionId, cwd } = extractExecScope(args, exec);
+          return { ok: true, ...checkRules(store, { ...args, actor: { sessionId, cwd } }) };
         } catch (e) {
           return { ok: false, error: String(e.message || e) };
         }
@@ -77,7 +92,25 @@ export function buildTools(store) {
           id: { type: "string", description: "工单号 WI-n（assign/progress/done/fail 必填）。" },
           title: { type: "string", description: "工单标题（open 必填）。" },
           request: { type: "string", description: "原始请求内容（open 填写）。" },
-          authorization: { type: "string", description: "授权依据：explicit 或规则号（open 填写）。" },
+          authorization: {
+            type: "object",
+            description: "open 必填。授权是 agent 自证、verified 恒 false：explicit 需 quote 原文；rule 需 rules_check 返回的 ruleId/rulesVersion/decisionId。",
+            required: ["basis"],
+            properties: {
+              basis: { type: "string", enum: ["explicit", "rule"] },
+              quote: { type: "string", description: "explicit 必填：用户原话片段（不能是转述）。" },
+              ref: {
+                type: "object",
+                properties: {
+                  sessionId: { type: "string" },
+                  messageId: { type: "string" },
+                },
+              },
+              ruleId: { type: "string", description: "rule 必填。" },
+              rulesVersion: { type: "string", description: "rule 必填（rules_check 返回）。" },
+              decisionId: { type: "string", description: "rule 必填（rules_check 返回的 RD-n）。" },
+            },
+          },
           sessionId: { type: "string", description: "关联会话 ID（缺省自动取调用会话或关联工单 sessionId）。" },
           cwd: { type: "string", description: "关联工作区绝对路径（缺省自动取调用会话 cwd）；done 必须有 cwd，拿不到就 blocked 并登记 help，不要编造。" },
           status: { type: "string", enum: ["open", "assigned", "working", "blocked", "done", "failed"], description: "按状态过滤（list 可选）。" },
@@ -155,7 +188,7 @@ export function buildTools(store) {
             case "open": {
               const scope = extractExecScope(args, exec);
               return { ok: true, item: store.openWorkitem({
-                title: args.title, request: args.request, authorization: args.authorization ?? "explicit",
+                title: args.title, request: args.request, authorization: args.authorization,
                 sessionId: scope.sessionId, cwd: scope.cwd,
               }) };
             }
@@ -168,8 +201,10 @@ export function buildTools(store) {
             case "fail":
               return { ok: true, item: transition({ status: "failed", reason: args.reason }) };
             case "list": {
-              const items = store.listWorkitems(args.status ? { status: args.status } : {});
-              return { ok: true, items, quality: items.quality };
+              const found = store.listWorkitems(args.status ? { status: args.status } : {});
+              // 数组上的 quality 是 store API 的附带属性；宿主工具参数必须是无损 JSON，
+              // 不能把带非索引属性的数组直接交回宿主（JSON 往返会丢它）。
+              return { ok: true, items: [...found], quality: found.quality };
             }
             default:
               return { ok: false, error: `未知 action ${args.action}` };
@@ -219,7 +254,7 @@ export function buildTools(store) {
         render: (_args, value) => {
           if (!value?.ok) return [{ type: "text", text: `error: ${value?.error ?? "unknown"}` }];
           if (Array.isArray(value.items)) {
-            return [{ type: "text", text: `${attentionHead(value.summary)}\n${JSON.stringify(value.items)}` }];
+            return [{ type: "text", text: `${attentionHead(value.summary, locale)}\n${JSON.stringify(value.items)}` }];
           }
           return [{ type: "text", text: JSON.stringify(value.item ?? null) }];
         },
@@ -254,7 +289,7 @@ export function buildTools(store) {
                 summary: store.attentionSummary(),
               };
             default:
-              return { ok: false, error: `未知 action ${args.action}` };
+              return { ok: false, error: locale === "en" ? `Unknown action ${args.action}` : `未知 action ${args.action}` };
           }
         } catch (e) {
           return { ok: false, error: String(e.message || e) };
@@ -277,7 +312,7 @@ export function buildTools(store) {
         },
         render: (_args, value) => [{
           type: "text",
-          text: value?.ok ? renderSnapshot(value.snapshot) : `error: ${value?.error ?? "unknown"}`,
+          text: value?.ok ? renderSnapshot(value.snapshot, locale) : `error: ${value?.error ?? "unknown"}`,
         }],
       },
       execute: async () => {
@@ -289,21 +324,79 @@ export function buildTools(store) {
       },
     },
   };
+  localizeToolDescriptions(tools, locale);
+
+  // A work-item owner watches only its own session log. Tool results for a
+  // worker live in the worker's log, so successful cross-session mutations are
+  // also appended to the owning session as a self-owned projection event.
+  if (typeof options.onProjectionItem === "function") {
+    const execute = tools.workitem.execute;
+    tools.workitem.execute = async (args, exec) => {
+      const value = await execute(args, exec);
+      if (!value?.ok) return value;
+      const scope = extractExecScope(args, exec);
+      const changed = Array.isArray(value.items)
+        ? value.items
+        : value.item ? [value.item] : [];
+      for (const item of changed) {
+        if (!item || item.sessionId === scope.sessionId) continue;
+        try {
+          const publication = options.onProjectionItem(item);
+          if (publication && typeof publication.then === "function") {
+            const result = await publication;
+            if (result?.ok === false && result.code === "failed") {
+              console.warn("superagent-mode: work-item projection owner append failed: %s", result.error);
+            }
+          }
+        } catch (error) {
+          console.warn("superagent-mode: work-item projection owner append failed: %s", String(error?.message ?? error));
+        }
+      }
+      return value;
+    };
+  }
+  return tools;
 }
 
-export function registerTools(ctx, store) {
-  const tools = buildTools(store);
+export function registerTools(ctx, store, options = {}) {
+  const tools = buildTools(store, options);
   const disposers = Object.values(tools).map((t) => ctx.tools.register(t));
   return () => disposers.forEach((d) => { try { d(); } catch {} });
 }
 
 /** 一屏摘要文本：计数 + 焦点行（≤ maxVisible），绝不 dump 全量数组。 */
-export function renderSnapshot(snap) {
+export function renderSnapshot(snap, locale = DEFAULT_LOCALE) {
   const w = snap?.workitems ?? {};
   const a = snap?.attention ?? {};
   const r = snap?.rules ?? {};
   const lines = [];
+  if (normalizeLocale(locale) === "en") {
+    lines.push(`Mode health · ${String(snap?.generatedAt ?? "").slice(0, 16).replace("T", " ")}`);
+    lines.push(`Service: schema v${snap?.service?.schemaVersion ?? snap?.schemaVersion ?? "?"} · ${snap?.service?.paused || snap?.service?.readOnly ? "paused (read-only)" : "writable"} · stateDir=${snap?.service?.stateDir ?? "-"}`);
+    for (const warning of snap?.service?.pathWarnings ?? []) lines.push(`Path warning: ${warning}`);
+    lines.push(`Work items ${w.total ?? 0}: in flight ${w.inFlight ?? 0} / open ${w.open ?? 0} / blocked ${w.blocked ?? 0} / terminal ${w.terminal ?? 0}`);
+    if (w.quality) {
+      const q = w.quality;
+      lines.push(`Quality: cwd covered ${q.cwdCovered ?? 0}/${q.total ?? 0} · assignee covered ${q.assigneeCovered ?? 0}/${q.total ?? 0} · done unverified ${q.unverifiedDone ?? 0} (legacy ${q.legacyUnverifiedDone ?? 0})`);
+    }
+    lines.push(attentionHead(a, locale));
+    lines.push(`Rules ${r.state ?? "?"}: ${r.count ?? 0} rule${r.count === 1 ? "" : "s"}${r.source ? ` (${r.source})` : ""}`);
+    const ev = snap?.events ?? {};
+    lines.push(ev.state === "ok"
+      ? `Event chain verify ok: ${ev.total ?? 0} record(s) (last seq ${ev.lastSeq ?? 0}) · state digest ${ev.integrity ?? "?"}`
+      : ev.state === "broken"
+        ? `Event chain verify fail: line ${ev.firstBadLine ?? "?"} is corrupt (writes rejected)`
+        : "Event chain missing: no events yet (starts with the first write)");
+    for (const i of w.focus ?? []) lines.push(`· ${i.id} [${i.status}] ${i.title}`);
+    for (const i of a.visible ?? []) lines.push(`· ${i.id} [${i.kind}] ${i.question}`);
+    if ((a.hidden?.count ?? 0) > 0) {
+      lines.push(`· ${a.hidden.count} more not shown: ${(a.hidden.ids ?? []).join(", ")}`);
+    }
+    return lines.join("\n");
+  }
   lines.push(`模式健康度 · ${String(snap?.generatedAt ?? "").slice(0, 16).replace("T", " ")}`);
+  lines.push(`服务：schema v${snap?.service?.schemaVersion ?? snap?.schemaVersion ?? "?"} · ${snap?.service?.paused || snap?.service?.readOnly ? "paused（只读）" : "writable"} · stateDir=${snap?.service?.stateDir ?? "-"}`);
+  for (const warning of snap?.service?.pathWarnings ?? []) lines.push(`路径警告：${warning}`);
   lines.push(`工单 ${w.total ?? 0}：进行中 ${w.inFlight ?? 0} / 待开工 ${w.open ?? 0} / 阻塞 ${w.blocked ?? 0} / 已终态 ${w.terminal ?? 0}`);
   if (w.quality) {
     const q = w.quality;
@@ -313,7 +406,7 @@ export function renderSnapshot(snap) {
   lines.push(`规则 ${r.state ?? "?"}：${r.count ?? 0} 条${r.source ? `（${r.source}）` : ""}`);
   const ev = snap?.events ?? {};
   lines.push(ev.state === "ok"
-    ? `事件链 verify ok：${ev.total ?? 0} 条（末 seq ${ev.lastSeq ?? 0}）`
+    ? `事件链 verify ok：${ev.total ?? 0} 条（末 seq ${ev.lastSeq ?? 0}） · 状态摘要 ${ev.integrity ?? "?"}`
     : ev.state === "broken"
       ? `事件链 verify fail：第 ${ev.firstBadLine ?? "?"} 行损坏（写入已拒绝）`
       : "事件链 missing：尚无事件（第一次写入时开始）");

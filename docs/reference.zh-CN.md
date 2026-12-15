@@ -1,0 +1,175 @@
+# 超级智能体模式 · 技术手册
+
+完整合同：状态库、schema、授权、事件链、事务、验收与已知限制。快速入门、安装和效果图见 [README.zh-CN.md](../README.zh-CN.md)。
+
+[English reference](reference.md) · [仓库入口](../README.zh-CN.md)
+
+## 适用性（先读）
+
+- 评审基线：**1 个用户、2 个 cwd、约 14.6 天磨合期、92/291 条 WI 留存、done:failed=87:0**。这不是大样本效果证据。
+- 只推荐给需要跨多次续跑、多步骤、有依赖和验收边的长任务。**短任务、只读任务、一次性任务是净开销**，不要为了用它而用它。
+- 不支持「大范围适用」「多用户」「团队权限」「合规审计」或「防篡改」的任何宣传。`verified:false` 的意思是本机没有宿主证明。
+- SAM 的 **attention 是 human-action attention（待人关注项）**，与 Resido 的 attention budget（上下文预算）不是同一个对象。
+- 账本边界：SAM workitem 不吞并 DSH todo / team task / board task；v1.0.2 不做统一账本，也不做自动镜像。
+
+## 装了什么
+
+| 部件 | 说明 |
+|---|---|
+| preset `superagent-mode` | 「超级智能体模式」，手动选择。persona + 工具面 + `core` 子插件 |
+| preset `superagent-worker` | 「超级智能体执行器」，派工给子代理用，不供手动选择 |
+| `superagent-mode-core` | 挂在两个 preset 作用域内：注册 4 个工具 + 注入《工作手册》system prompt 段，并在宿主提供 `commands` 服务时注册人工 `/sam-review` 斜杠命令 |
+| 包根 `@ziyingzhishang/dsh-super-mode` | 一个刻意无行为的 Host 插件（`index.js`）。它的活动 Loader 条目让 `dsh-client-modules` 扫描 `dsh.client` 并把 `client.js` 加入 Web boot manifest。 |
+| 工具 `rules_check` | **准入建议（advisory，非门禁）**：`requested:true` + `quote` → `explicit`；无 quote → `needs_human`；规则命中 → `record-only`；未命中或规则库损坏 → `deny`。输出恒 `enforced:false` / `verified:false` / `selfReported:true`，并写 `decisionId` 供引用 |
+| 工具 `workitem` | 公开 action 是 `open`、`assign`、`progress`、`done`、`fail`、`list`。存储状态机是 `open→assigned→working→blocked→done\|failed`，但公开工具不能设置 `blocked`。`open` 要结构化 `authorization`，`assign` 要 `assignee`，`done` 要结构化证据，`fail` 要 `reason`；`assign` / `progress` / `done` / `fail` 必须带 `expectedRevision`，`open` 会返回它 |
+| 工具 `attention` | 待人关注项：登记 / 带必填回执销账 / 列表（去重、老化；不会自动归档） |
+| 工具 `mode_status` | 一屏健康度摘要：工单计数与焦点、质量缺口、关注项计数与老化、规则库状态、事件链与状态摘要状态、schemaVersion、stateDir、paused、路径警告 |
+| Web `client.js` | 在 `conversation.input.dock` 注册双语 `SamWorkitemDock`，读取 `samWorkitems` 投影。符合条件的 `done` 工单显示验收意见（选填）与 **通过**／**不通过**，经宿主命令服务提交；面板不直接读写账本，也不注册 HTTP 路由。 |
+| 宿主投影 `samWorkitems` | 会话作用域内的纯折叠：消费 `workitem` 工具结果与 `plugin:super-mode/sam-workitem` 记录，为面板供数而不读写账本。 |
+
+## SAM 工作项投影与可验收面板
+
+两个 superagent preset 都不再挂载 `@deepseek-ai/dsh-tool-todo`。`workitem` 是它们的任务对象；原生 Todo 投影仍是挂载它的其他 preset 的宿主功能，本 bundle 不把它镜像进 SAM，也不会从宿主全局移除。这两个 preset 里的 Todo 卡片由 SAM 工作项面板取代。
+
+### 投影合同
+
+`createSamWorkitemsProjection()` 注册 key `samWorkitems`、`stateVersion: 2`，`init(header)` 将它限定到 `header.id`。状态是 `{ownerSessionId, items, pending, asOfSeq, asOfAt}`；`wire.summary` 为 `false`，`wire.view()` 只给出 `{ownerSessionId, items, asOfSeq, asOfAt}`。两个 schema 都是只需 `.parse` 的无依赖对象；非法状态或视图会抛错。旧版 `done` 条目的 `result` 若是字符串，会折叠为 `{summary, legacy: true}` 并标 `verification.state: "legacy-unverified"`；折叠同时读取 `workitem` 工具结果与 owner 会话的 plugin 记录，stateVersion 提升使归一化之前写入的缓存失效。
+
+- `name:"workitem"` 的 `tool/call` 把 `callId` 放入内部 `pending`。匹配的 `tool/result` 清除它，从消息文本读取第一个完整 JSON，接受单条 item、`items[]` 包装或 `ok`/`item` 封套。只保留 `sessionId` 等于 owner 的条目。其他工具、无关事件、坏 JSON 和旧 revision 都是无操作。
+- 跨会话的成功修改记在 worker 的 tool result 里，owner 看不到；因此工具包装层通过宿主正式 API `appendPluginRecord(session, "plugin:super-mode/sam-workitem", {item})` 把每条改动过的 foreign-owner 工单追加进 owner 会话。它不使用普通 session append，也不读取其他会话日志。发布失败只记录日志，不会把已成功的账本写入改成工具失败。
+- 折叠只接受该插件类型、只接受 owner 的 `sessionId`、只接受不低于当前 revision 的条目（同 revision 是无操作），畸形记录直接跳过。`pending` 永不进入客户端视图，也不会泄漏进面板。
+- 投影是当前会话事件日志的重建，不是第二个事实源。没有匹配事件的会话可以不显示工单；刷新后或其他会话里，权威仍是账本，通过 `mode_status` 与 `workitem` 读取。
+
+### 客户端合同
+
+`package.json` 声明 `dsh.client`（`platform: "web"`、`immediately`，注入 `slots` 与 `locale` 服务）。patch 还插入无行为的包根 Host 插件，使这份元数据能被发现：`dsh-client-modules` 只扫描活动包根 Loader 条目的 `dsh.client`。有了这条根条目，`client.js` 才会注册 `zh`/`en` 词典及 `conversation.input.dock` / `sam-workitems` 槽位；`locale/zh.json` 与 `locale/en.json` 提供 bundle 元数据。
+
+- 视图为空时面板隐藏。否则外层是一个折叠 `details`，每项是一个折叠 `details`，按 `updatedAt` 倒序（同时间按 ID 倒序）。摘要显示工单总数，并在有值时显示已验收数量；pending 不在视图里，面板也不读取它。
+- 展开后能看到状态、assignee/revision/更新时间、进度、证据快照、独立验收与模型的结构化自报。证据保留 `done` 时账本记录的宿主观测事实（`exists`、`sha256`、`hashMatches`、`hashError`）；它不代表工作内容正确。
+- done 工单始终显示 verification 状态（`unverified`、`accepted`、`rejected`、`stale-acceptance` 或旧格式）。验收是独立记录，含 verdict、by/byType、时间、revision 与 note；缺失时面板明确说没有验收且 done 仍未验收。无论是否已有裁决，面板都会说明它由宿主命令记录、并绑定记录时的 revision。
+- 对符合条件的 `done` 工单（revision 为整数、result 为对象、verification 非旧格式且带 evidence 数组），面板显示**验收意见（选填）**以及**通过**／**不通过**按钮。意见留空不会禁用任一按钮，宿主仍会收到合法裁决。命令在途时两个按钮锁定并禁用。命令失败或被拒时记录不变，错误在原处显示；成功后清空备注并显示宿主 commandId。已有裁决的工单仍可重新复核。归档记录若没有意见，会明确显示未填写验收意见。`package.json` 预加载 `slots` 与 `locale`；客户端模块自己的 `inject` 还请求 `remote` 与 `remote.commands`，面板通过 `remote.commands.execute(sessionId, line, attachments)` 提交。
+- 面板宽度与中心跟随相邻的 composer 卡片；活动记录在主列表，旧记录与已验收记录各自归档为 34px 紧凑行，旧记录「不可验收」的说明只在展开后出现。顶部拖拽柄支持指针拖动与键盘（方向键、Home/End；双击重置），手动高度以 `superagent-mode:sam-panel-height.v1` 写入 `localStorage` 并跨刷新保留；可见高度上限为会话滚动区高度的一半（`Math.floor(clientHeight * 0.5)`），窗口变矮时临时收紧但不抹除已存值。展开任一行会钉住面板顶边，由 `.sam-body` 内部滚动承载新增内容；最后一行收起后解除顶边锁定，恢复展开前的有效高度（未手动设高时即内容自适应）。`进行中` 的状态图标以 1.6s 线性无限旋转，`prefers-reduced-motion: reduce` 时静止。
+- 面板跟随宿主主题，不提供独立开关：`.sam-panel` 默认使用亮色 `--sam-*` 调色板，`body[data-ds-dark-theme] .sam-panel` 将其替换为暗色调色板并设 `color-scheme: dark`。调色板覆盖外壳、展开详情、表单控件、反馈条和折叠阴影。审计会读取这些实时渲染表面的计算颜色，并核对两种主题下的 19 组主要文案/控件 token 对比度不低于 4.5:1；浅淡的装饰性 token 不在该对比度保证内。
+- 标题行的折叠控件带 `aria-expanded` 与 `aria-controls="sam-panel-body"`，切换 `.is-collapsed`。折叠后的面板高 42px，仍跟随 composer 宽度与中心，并使展开态面板的下边沿保持在原位。折叠规则使用 `margin-bottom: 0`，没有负偏移：底部锚定的 composer 吸收减少的高度，折叠行随之下移，原有堆叠间距保留且不发生遮挡。折叠态隐藏 `.sam-resizer`、`.sam-body`、`.sam-feedback`，并在 620px 及以下隐藏标题行计数。偏好以 `"1"` 写入 `superagent-mode:sam-panel-collapsed.v1`，展开时移除。同一次挂载内折叠再展开保留已打开的记录和钉住的顶边高度；刷新后重新展开会清除偏好并回到内容自适应高度。手动高度偏好仍单独保存在 `superagent-mode:sam-panel-height.v1`。
+
+### 人工验收命令
+
+`/sam-review <工单 id> <accepted|rejected> <revision> [备注]` 由 `superagent-mode-core` 仅在宿主提供 `commands` 服务时注册。前三个参数必填。备注选填，可以包含多个词；省略或只有空白时记为 `note: ""`。它是宿主斜杠命令，不是 agent 工具，也不是 HTTP 路由。点击面板按钮和直接在输入框键入这条命令走同一个处理器。
+
+命令读取当前工单，要求状态为 `done`、result 为结构化对象，且 revision 与当前值完全一致。它写入 `acceptance`：`verdict`、`byType:"user"`、`by:"local-user"`、`at`、`basedOnRevision`、`note` 与本次调用宿主提供的 `commandId`，然后把更新后的工单发布到 owner 会话供投影刷新。宿主没有提供 `commandId` 时不写验收；非法 verdict、过期 revision、旧格式 result 或只读状态都会拒绝且不改数据。如果验收已存入但投影刷新发布失败，命令会说明已记录但未能刷新。命令报告自己的结果；store 的校验与事务规则仍是权威。持久化记录见下文「写入合同」。
+
+## 安装
+
+从 npm 安装 `@ziyingzhishang/dsh-super-mode@1.0.2` 到桌面 profile 的 `~/.dsh/profiles/desktop/package.json`：
+
+```jsonc
+{
+  "dependencies": { "@ziyingzhishang/dsh-super-mode": "^1.0.2" },
+  "dsh": { "profile": { "bundles": ["@ziyingzhishang/dsh-super-mode"] } }
+}
+```
+
+然后 `pnpm install` 并重启 DSH（Cmd+Q → 重开）。本地开发时先克隆仓库，把版本换成 `link:/absolute/path/to/dsh-super-mode`。`dsh.bundle.patch` 指向 `cordis.patch.yml`，插入两个 preset 和启用 `dsh.client` 发现所需的无行为包根 Host 条目。随后包的 `dsh.client` 元数据把 `client.js` 载入 Web 客户端。
+
+核心跨仓读面由 `@ziyingzhishang/dsh-super-mode/core` 导出（`SCHEMA_VERSION`、`SNAPSHOT_API_VERSION`、`getPublicSnapshot()`、`resolveStateDir` 等）。`@resido/dsh` 是可选 peer，未安装不影响 preset 使用；Resido 侧的读失败上报不在本仓库内。
+
+## 状态库
+
+解析顺序（唯一实现 `resolveStateDir`）：**显式 `stateDir` → `SUPERAGENT_MODE_DIR` → `DSH_HOME/superagent-mode` → `~/.dsh/superagent-mode`**。两个环境变量同时存在但指向不同目录时，`mode_status` 会显示路径警告；优先级不变。新目录以 `0700` 创建，旧文件权限不改。
+
+| 文件 | 内容 |
+|---|---|
+| `workitems.json` | 工单（seq 单调），顶层带 `schemaVersion: 2` |
+| `attention.json` | 待人关注项，顶层带 `schemaVersion: 2` |
+| `rule-decisions.json` | `rules_check` 的每次准入建议记录（`RD-n`）；它是本地自证记录，不是用户批准 |
+| `rules.json` | **可选**，用户书面规则库（缺省用内置 5 条）；不在状态摘要覆盖范围内 |
+| `events.jsonl` | **追加式哈希链事件**（baseline / workitem.* / attention.* / rules.check / state.checkpoint）；每条新事件附写入后的主状态 SHA-256 摘要 |
+| `.state.lock/` | 写入时短暂存在的目录锁；进程崩溃残留的锁超过 30s 视为 stale 并清理 |
+| `.state.txn/` | 一次写事务的备份与提交标记；正常写结束即清理，崩溃残留由下一次写先恢复 |
+| `archive/workitems-YYYY-MM.json` | 终态工单按月归档（可回查） |
+| `archive/attention-YYYY-MM.json` | 显式归档的 attention（可回查） |
+
+## 路径与 schema 合同（v1.0.2 Phase4）
+
+- `schemaVersion: 2`：缺字段或值为 1 的旧文件按 legacy 只读兼容，下一次写升级为 2；`schemaVersion` 非法或大于 2 → 读取**可见地报错**，不会读成空、不会 fail-soft 成「没有未结事项」。写入始终打当前 `schemaVersion`（当前为 2）。
+- `getPublicSnapshot(stateDir?)`：只读、不创建目录、纯读无副作用。返回稳定的公共摘要（`apiVersion:"1"`、`schemaVersion`、`generatedAt`、`service.stateDir/paused/pathWarnings`、工单计数/质量/焦点、attention 摘要、规则库状态、事件链与摘要对账状态）。不包含全量正文。
+- `SCHEMA_VERSION` 与 `SNAPSHOT_API_VERSION` 由 `core` 导出。读方必须先校验；遇到未知 schema，应**可见地拒绝**并把原因写入自己的 `gate_events`，不能当作空数据继续。该 Resido 侧行为属于另一仓库，不是本包的 1.0.2 阻塞项。
+- 读面只读旧合法 schema 只做展示，不补写旧数据；schema 升级发生在下一次正常写入。
+
+## 规则库与授权（advisory，不是门禁）
+
+- `rules.json` 存在且能解析 → 以用户文件为准（`source:"file"`）。缺失 → 回退**内置最小规则库**（5 条只读/沉淀类：排查取证、跑测试、写文档、清理残留、记录发现；`source:"bundled"`）。损坏 → `deny`，理由写明 fail-closed。
+- **规则命中仍是 record-only**：`admitted:false`，不自动放行，也不代表用户已批准。可以据此开单，但 `authorization` 必须引用本次 decision；获得用户明确批准前不得执行。内置规则见 `lib/rules.default.js`。
+- `rules_check` **每次判定都会写一条 `rule-decisions.json` 记录**（`RD-n`）并追加 `rules.check` 事件；返回值带 `decisionId`，规则库可用的规则判定还带 `rulesVersion`（命中时还带 `ruleId`/`source`）。`explicit` 分支不加载规则库，因此不返回 `rulesVersion`。记录失败时返回 `decisionRecorded:false` 与 `decisionError`，不会伪造 `decisionId`。
+- `requested:true` 只是 agent 主张：**带用户原话 `quote`** 才是 `explicit` 自证（`admitted:true` 但仍 `verified:false`、`enforced:false`）；没有 `quote` 返回 `needs_human`，先问用户，不自动放行。本插件无法验证用户是否真的说过。
+- `open` 的 `authorization` 必须是对象：
+  ```jsonc
+  { "basis": "explicit", "quote": "用户原话片段", "ref": { "sessionId": "…", "messageId": "…" } }
+  { "basis": "rule", "ruleId": "…", "rulesVersion": "…", "decisionId": "RD-…" }
+  ```
+  `explicit` 必须有非空 `quote`；`rule` 的 `decisionId` 必须在当前状态库存在，且是 `record-only`、`ruleId` / `rulesVersion` 完全匹配。校验通过只证明该记录存在，**不证明用户批准**。`authorization.verified` 恒为 `false`，并标 `declaredBy:"agent-self-report"`。
+- 旧字符串授权（如 `"explicit"`）只读兼容：视图为 `basis:"legacy"`、`legacy:"explicit"`、`state:"legacy-unverified"`、`verified:false`；禁止再用字符串写新记录。
+- 评审数据里 **0 条 rule 授权、0 次 record-only 实际命中**，所以 v1.0.2 冻结规则面增长（不再扩关键词/DSL），30 天后再看是否删除。
+
+## attention 生命周期
+
+- **去重**：同 `kind` + 同 `question` + 同 `workitemId` 的未销账项，重复登记返回原条目，不占新号。
+- **老化**：> **72h** 未销账 → 仍在默认列表里，`aging:true` / `mode_status` 单列 `stale` 计数（`includeStale:false` 仅供显式过滤）。
+- **自动归档已停用**：v1.0.2 Phase0 起，`snapshot()` / `attention list` / 读路径都不会自动归档；>72h 的项继续保留。`archiveStaleAttention()` 是 store 里保留的显式管理 API，当前没有工具入口。
+- **销账回执**：`attention clear` 必须带 `outcome`（decided / approved / rejected / verified / answered / obsolete）、`note`、`by`，`at` 缺省取当前时间；`source` 缺省 `agent-report`，`user-message` / `host-confirm` 必须带非空 `quote`。`resolution` 固定标 `verification:"recorded_by_agent"`（记录 agent 声称，不等同于用户本人确认）。旧的无完整回执销账在视图中为 `legacy-unverified`，不补写磁盘。
+- **列表文本**：`attention list` 先给一行「关注 N 条：活跃 A / 老化 S（最老 D 天）」，再给条目 JSON。
+- **展示上限**：`mode_status` / `attention list` 的 `visible` 最多 **8** 条。
+- 常量：`lib/store.js` 的 `ATTENTION_POLICY = { staleHours: 72, autoArchiveDays: false, manualArchiveDays: 7, maxVisible: 8 }`。
+
+## 事件链、状态对账与写事务（v1.0.2 Phase1 / 5）
+
+- **events.jsonl**：每次状态写入追加一行 `{schema, seq, at, actor:{sessionId,cwd}, activity, target, before, after, prevHash, hash, state}`；`seq` 从 1 起连续，`hash = sha256(prevHash + canonicalJson(去掉 hash 的事件))`（canonical = 对象键排序、数组保序）。`state` 是写入后的主状态摘要。只记写入，不记读取。
+- **verify**：检查 JSON/schema、连续 seq、prevHash 衔接与 hash。报第一条损坏的**物理行号**；坏链时后续写全部拒绝（fail-closed），需人工看 `verify` 输出修复。
+- **状态对账 `verify --state`**：在事件链通过后，把最新事件里的 `state` 与当前 `workitems.json` / `attention.json` / `rule-decisions.json` / `archive/*.json` 的原始字节摘要逐文件对比。`ok/code` 为 `anchored`（一致）、`state_mismatch`（有差异，列出 changed/missing/extra 文件）、`state_unanchored`（旧链缺摘要，需 bootstrap）、`events_invalid`、`transaction_pending` 或 `empty`。它是本地一致性检测，不是防篡改，也不覆盖 `rules.json`。
+- **写锁**：`seq` 分配、`expectedRevision` 校验、状态写入、事件追加都在 `.state.lock` 内完成，跨进程串行。锁等待有超时；崩溃残留锁只在 mtime 超过 30s 后视为 stale。
+- **写事务**：每次写前把全部主状态与 `events.jsonl` 备份到 `.state.txn/`，所有文件写完后原子落下 `COMMITTED` 标记再清理。业务校验失败立即回滚；进程在提交前崩溃，下一次写会先恢复到旧镜像并删除该事务新建的归档文件。`verify --state` 看见未决事务只报 `transaction_pending`，不擅自恢复。它仍是单机文件事务，不提供跨机器互斥或 fsync 级电源故障保证。
+- **一致性闸门**：状态与最新事件摘要不一致时，写操作**拒绝**并提示先查 `verify --state`；旧链缺摘要用 `npm run bootstrap` 追加 `state.checkpoint` 迁移。不要为了过闸门而盲目重新锚定。
+- **baseline**：升级到 1.0.2 后先用 `npm run bootstrap` 把现有主状态摘要存成第一条 `baseline.import` 事件；已有摘要一致时幂等不重复写。**不补造历史**（WI-1..199 永久缺失），详见 [HISTORY-GAPS.md](../HISTORY-GAPS.md)。
+- **revision / expectedRevision**：工单新字段 `revision` 从 1 起，每次状态迁移 +1。`workitem` 的 assign / progress / done / fail **必须带** `expectedRevision`（取返回值或 list 中的 `revision`）；不匹配会拒绝且不改数据。旧工单无 `revision` 时按 0 处理，第一次成功迁移后为 1。
+- **blocked 不是公开 action**：store 的状态转移表与 `workitem list --status blocked` 仍认识 `blocked`；经 store 进入该状态会自动登记一条 help 待人关注项。公开 `workitem` 的 action 枚举没有 `blocked`；需要人帮忙时用 `attention`，不要让 agent 调用不存在的状态变更。
+- **命令**：`npm run verify -- [stateDir]`（只读校验事件链，正常退出 0；坏链退出 1）、`npm run verify -- [stateDir] --state`（再对账主状态摘要）、`npm run bootstrap -- [stateDir]`。默认 stateDir 同上。`--json` 输出完整结果。
+- **mode_status** 会显示 `verify ok / verify fail（第 N 行）/ missing` 与 `状态摘要 anchored / state_mismatch / ...`。
+- **验证边界**：没有外部锚点时，持写权限的人可重算整条链与摘要；它只能发现非恶意改写或未重算哈希的改写。它也不证明 actor 身份或执行结果。不要把它称为「防篡改」。
+
+## 写入合同（v1.0.2 Phase2）
+
+- **done = 已提交，不是已验收**。`result` 必须是对象：非空 `summary`，且至少一个 `artifacts[]`（文件/URL/commit/command 引用；文件引用会核对存在性，带 sha256 时比对）、`checks[]`（`command`、`exitCode`、`evidence`）或 `references[]`。空 result / 空证据直接报错，不改数据。
+- **cwd / assignee**：`assign` 必须带 `assignee`；`done` 必须能从入参或 exec scope 得到 `cwd`。拿不到就用 `attention` 登记 help，不要编造。公开 `workitem` 工具没有 `blocked` action。
+- **fail**：必须带非空 `reason`，写入独立 `reason` 字段，`result` 保持 `null`；不能借 done 的字段写失败。
+- **verification**：新 done 保存 `version:2`、`acceptance:null`、证据核对结果与 `checkedAt`，视图 `verification.state:"unverified"`。旧字符串 result 或缺 version 的 done 只显示 `legacy-unverified`（不补造、不自动 accepted）。
+- **acceptance 分离**：store 的 `recordAcceptance()` 接受 `{verdict: accepted|rejected, byType: user|host, by, at, basedOnRevision, note}`，按 revision 绑定。`note` 可以省略或为空，统一归为 `""`；传入非字符串会被拒绝。revision 变化后视图显示 `stale-acceptance`。该 API **未注册为 agent 工具**；产品通路是上文的宿主 `/sam-review` 命令。命令固定写 `byType:"user"`、`by:"local-user"` 与宿主提供的 `commandId`；store API 本身仍不认证调用方，直接调用的代码可以给别的标注。注册它并不会让记录变成密码学签名，也不证明证据为真。
+- **quality**：`listWorkitems()` 返回的数组带 `quality`（cwd / assignee 覆盖率、unverified / legacy / accepted / stale 计数、未验收 done 数）；`mode_status` 输出一行质量摘要。旧数据不会被补字段。
+
+## 只读开关
+
+`SUPERAGENT_MODE_READ_ONLY=1`：所有 SAM 状态写入口（工单、关注项、规则决定、验收、归档、bootstrap 等）立即报错，`mode_status` 显示 `paused（只读）`；读路径、`verify` 与公共快照仍可用。**它只能暂停账本的写入，不能阻止宿主的 `write` / `bash` 写文件**；真只读必须靠宿主权限策略。
+
+## 已知限制
+
+- 状态/事件事务是单机目录锁 + 备份/恢复；多个进程可串行，跨机器不可互斥。没有 fsync 级持久性证明，也不能防止有写权限的人重写全部历史和摘要。
+- 事件只记录状态迁移的 before/after 摘要，不记录规则库改写、读操作和宿主行为；旧状态没有事件级 before/after，`rules.json` 不在摘要覆盖内。
+- 锁是单机本地文件系统锁；`actor.sessionId` 来自入参/宿主上下文，是记录不是身份认证。
+- 这是单用户工具的写冲突保护，不是多租户授权。唯一 UI 是 SAM 工作项面板。它能通过宿主命令记录验收裁决，但不能编辑工单字段或任意账本状态；本包不注册 HTTP 路由。
+- `/sam-review` 命令增加了宿主发起、由用户操作的写入通路。它的价值是本地来源记录：命令固定提供 `by:"local-user"` 和面板无法自行选择的宿主 `commandId`。这里仍没有 messageId、已认证的用户身份或签名，直接调用 `recordAcceptance()` 的代码也不会被识别。验收裁决是本地用户的声明，不是证据准确的证明。
+- `authorization.verified:false` 与回执 `verification:"recorded_by_agent"` 都是刻意的诚实标识；不要把存在 quote / decisionId / commandId / acceptance 字段读成主张为真或已有受验证的人类身份签名。
+
+## 边界（v1.0 去重）
+
+SAM 的 patch **不再配置** `tool-result-pruner` 的 `thresholdChars / headChars / tailChars` —— 上下文治理阈值归 Resido 所有，SAM 只管模式/工单/关注项。
+
+## 开发
+
+```bash
+npm test                         # 冒烟 + 投影/发布 + 无依赖客户端渲染测试
+node test/projection.mjs         # 投影折叠、发布与可选注册
+node test/client.mjs             # 面板渲染、验收提交器与命令接线
+npm run verify:ui                # 六视口布局回归 + dock 交互、主题与折叠审计（需要 chrome-headless-shell）
+npm run verify -- <stateDir>      # 只读校验事件链
+npm run verify -- <stateDir> --state  # 链 + 当前状态摘要逐文件对账
+npm run bootstrap -- <stateDir>   # 首次迁移/旧链补 state.checkpoint
+```

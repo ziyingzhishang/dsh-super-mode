@@ -1,102 +1,148 @@
-# @ziyingzhishang/dsh-super-mode
+# Super Agent Mode
 
-「超级智能体模式」DSH 插件：两个 agent preset（模式 / 执行器）+ 4 个治理工具 + 一份工作手册。
+**A self-disciplined ledger and advisory checks for long, single-user tasks in DeepSeek Harness.** Two agent presets, four governance tools, one interactive work-item dock, and one field manual — all kept in readable local files.
 
-> 只保留 preset 面。**没有 UI 面板，也不注册宿主路由**（原 `/api/sam/*` 数据源与页面已于 2026-11-22 删除，v1.0 补齐清理）。
+[简体中文](README.zh-CN.md) · [Technical reference](docs/reference.md) · [中文技术参考](docs/reference.zh-CN.md)
 
-## 装了什么
+## Read this first
 
-| 部件 | 说明 |
+- **Advisory, not a gate.** `rules_check` returns advice; it never blocks a host write. `requested`, `authorization`, and `verified` are agent self-reports. Only the host can enforce permission before a tool call.
+- **A receipt, not acceptance.** `workitem done` submits a structured claim and its evidence and remains `unverified` until a person records a verdict. The dock sends **Accept** / **Reject** through the host `/sam-review` command with an optional acceptance note, bound to the current revision. That records a local user verdict; it is not a cryptographic signature or proof that the evidence is true.
+- **A single-user local tool.** Not multi-tenant, not a compliance control, not tamper-proof. Its conversation dock records human verdicts only through that host command, and the package registers no HTTP routes.
+
+## At a glance
+
+| Surface | What it does |
 |---|---|
-| preset `superagent-mode` | 「超级智能体模式」，手动选择。persona + 工具面 + `core` 子插件 |
-| preset `superagent-worker` | 「超级智能体执行器」，派工给子代理用，不供手动选择 |
-| `superagent-mode-core` | 挂在两个 preset 作用域内：注册 4 个工具 + 注入《工作手册》system prompt 段 |
-| 工具 `rules_check` | 准入判定：explicit 放行 / 命中规则 record-only（待批）/ 未命中或规则库损坏 deny |
-| 工具 `workitem` | 工单状态机 `open→assigned→working→blocked→done|failed`（终态不可回退）；状态迁移必须带 `expectedRevision`；`done` 必须交结构化证据，`fail` 必须带 `reason` |
-| 工具 `attention` | 待人关注项：登记 / 带必填回执销账 / 列表（去重、老化；不会自动归档） |
-| 工具 `mode_status` | 一屏健康度摘要：工单计数与焦点、质量缺口、关注项计数、规则库状态、事件链 verify 状态 |
+| preset `superagent-mode` | The manually selected **Super Agent Mode** preset: persona, tool surface, and the `core` child plugin. |
+| preset `superagent-worker` | The executor preset used for delegated work; not offered for manual selection. |
+| `rules_check` | Advisory admission check. An explicit request with a verbatim `quote` becomes `explicit`; a request without a quote becomes `needs_human`; a rule hit becomes `record-only`; a miss or broken rule store becomes `deny`. It always reports `enforced:false`, `verified:false`, and `selfReported:true`. |
+| `workitem` | Ledger actions: `open`, `assign`, `progress`, `done`, `fail`, `list`. The stored state machine is `open → assigned → working → blocked → done \| failed`, but the public tool has no action that sets `blocked`; only stored or legacy records carry it. `assign`/`progress`/`done`/`fail` require `expectedRevision`; `open` needs structured `authorization` and returns the first revision. `done` needs structured evidence; `fail` needs a `reason`. |
+| `attention` | Human-action attention items: add, clear with a required receipt, and list. Items deduplicate and age, but never auto-archive. |
+| `mode_status` | A one-screen health summary: work counts and focus, quality gaps, attention counts and aging, rule-store state, event-chain and state-digest status, schema version, state directory, paused state, and path warnings. |
+| SAM work-item dock | A collapsible `conversation.input.dock` panel fed by the `samWorkitems` session projection. It distinguishes host-observed evidence, the model's self-report, and independent acceptance. Eligible `done` items show **Accept** / **Reject** with an optional acceptance note; the action submits `/sam-review` through the host command service. |
 
-## 安装
+## Architecture
 
-桌面 profile 的 `~/.dsh/profiles/desktop/package.json`：
+![Super Agent Mode component architecture: DSH host presets, the core child plugin with four governance tools, the local ledger, and the interactive SAM work-item dock](docs/architecture.svg)
 
-```jsonc
-{
-  "dependencies": { "@ziyingzhishang/dsh-super-mode": "link:/Users/xudong/Documents/dsh-super-mode" },
-  "dsh": { "profile": { "bundles": ["@ziyingzhishang/dsh-super-mode"] } }
-}
+The bundle inserts two presets. `superagent-mode` is the manual mode; `superagent-worker` is its delegate executor. Both mount the same `superagent-mode-core` child plugin, which registers four governance tools and injects the field manual. Neither preset mounts `dsh-tool-todo`. The patch also activates the package root as an intentionally no-op Host plugin: DSH scans `dsh.client` metadata only on active package-root Loader entries, and this entry lets the Web client load `client.js`. The ledger is local JSON files; the Web client adds one dock whose review actions call the host `/sam-review` command. The package registers no HTTP route. Host tools such as `bash`, `read` / `write`, and `subagent` remain a separate tool surface. The optional `@resido/dsh` peer is not part of this loop.
+
+## One loop, five moves
+
+![Super Agent Mode operating loop: orient, check, open, advance, close](docs/flow.svg)
+
+1. **Orient** — `mode_status` shows what is in flight, what needs a person, and whether the ledger is healthy. Start from the local ledger rather than reconstructing state from chat.
+2. **Check** — `rules_check` leaves an admission recommendation with a `decisionId`. A rule hit is still only `record-only`: open a work item, but do not act before explicit human approval.
+3. **Open** — `workitem open` records the request and a structured authorization basis, with a verbatim quote for `explicit`.
+4. **Advance** — `workitem progress` records what happened and what comes next. From the first transition after `open`, send the item's current `expectedRevision`.
+5. **Close** — `workitem done` takes a non-empty summary plus artifacts, checks, or references. It means submitted for review, not accepted. `workitem fail` records a reason instead.
+
+`workitem list` and `verify --state` sit outside the loop. `list` is read-only and needs no `expectedRevision`. `verify --state` is a read-only CLI diagnostic that reconciles the hash-chained event log with the current state; it is not a review or acceptance step. A fresh session reads the ledger, not the conversation history.
+
+The arrows show a common path, not an enforced sequence. `mode_status` and `rules_check` are optional, and `open` may go directly to `done` or `fail`. `open` does not take an `expectedRevision`; each later `assign` / `progress` / `done` / `fail` takes the current revision. Agents ask for help with `attention`; the public tool cannot set `blocked`.
+
+`attention` carries interruptions for a human: a decision, review, help, or approval. Ask one specific question at a time, and clear the item with an evidence-backed receipt once it is answered. The field manual asks the agent to follow this discipline; it does not enforce it.
+
+## SAM work items are the task surface
+
+Both superagent presets omit `@deepseek-ai/dsh-tool-todo`. There is no parallel `todo_write` checklist: `workitem` is the task object, and its session projection replaces the native Todo card in these presets. The host feature itself remains available to presets that mount it; this bundle does not remove it host-wide.
+
+The dock renders the current session's `samWorkitems` projection. Its input is the session event log, not `workitems.json`: matching `workitem` tool calls/results feed same-session work, and a successful cross-session mutation is appended to the owner's session as the host plugin record `plugin:super-mode/sam-workitem`. Only items whose `sessionId` matches the owner session are shown. Pending calls stay internal and never reach the view.
+
+Open a work item to see progress, the evidence snapshot, independent acceptance (if present), and the model's structured self-report. Those layers remain separate: host-observed evidence proves only what the host checked (for example file existence or a SHA-256 match), and `workitem done` still means submitted and `unverified` until a person reviews it.
+
+For an eligible `done` item, expand it, optionally enter an acceptance note, and choose **Accept** or **Reject**. The note is optional: leaving it empty still records the verdict, and the archived view shows that no note was provided. The dock calls `remote.commands.execute(sessionId, '/sam-review <id> <verdict> <revision> [note]')`. The command creates an acceptance record with `by:"local-user"` and the host-provided `commandId`, then refreshes the session projection. A missing command ID or a rejected command leaves the record unchanged and the dock shows the error inline. The verdict stays bound to the revision; later changes make it `stale-acceptance`. This is the human host path, not an agent tool. The ledger remains authoritative after a reload and is read through the tools.
+
+## See it
+
+These are **synthetic, illustrative renderings**, not screenshots of a real account. The first shows `mode_status` in English; the same view is also [available in 简体中文](docs/effect-mode-status.zh-CN.png).
+
+![A mode_status health summary in English](docs/effect-mode-status.en.png)
+
+`workitem done` returns a receipt: a summary, evidence references and check results. Its state stays `unverified`, and the independent acceptance field stays `null`.
+
+![A structured workitem done receipt with evidence and an unverified state](docs/effect-workitem-receipt.en.png)
+
+The dock is fed by the session projection, not `workitems.json`. Its expanded view keeps host-observed evidence, agent self-report, and independent acceptance separate, and shows the acceptance form for an eligible `done` item. Synthetic data: [English](docs/effect-workitem-dock.en.png) · [简体中文](docs/effect-workitem-dock.zh-CN.png).
+
+The dock matches the composer card's width and centre. Its top handle resizes the height by drag (arrow keys also work; double-click returns to content-fitted auto), and the chosen height survives a reload up to half the conversation scroller. Expanding a record pins the panel's top edge and puts new content in the dock's own scroll area; collapsing the last record releases the pin and restores the effective height from before expansion (content-fitted auto when no manual height was chosen). Accepted and legacy records are grouped as 34px compact rows, and a legacy record's not-acceptable explanation appears only when expanded. The working status icon spins by default and stops under `prefers-reduced-motion`.
+
+The dock follows the host theme: its light palette is the default, and `body[data-ds-dark-theme]` switches the panel, expanded detail, acceptance form and collapsed header to the matching dark palette. The header's collapse button turns the dock into a single 42px row that keeps the title, counts where width allows and the expand control. Its bottom edge stays exactly where the expanded panel's bottom edge was: the row moves down as the bottom-anchored composer absorbs the change, so it never covers the composer. It hides its body, resizer and feedback. The `superagent-mode:sam-panel-collapsed.v1` preference survives reload. Collapsing and reopening in the same mount also keeps the open row and pinned height, while reopening after a reload clears the preference and returns to automatic height. Counts are hidden in the collapsed row at 620px and below.
+
+The synthetic-data CDP audit keeps the 64 dynamic checks, including both computed palettes, contrast, collapsed bottom-edge geometry at six widths and persisted state, in [ui-workitem-dock-report.json](docs/ui-workitem-dock-report.json).
+
+![The SAM work-item dock, expanded to show evidence, self-report, and the acceptance form](docs/effect-workitem-dock.en.png)
+
+Diagrams (SVG): [architecture](docs/architecture.svg) · [workflow](docs/flow.svg) · [中文架构图](docs/architecture.zh-CN.svg) · [中文运行流程](docs/flow.zh-CN.svg). PNG renders: [English architecture](docs/architecture.png) · [English workflow](docs/flow.png) · [中文架构图](docs/architecture.zh-CN.png) · [中文运行流程](docs/flow.zh-CN.png).
+
+## Install
+
+Install `@ziyingzhishang/dsh-super-mode@1.0.2` from npm into the desktop profile.
+
+1. In `~/.dsh/profiles/desktop/package.json`, add the dependency and register the bundle. Keep the profile's existing keys:
+
+   ```jsonc
+   {
+     "dependencies": {
+       "@ziyingzhishang/dsh-super-mode": "^1.0.2"
+     },
+     "dsh": {
+       "profile": {
+         "bundles": ["@ziyingzhishang/dsh-super-mode"]
+       }
+     }
+   }
+   ```
+
+2. From the desktop profile directory, run `pnpm install`, then fully quit and reopen DSH (Cmd+Q → reopen).
+3. Create a new session and select `超级智能体模式` (the mode preset) manually. The second preset, `超级智能体执行器`, is reserved for delegation.
+
+For local development, clone the repository and use an absolute `link:` path instead of the version: `"@ziyingzhishang/dsh-super-mode": "link:/absolute/path/to/dsh-super-mode"`, then run `pnpm install`.
+
+`dsh.bundle.patch` points at `cordis.patch.yml`, which inserts the two presets plus the no-op package-root Host entry that enables `dsh.client` discovery. The core read surface is exported from `@ziyingzhishang/dsh-super-mode/core`. `@resido/dsh` is an optional peer; not installing it does not affect use of the preset. `@deepseek-ai/dsh-session-store` is also an optional peer: it declares that the host provides this module, allowing DSH's linked-import runtime to resolve the bare import for `appendPluginRecord`. Without the peer declaration the acceptance verdict is still saved, but the owner-session projection is not refreshed.
+
+## Language and locale
+
+English and 简体中文 ship in the same package: tool descriptions, the injected field manual, package metadata, and the documentation. Locale resolution is:
+
+1. an explicit `locale` in the core plugin's `config` (`"en"` or `"zh"`);
+2. the DSH host locale preference;
+3. the OS locale;
+4. English.
+
+`zh-*` and `en-*` tags normalize to their base locale. To pin the language in a profile you control, set `locale` on the `superagent-mode-core` child in **both** presets:
+
+```yaml
+- id: superagent-mode-core
+  name: '@ziyingzhishang/dsh-super-mode/core'
+  config: { locale: en }
 ```
 
-然后 `pnpm install` 并重启 DSH（Cmd+Q → 重开）。`dsh.bundle.patch` 指向 `cordis.patch.yml`，只插入两个 preset 行。
+This localizes the agent-facing prose. Stored JSON keys, tool names, and status tokens remain stable contract values.
 
-## 状态库
+## Is it for you?
 
-默认目录 `$DSH_HOME/superagent-mode`，否则 `~/.dsh/superagent-mode`：
+- The review baseline is **1 user, 2 working directories, ~14.6 days, 92 of 291 work items retained, and done:failed = 87:0.** This is not large-sample evidence of effectiveness.
+- It is for multi-step work with dependencies and an acceptance edge that resumes across turns. For short, read-only, or one-shot tasks it is pure overhead; do not use it just to use it.
+- `attention` means **human-action attention**, a different object from Resido's context "attention budget".
+- The SAM work ledger does not absorb DSH todos, team tasks, or board tasks. v1.0.2 does not provide a unified ledger or automatic mirroring.
+- Do not describe this as broadly applicable, multi-user, a team-permission system, a compliance audit, or tamper-proof. `verified:false` means no host proof was obtained locally.
 
-| 文件 | 内容 |
-|---|---|
-| `workitems.json` | 工单（seq 单调） |
-| `attention.json` | 待关注项 |
-| `rules.json` | **可选**，用户书面规则库（缺省用内置 5 条） |
-| `events.jsonl` | **追加式哈希链事件**（baseline / workitem.* / attention.*）；只记状态迁移，不记读取 |
-| `.state.lock/` | 写入时短暂存在的目录锁；进程崩溃残留的锁超过 30s 视为 stale 并清理 |
-| `archive/workitems-YYYY-MM.json` | 终态工单按月归档（可回查） |
-| `archive/attention-YYYY-MM.json` | 显式归档的 attention（可回查） |
-
-## attention 生命周期
-
-- **去重**：同 `kind` + 同 `question` + 同 `workitemId` 的未销账项，重复登记返回原条目，不占新号。
-- **老化**：> **72h** 未销账 → 仍在默认列表里，`aging:true` / `mode_status` 单列 `stale` 计数（`includeStale:false` 仅供显式过滤）。
-- **自动归档已停用**：v1.0.2 Phase0 起，`snapshot()` / `attention list` / 读路径都不会自动归档；>72h 的项继续保留。`archiveStaleAttention()` 是 store 里保留的显式管理 API，当前没有工具入口。
-- **销账回执**：`attention clear` 必须带 `outcome`（decided / approved / rejected / verified / answered / obsolete）、`note`、`by`，`at` 缺省取当前时间；`source` 缺省 `agent-report`，`user-message` / `host-confirm` 必须带非空 `quote`。`resolution` 固定标 `verification:"recorded_by_agent"`（记录 agent 声称，不等同于用户本人确认）。旧的无完整回执销账在视图中为 `legacy-unverified`，不补写磁盘。
-- **列表文本**：`attention list` 先给一行「关注 N 条：活跃 A / 老化 S（最老 D 天）」，再给条目 JSON。
-- **展示上限**：`mode_status` / `attention list` 的 `visible` 最多 **8** 条。
-- 常量：`lib/store.js` 的 `ATTENTION_POLICY = { staleHours: 72, autoArchiveDays: false, manualArchiveDays: 7, maxVisible: 8 }`。
-
-## 规则库
-
-- `rules.json` 存在且能解析 → 以用户文件为准（`source: "file"`）。
-- 缺失 → 回退**内置最小规则库**（5 条只读/沉淀类：排查取证、跑测试、写文档、清理残留、记录发现；`source: "bundled"`）。
-- **命中规则仍是 record-only**（不自动放行），必须开单 `authorization=规则号` 并等人批准。
-- 损坏 → `deny`，理由写明 fail-closed。
-- 内置规则见 `lib/rules.default.js`。
-
-## 事件链与写一致性（v1.0.2 Phase1）
-
-- **events.jsonl**：每次状态写入追加一行 `{schema, seq, at, actor:{sessionId,cwd}, activity, target, before, after, prevHash, hash}`；`seq` 从 1 起连续，`hash = sha256(prevHash + canonicalJson(去掉 hash 的事件))`（canonical = 对象键排序、数组保序）。只记写入，不记读取。
-- **verify**：检查 JSON/schema、连续 seq、prevHash 衔接与 hash。报第一条损坏的**物理行号**；坏链时后续写全部拒绝（fail-closed），需人工看 `verify` 输出修复。
-- **写锁**：`seq` 分配、`expectedRevision` 校验、状态写入、事件追加都在 `.state.lock` 内完成，跨进程串行。锁等待有超时；崩溃残留锁只在 mtime 超过 30s 后视为 stale。
-- **revision / expectedRevision**：工单新字段 `revision` 从 1 起，每次状态迁移 +1。`workitem` 的 assign / progress / done / fail **必须带** `expectedRevision`（取返回值或 list 中的 `revision`）；不匹配会拒绝且不改数据。旧工单无 `revision` 时按 0 处理，第一次成功迁移后为 1。
-- **baseline**：升级到 1.0.2 后先用 `npm run bootstrap` 把现有 `workitems.json` / `attention.json` 的 SHA-256、seq、count 存成第一条 `baseline.import` 事件；已有事件时幂等不重复写。**不补造历史**，详见 [HISTORY-GAPS.md](./HISTORY-GAPS.md)。
-- **命令**：`npm run verify -- [stateDir]`（只读，正常退出 0；缺文件/坏链退出 1）、`npm run bootstrap -- [stateDir]`。默认 stateDir 同上。`--json` 输出完整结果。
-- **mode_status** 会显示 `verify ok / verify fail（第 N 行）/ missing`。
-- **验证边界**：没有外部锚点时，持写权限的人可重算整条链；它只能发现非恶意改写或未重算哈希的改写。它也不证明 actor 身份或执行结果。不要把它称为「防篡改」。
-
-## 写入合同（v1.0.2 Phase2）
-
-- **done = 已提交，不是已验收**。`result` 必须是对象：非空 `summary`，且至少一个 `artifacts[]`（文件/URL/commit/command 引用；文件引用会核对存在性，带 sha256 时比对）、`checks[]`（`command`、`exitCode`、`evidence`）或 `references[]`。空 result / 空证据直接报错，不改数据。
-- **cwd / assignee**：`assign` 必须带 `assignee`；`done` 必须能从入参或 exec scope 得到 `cwd`。拿不到就应先登记 blocked / help，不要编造。
-- **fail**：必须带非空 `reason`，写入独立 `reason` 字段，`result` 保持 `null`；不能借 done 的字段写失败。
-- **verification**：新 done 保存 `version:2`、`acceptance:null`、证据核对结果与 `checkedAt`，视图 `verification.state:"unverified"`。旧字符串 result 或缺 version 的 done 只显示 `legacy-unverified`（不补造、不自动 accepted）。
-- **acceptance 分离**：store 的 `recordAcceptance()` 接受 `{verdict: accepted|rejected, byType: user|host, by, at, basedOnRevision, note}`，按 revision 绑定；revision 变化后视图显示 `stale-acceptance`。该 API **未注册为 agent 工具**，当前没有宿主确认通路；`byType` 只是调用方标注，不是身份认证。因此通过 agent 工具走完的 done 不会显示 accepted。
-- **quality**：`listWorkitems()` 返回的数组带 `quality`（cwd / assignee 覆盖率、unverified / legacy / accepted / stale 计数、未验收 done 数）；`mode_status` 输出一行质量摘要。旧数据不会被补字段。
-
-### 已知限制
-
-- **状态文件与事件文件不是同一事务**：每次写先 `write(workitems.json/attention.json)` 再 `appendFileSync(events.jsonl)`。进程在两步之间崩溃、磁盘满或 IO 报错时可能已有状态变更而无对应事件；`verify` 只校验日志自身，不会对账状态文件。恢复需人工比对最后一条 `after` 与当前文件后再决定修复。
-- 事件只记录状态迁移的 before/after 快照，不记录规则库改写、读操作和宿主行为；旧状态没有事件级 before/after。
-- 锁是单机本地文件系统锁，不提供跨机器互斥；`actor.sessionId` 来自入参/宿主上下文，是记录不是身份认证。
-- 这是单用户工具的写冲突保护，不是多租户授权；没有 GUI 面板。
-- `recordAcceptance()` 目前没有可信宿主入口：没有用户端确认界面、messageId 或宿主签名，不能仅凭调用方自填 `byType` 宣称「用户已验收」。本版实际状态保持 `unverified`。
-
-## 边界（v1.0 去重）
-
-SAM 的 patch **不再配置** `tool-result-pruner` 的 `thresholdChars / headChars / tailChars` —— 上下文治理阈值归 Resido 所有，SAM 只管模式/工单/关注项。
-
-## 开发
+## Verify and develop
 
 ```bash
-node test/smoke.mjs   # 自包含，无依赖，不碰真实状态库
-npm run verify -- <stateDir>   # 只读校验事件链
-npm run bootstrap -- <stateDir> # 首次迁移：给旧状态写 baseline
+npm test                                             # smoke + projection/publication + client render tests
+npm run verify:ui                                    # dynamic DOM checks: six-viewport layout + dock interaction, theme, collapse, persistence and motion
+npm run verify -- ~/.dsh/superagent-mode            # read-only event-chain validation
+npm run verify -- ~/.dsh/superagent-mode --state    # chain + byte-level state-digest reconciliation
+npm run bootstrap -- ~/.dsh/superagent-mode         # one-time migration for an older chain
 ```
+
+`verify` is read-only and exits non-zero on a broken chain. Only run `bootstrap` after reading the documented migration contract. The full schemas, failure modes, and guarantees are in the [technical reference](docs/reference.md).
+
+## Documentation
+
+- [English technical reference](docs/reference.md) · [中文技术参考](docs/reference.zh-CN.md)
+- [English architecture diagram](docs/architecture.svg) · [English workflow](docs/flow.svg) · [中文架构图](docs/architecture.zh-CN.svg) · [中文运行流程](docs/flow.zh-CN.svg)
+- [Changelog](CHANGELOG.md) · [History gaps](HISTORY-GAPS.md) · [License (MIT)](LICENSE)

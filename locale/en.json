@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Super Agent Mode",
+    "description": "A self-disciplined ledger for long, single-user tasks in DeepSeek Harness: visible progress, calibrated interruptions, structured work items and attention items, evidence-aware receipts, event-chain integrity checks, and bilingual agent manuals. Provides a super-agent preset and a worker preset; advisory rule checks never block host writes.",
+    "detail": "README.md"
+  }
+}

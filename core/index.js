@@ -2,14 +2,49 @@
 import { createStore, defaultStateDir } from "../lib/store.js";
 import { registerTools } from "./tools.js";
 import { registerPrompt } from "./prompt.js";
+import { resolveLocale } from "./i18n.js";
+import { createAcceptanceCommand } from "./acceptance-command.js";
+import { appendSamWorkitemEvent, installSamWorkitemsProjection } from "./projection.js";
+export { SCHEMA_VERSION, getPublicSnapshot, SNAPSHOT_API_VERSION } from "./contract.js";
+export { resolveStateDir, defaultStateDir, stateDirWarnings } from "./paths.js";
+export { LOCALES, normalizeLocale, resolveLocale } from "./i18n.js";
 
 export const inject = ["tools", "systemPrompt"];
 
 export function apply(ctx, config) {
+  const locale = resolveLocale(config?.locale, ctx);
+  // One store per plugin instance, shared by the model tools and the host
+  // slash command. Creating two stores would give each its own writer lock;
+  // createStore itself does no I/O, so lifting it out of the effect is safe.
+  const store = createStore(config?.stateDir ?? defaultStateDir());
+  // Optional: the CLI host can load the core tools without a projection
+  // service. Its inject callback then never runs and the tools behave as before.
+  installSamWorkitemsProjection(ctx);
+  // Optional too: without a sessions service we cannot copy a cross-session
+  // worker mutation to its owner, and the owner simply keeps its tool-result
+  // projection until the service becomes available.
+  let sessions = null;
+  ctx.inject(["sessions"], (scope) => {
+    sessions = scope.sessions;
+    scope.effect(() => () => {
+      if (sessions === scope.sessions) sessions = null;
+    }, "superagent-mode: work-item owner session bridge");
+  });
+  // The human acceptance path is a host slash command, never an agent tool:
+  // only a person typing it in the composer can submit a verdict. Like the
+  // projection, this service is optional on CLI hosts.
+  ctx.inject(["commands"], (scope) => {
+    scope.effect(() => scope.commands.register(createAcceptanceCommand(store, {
+      locale,
+      publishItem: (item) => appendSamWorkitemEvent(sessions, item),
+    })), "superagent-mode: human acceptance command");
+  });
   ctx.effect(() => {
-    const store = createStore(config?.stateDir ?? defaultStateDir());
-    const disposeTools = registerTools(ctx, store);
-    const disposePrompt = registerPrompt(ctx);
+    const disposeTools = registerTools(ctx, store, {
+      locale,
+      onProjectionItem: (item) => appendSamWorkitemEvent(sessions, item),
+    });
+    const disposePrompt = registerPrompt(ctx, { locale });
     return () => {
       disposeTools();
       disposePrompt();

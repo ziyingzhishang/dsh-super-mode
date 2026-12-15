@@ -1,17 +1,19 @@
 #!/usr/bin/env node
-/** 命令行入口：verify（只读校验） / bootstrap（旧状态首次锚定）。 */
+/** 命令行入口：verify [--state]（只读校验） / bootstrap（旧状态首次锚定）。 */
 import path from "node:path";
 import { verifyEventLog } from "../lib/eventlog.js";
+import { verifyState } from "../lib/integrity.js";
 import { createStore, defaultStateDir } from "../lib/store.js";
 
-const USAGE = "用法：node core/cli.js verify [stateDir] [--json] | node core/cli.js bootstrap [stateDir] [--json]";
+const USAGE = "用法：node core/cli.js verify [stateDir] [--state] [--json] | node core/cli.js bootstrap [stateDir] [--json]";
 
 function argsOf(argv) {
   const json = argv.includes("--json");
-  const rest = argv.filter((a) => a !== "--json");
+  const withState = argv.includes("--state");
+  const rest = argv.filter((a) => a !== "--json" && a !== "--state");
   const command = rest[0];
   const stateDir = path.resolve(rest[1] ?? defaultStateDir());
-  return { command, stateDir, json };
+  return { command, stateDir, json, withState };
 }
 
 function printVerify(v, dir) {
@@ -24,15 +26,23 @@ function printVerify(v, dir) {
   return `verify ok：${v.total} 条，lastSeq=${v.lastSeq}，head=${v.head ?? "-"}`;
 }
 
-const { command, stateDir, json } = argsOf(process.argv.slice(2));
+function printState(v, dir) {
+  if (!v.ok) {
+    const details = (v.mismatches ?? []).map((m) => `${m.path}(${m.kind})`).join(", ");
+    return `verify --state fail [${v.code}]：${v.message}${details ? `｜差异：${details}` : ""}${dir ? `（${dir}）` : ""}`;
+  }
+  return `verify --state ok：${v.message}；lastSeq=${v.lastSeq ?? "-"}，digest=${v.actual?.digest?.slice(0, 12) ?? "-"}`;
+}
+
+const { command, stateDir, json, withState } = argsOf(process.argv.slice(2));
 if (command !== "verify" && command !== "bootstrap") {
   console.error(USAGE);
   process.exitCode = 64;
 } else if (command === "verify") {
-  const v = verifyEventLog(stateDir);
+  const v = withState ? verifyState(stateDir) : verifyEventLog(stateDir);
   if (json) console.log(JSON.stringify(v, null, 2));
-  else console.log(printVerify(v, stateDir));
-  if (!v.exists || !v.ok) process.exitCode = 1;
+  else console.log(withState ? printState(v, stateDir) : printVerify(v, stateDir));
+  if (withState ? !v.ok : (!v.exists || !v.ok)) process.exitCode = 1;
 } else {
   try {
     const r = createStore(stateDir).bootstrapBaseline();
