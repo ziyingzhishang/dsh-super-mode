@@ -67,7 +67,7 @@ export function buildTools(store) {
 
     workitem: {
       name: "workitem",
-      description: "工单记账（派工-执行闭环）：open 开单（记录请求与授权依据）/ assign 派工 / progress 记进度（与进度播报同步）/ done 回执 / fail 诚实报失败 / list 查询。状态机 open→assigned→working→done|failed，终态不可回退。每次状态迁移必须带 expectedRevision（该工单当前 revision，先从返回值或 list 获取）；不匹配会被拒绝，避免覆盖另一会话的写入。",
+      description: "工单记账（派工-执行闭环）：open 开单（记录请求与授权依据）/ assign 派工（必须带 assignee）/ progress 记进度（与进度播报同步）/ done 提交结构化回执（summary+至少一个 artifact/check/reference；必须能从 exec 获得 cwd）/ fail 诚实报失败（必须带 reason，不写 result）/ list 查询。done 只代表待验收（unverified），不是 accepted；验收走独立通路。状态机 open→assigned→working→done|failed，终态不可回退。每次状态迁移必须带 expectedRevision（该工单当前 revision，先从返回值或 list 获取）。",
       parameters: {
         type: "object",
         additionalProperties: false,
@@ -79,12 +79,47 @@ export function buildTools(store) {
           request: { type: "string", description: "原始请求内容（open 填写）。" },
           authorization: { type: "string", description: "授权依据：explicit 或规则号（open 填写）。" },
           sessionId: { type: "string", description: "关联会话 ID（缺省自动取调用会话或关联工单 sessionId）。" },
-          cwd: { type: "string", description: "关联工作区绝对路径（缺省自动取调用会话 cwd，供项目域隔离）。" },
+          cwd: { type: "string", description: "关联工作区绝对路径（缺省自动取调用会话 cwd）；done 必须有 cwd，拿不到就 blocked 并登记 help，不要编造。" },
           status: { type: "string", enum: ["open", "assigned", "working", "blocked", "done", "failed"], description: "按状态过滤（list 可选）。" },
           assignee: { type: "string", description: "执行者（assign 填写）。" },
           note: { type: "string", description: "进度记录：做了什么→接下来做什么（progress 填写）。" },
-          result: { type: "string", description: "结果位置与说明（done 填写）。" },
-          reason: { type: "string", description: "失败原因（fail 填写）。" },
+          result: {
+            type: "object",
+            description: "done 必填：{summary, artifacts[], checks[], limitations[], references[]}；summary 非空且至少有一个 artifact/check/reference。",
+            required: ["summary"],
+            properties: {
+              summary: { type: "string" },
+              artifacts: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    path: { type: "string" },
+                    url: { type: "string" },
+                    ref: { type: "string" },
+                    command: { type: "string" },
+                    kind: { type: "string", enum: ["file", "url", "commit", "command"] },
+                    sha256: { type: "string" },
+                  },
+                },
+              },
+              checks: {
+                type: "array",
+                items: {
+                  type: "object",
+                  required: ["command", "exitCode"],
+                  properties: {
+                    command: { type: "string" },
+                    exitCode: { type: "integer" },
+                    evidence: { type: "string" },
+                  },
+                },
+              },
+              references: { type: "array", items: { type: "string" } },
+              limitations: { type: "array", items: { type: "string" } },
+            },
+          },
+          reason: { type: "string", description: "失败原因（fail 必填；写入 reason 字段，不写入 result）。" },
           expectedRevision: { type: "integer", minimum: 0, description: "状态迁移必填：该工单当前 revision。不匹配时拒绝，不改数据。" },
         },
       },
@@ -95,13 +130,16 @@ export function buildTools(store) {
             ok: { type: "boolean" },
             item: { type: "object" },
             items: { type: "array", items: { type: "object" } },
+            quality: { type: "object" },
             error: { type: "string" },
           },
         },
         render: (_args, value) => [{
           type: "text",
           text: value?.ok
-            ? JSON.stringify(value.item ?? value.items ?? null)
+            ? (value.quality
+              ? `${JSON.stringify(value.items ?? [])}\nquality=${JSON.stringify(value.quality)}`
+              : JSON.stringify(value.item ?? value.items ?? null))
             : `error: ${value?.error ?? "unknown"}`,
         }],
       },
@@ -126,11 +164,13 @@ export function buildTools(store) {
             case "progress":
               return { ok: true, item: transition({ status: "working", note: args.note }) };
             case "done":
-              return { ok: true, item: transition({ status: "done", result: args.result ?? null }) };
+              return { ok: true, item: transition({ status: "done", result: args.result, cwd: extractExecScope(args, exec).cwd }) };
             case "fail":
-              return { ok: true, item: transition({ status: "failed", result: args.reason ?? "失败" }) };
-            case "list":
-              return { ok: true, items: store.listWorkitems(args.status ? { status: args.status } : {}) };
+              return { ok: true, item: transition({ status: "failed", reason: args.reason }) };
+            case "list": {
+              const items = store.listWorkitems(args.status ? { status: args.status } : {});
+              return { ok: true, items, quality: items.quality };
+            }
             default:
               return { ok: false, error: `未知 action ${args.action}` };
           }
@@ -142,7 +182,7 @@ export function buildTools(store) {
 
     attention: {
       name: "attention",
-      description: "人的关注项登记/销账：需要人行动的时刻（decision 待决策 / review 待审阅 / help 求助 / approval 待批准）登记一条，解决后立即 clear 销账，clear 可带 outcome/note/sessionRef 留回执。默认列表返回全部未销账项（>72h 仍标 aging 且不会自动归档），文本里先给摘要一行再给条目。",
+      description: "人的关注项登记/销账：需要人行动的时刻（decision 待决策 / review 待审阅 / help 求助 / approval 待批准）登记一条，解决后立即 clear 销账。clear 必须有 outcome/note/by，并建议 source/quote；回执由 agent 记录（recorded_by_agent），不宣称用户确认。默认列表返回全部未销账项（>72h 仍标 aging 且不会自动归档），文本里先给摘要一行再给条目。",
       parameters: {
         type: "object",
         additionalProperties: false,
@@ -156,8 +196,12 @@ export function buildTools(store) {
           cwd: { type: "string", description: "关联工作区绝对路径（缺省自动取调用会话或关联工单 cwd）。" },
           question: { type: "string", description: "需要人做什么（add 必填）。" },
           includeStale: { type: "boolean", description: "list 时可显式传 false 筛掉 >72h 老化项；默认 true，全部未销账项都可见。" },
-          outcome: { type: "string", description: "clear 时的销账回执动作（可选，如 decided / verified / approved）。" },
-          note: { type: "string", description: "clear 时的销账回执说明（可选）。" },
+          outcome: { type: "string", enum: ["decided", "approved", "rejected", "verified", "answered", "obsolete"], description: "clear 必填：销账结论枚举。" },
+          note: { type: "string", description: "clear 必填：具体依据说明。" },
+          by: { type: "string", description: "clear 必填：谁作出决定或给出信息的主体（如 user / lead）。" },
+          source: { type: "string", enum: ["agent-report", "user-message", "host-confirm"], description: "clear 回执来源；缺省 agent-report。" },
+          quote: { type: "string", description: "用户消息原文或宿主确认内容的引用；user-message / host-confirm 必须提供。" },
+          at: { type: "string", description: "clear 回执时间（ISO 字符串）；缺省自动取当前时间。" },
           sessionRef: { type: "string", description: "clear 时可选的关联会话引用。" },
         },
       },
@@ -194,8 +238,12 @@ export function buildTools(store) {
               return {
                 ok: true,
                 item: store.clearAttention(args.id, {
-                  action: args.outcome,
+                  outcome: args.outcome,
                   note: args.note,
+                  by: args.by,
+                  source: args.source,
+                  quote: args.quote,
+                  at: args.at,
                   sessionRef: args.sessionRef,
                 }),
               };
@@ -257,6 +305,10 @@ export function renderSnapshot(snap) {
   const lines = [];
   lines.push(`模式健康度 · ${String(snap?.generatedAt ?? "").slice(0, 16).replace("T", " ")}`);
   lines.push(`工单 ${w.total ?? 0}：进行中 ${w.inFlight ?? 0} / 待开工 ${w.open ?? 0} / 阻塞 ${w.blocked ?? 0} / 已终态 ${w.terminal ?? 0}`);
+  if (w.quality) {
+    const q = w.quality;
+    lines.push(`质量：cwd 覆盖 ${q.cwdCovered ?? 0}/${q.total ?? 0} · assignee 覆盖 ${q.assigneeCovered ?? 0}/${q.total ?? 0} · done 未验收 ${q.unverifiedDone ?? 0}（旧记录 ${q.legacyUnverifiedDone ?? 0}）`);
+  }
   lines.push(attentionHead(a));
   lines.push(`规则 ${r.state ?? "?"}：${r.count ?? 0} 条${r.source ? `（${r.source}）` : ""}`);
   const ev = snap?.events ?? {};

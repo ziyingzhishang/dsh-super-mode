@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased — v1.0.2 Phase2（2026-12-15）
+
+### 写入合同：done / fail / clear
+- `done` 必须提交结构化 `result`：非空 `summary`，以及至少一个 `artifacts[]`（路径引用的存在性会核对，可选 sha256 比对）、`checks[]`（command + exitCode + evidence）或 `references[]`。空 result / 无 evidence 报错且不写入（关闭 F-TRACE-4、F-CTRL-4）。
+- `done` 必须有 `cwd`（优先取入参，其次 exec scope；拿不到就拒绝，不编造）；`assign` 必须带 `assignee`（关闭 F-TRACE-5 的新写入部分，旧数据只标缺口）。
+- `fail` 必须带 `reason`，只写 `reason` 字段、不再写入 `result`（关闭 F-CTRL-4）。
+- `workitem.done` 只表示「已提交、待验收」：结果带 `version:2` 与视图中 `verification.state:"unverified"`，不会自动变成 accepted（关闭 F-TRACE-8、F-HUM-1 的完成自证部分）。
+- 新增 store 层 `recordAcceptance()`（`verdict: accepted|rejected`、`byType: user|host`、`by`、`at`、`basedOnRevision`、`note`），与 `done` 分离、按 revision 绑定；revision 变化后视图为 `stale-acceptance`。**未注册为 agent 工具**，当前没有宿主确认通路；`byType` 仍是调用方标注，不是身份认证。因此 agent 实际可走流程里的 done 一律停在 `unverified`。
+- `attention.clear` 现在必须带 `outcome`（decided|approved|rejected|verified|answered|obsolete）、`note`、`by`；时间 `at` 缺省取当前时间。`source` 缺省 `agent-report`，`user-message|host-confirm` 必须带非空 `quote`。回执固定标 `verification:"recorded_by_agent"`，不冒充用户确认（关闭 F-TRACE-7、F-CTRL-6、F-HUM-2）。
+- 旧 done（字符串 result / 无 version）与旧销账（无完整回执）只在**视图层**显示 `legacy-unverified`，不补写磁盘；旧数据不会被自动验收。新 `workitems.json` 每次 done 保存证据核对结果与 `checkedAt`（关闭 F-TRACE-7/8 的旧数据部分）。
+- `listWorkitems()` 返回数组上的 `quality` 计数（cwd 覆盖率、assignee 覆盖率、unverified/legacy/accepted/stale 数、未验收 done 数），`mode_status` 增加一行质量摘要；`snapshot().workitems.quality` 同源（cwd 与 assignee 覆盖为 F-TRACE-5 的度量）。
+- **未关闭（按计划留待后续）**：authorization 结构（F-TRACE-3 / F-HUM-5 等）不属于本步；acceptance 的「证明来自用户/宿主」需要宿主通路，本步不宣称已具备。
+
+### 测试
+- `test/smoke.mjs` 新增 Phase2 写入合同用例：空 done / 无 evidence / 无 cwd 拒绝且不改 revision、结构化回执与哈希核对、fail 必填 reason 且不能写 result、assign 缺 assignee 拒绝、acceptance 只能 `user|host` 且 stale 可识别、clear 缺字段拒绝与 at/source/quote 持久化、旧记录只读 `legacy-unverified` 与 quality 统计。`npm test` 全绿。
+
 ## Unreleased — v1.0.2 Phase1（2026-12-15）
 
 ### Phase0：先停掉静默吞数据

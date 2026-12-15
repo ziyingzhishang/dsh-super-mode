@@ -59,12 +59,24 @@ function testManifest() {
 // ===== 2. store：工单状态机 =====
 function testStore(dir) {
   const s = createStore(dir);
-  const wi = s.openWorkitem({ title: "T", request: "R", authorization: "explicit" });
+  const wi = s.openWorkitem({ title: "T", request: "R", authorization: "explicit", cwd: dir });
   wi.id === "WI-1" && wi.status === "open" ? ok("open → WI-1") : fail("open workitem");
+  let missingAssignee = false;
+  try { s.transitionWorkitem("WI-1", { status: "assigned" }); } catch { missingAssignee = true; }
+  missingAssignee ? ok("assign 缺 assignee → 拒绝") : fail("assign 缺 assignee 未拒绝");
   s.transitionWorkitem("WI-1", { status: "assigned", assignee: "worker" });
   s.transitionWorkitem("WI-1", { status: "working", note: "进行中" });
-  const done = s.transitionWorkitem("WI-1", { status: "done", result: "done" });
+  const done = s.transitionWorkitem("WI-1", {
+    status: "done",
+    result: {
+      summary: "完成",
+      checks: [{ command: "npm test", exitCode: 0, evidence: "ALL PASS" }],
+      limitations: [],
+    },
+  });
   done.status === "done" && done.progress.length === 1 ? ok("状态机 open→assigned→working→done") : fail("状态机链路");
+  done.verification?.state === "unverified" && done.version === 2
+    ? ok("done 后 verification.state=unverified") : fail(`done 验收状态 ${JSON.stringify(done.verification)}`);
   try { s.transitionWorkitem("WI-1", { status: "working" }); fail("终态可回退（不该）"); } catch { ok("终态不可回退"); }
   s.openWorkitem({ title: "T2", request: "R2", authorization: "explicit", cwd: "/tmp/x" });
   s.listWorkitems({ status: "open" }).length === 1 ? ok("listWorkitems({status}) 过滤生效") : fail("listWorkitems 过滤");
@@ -75,7 +87,9 @@ function testStore(dir) {
   s.transitionWorkitem(w2.id, { status: "blocked", blockedReason: "缺决策 X" });
   const ats = s.listAttention();
   ats.length === 1 && ats[0].kind === "help" && ats[0].workitemId === w2.id ? ok("blocked 自动登记 attention") : fail("blocked attention");
-  s.clearAttention(ats[0].id, { action: "approved", note: "ok" });
+  s.clearAttention(ats[0].id, {
+    outcome: "approved", note: "已确认", by: "user", source: "user-message", quote: "可以",
+  });
   s.listAttention().length === 0 ? ok("clear 后离开默认列表") : fail("clear 未生效");
   s.listAttention({ includeResolved: true }).length === 1 ? ok("includeResolved 可回查") : fail("includeResolved");
 }
@@ -315,7 +329,7 @@ async function testRevisionGuards() {
   const s = createStore(dir);
   const tools = buildTools(s);
   const opened = await tools.workitem.execute({
-    action: "open", title: "补 revision", request: "并发写保护", authorization: "explicit",
+    action: "open", title: "补 revision", request: "并发写保护", authorization: "explicit", cwd: dir,
   });
   opened.ok && opened.item?.revision === 1 ? ok("新工单 revision=1") : fail(`open revision ${JSON.stringify(opened)}`);
   const id = opened.item?.id;
@@ -338,12 +352,130 @@ async function testRevisionGuards() {
     ? ok("workitem 状态迁移必须带 expectedRevision")
     : fail(`缺少 expectedRevision 未被拒绝 ${JSON.stringify(missing)}`);
   const done = await tools.workitem.execute({
-    action: "done", id, result: "fresh", expectedRevision: 2,
+    action: "done", id, expectedRevision: 2, cwd: dir,
+    result: { summary: "fresh", checks: [{ command: "node test/smoke.mjs", exitCode: 0, evidence: "ALL PASS" }] },
   });
   done.ok && done.item?.revision === 3 && verifyEventLog(dir).ok
     ? ok("带正确 revision 的迁移成功且事件链仍通过 verify")
     : fail(`done ${JSON.stringify(done)} / verify ${JSON.stringify(verifyEventLog(dir))}`);
   rmSync(dir, { recursive: true, force: true });
+}
+
+// ===== 4ab. Phase2 写入合同：done 证据 / fail reason / acceptance 隔离 / 旧视图 =====
+function testWriteContract() {
+  const dir = tmp();
+  const s = createStore(dir);
+  const w = s.openWorkitem({ title: "写入合同", request: "R", authorization: "explicit", cwd: dir });
+  s.transitionWorkitem(w.id, { status: "assigned", assignee: "worker" });
+  s.transitionWorkitem(w.id, { status: "working" });
+  let rev = s.getWorkitem(w.id).revision;
+  const throws = (fn) => { try { fn(); return false; } catch { return true; } };
+  let rejected = 0;
+  for (const result of [undefined, null, "string", { summary: "空证据", artifacts: [], checks: [], references: [] }]) {
+    if (throws(() => s.transitionWorkitem(w.id, { status: "done", result }, { expectedRevision: rev }))) rejected++;
+  }
+  rejected === 4 ? ok("done 缺 result/summary/evidence → 拒绝") : fail(`done 空证据仅拒绝 ${rejected}/4`);
+  const unchanged = s.getWorkitem(w.id);
+  unchanged.status === "working" && unchanged.revision === rev
+    ? ok("被拒 done 不改状态/revision") : fail("被拒 done 留下半写状态");
+
+  const evidencePath = path.join(dir, "evidence.txt");
+  writeFileSync(evidencePath, "evidence\n");
+  const sha = createHash("sha256").update(readFileSync(evidencePath)).digest("hex");
+  const done = s.transitionWorkitem(w.id, {
+    status: "done",
+    result: {
+      summary: "证据齐全",
+      artifacts: [{ kind: "file", path: evidencePath, sha256: sha }],
+      checks: [{ command: "node test/smoke.mjs", exitCode: 0, evidence: "ALL PASS" }],
+      limitations: ["仅冒烟验证"],
+      references: ["README.md"],
+    },
+  }, { expectedRevision: rev });
+  done.status === "done" && done.verification?.state === "unverified"
+    && done.verification?.evidence?.[0]?.exists === true
+    && done.verification?.evidence?.[0]?.hashMatches === true
+    && done.acceptance === null
+    ? ok("done 有证据 → unverified 且做路径/哈希核对") : fail(`done verification ${JSON.stringify(done.verification)}`);
+  done.revision === rev + 1 ? ok("done revision +1") : fail("done revision 未递增");
+  done.verification?.checkedAt ? ok("verification.checkedAt 已记录") : fail("缺 checkedAt");
+  throws(() => s.transitionWorkitem(w.id, { status: "progress", note: "回退" }))
+    ? ok("done 终态不可通过 transition 改写") : fail("done 仍可 transition");
+
+  const accepted = s.recordAcceptance(w.id, {
+    verdict: "accepted", byType: "user", by: "用户", note: "已核对证据", basedOnRevision: done.revision,
+  });
+  accepted.verification?.state === "accepted" && accepted.acceptance?.byType === "user"
+    ? ok("独立 acceptance 通路可标记 accepted") : fail(`acceptance ${JSON.stringify(accepted.acceptance)}`);
+  throws(() => s.recordAcceptance(w.id, {
+    verdict: "rejected", byType: "agent", by: "agent", note: "越权", basedOnRevision: done.revision,
+  })) ? ok("agent 不能走 acceptance（byType 必须 user|host）") : fail("agent 验收未被拒绝");
+
+  const goodRaw = readFileSync(path.join(dir, "workitems.json"));
+  const raw = JSON.parse(goodRaw.toString("utf8"));
+  const rawDone = raw.items.find((i) => i.id === w.id);
+  rawDone.revision += 1;
+  writeFileSync(path.join(dir, "workitems.json"), JSON.stringify(raw, null, 2));
+  s.getWorkitem(w.id).verification?.state === "stale-acceptance"
+    ? ok("revision 变化后验收视图 stale-acceptance") : fail("stale acceptance 未识别");
+  writeFileSync(path.join(dir, "workitems.json"), goodRaw);
+
+  const b = s.openWorkitem({ title: "失败合同", request: "R", authorization: "explicit", cwd: dir });
+  s.transitionWorkitem(b.id, { status: "assigned", assignee: "worker" });
+  s.transitionWorkitem(b.id, { status: "working" });
+  rev = s.getWorkitem(b.id).revision;
+  throws(() => s.transitionWorkitem(b.id, { status: "failed" }, { expectedRevision: rev }))
+    ? ok("fail 无 reason → 拒绝") : fail("fail 无 reason 未拒绝");
+  throws(() => s.transitionWorkitem(b.id, { status: "failed", reason: "x", result: "旧式" }, { expectedRevision: rev }))
+    ? ok("fail 不能写 result") : fail("fail 接受 result");
+  const failed = s.transitionWorkitem(b.id, { status: "failed", reason: "缺依赖" }, { expectedRevision: rev });
+  failed.status === "failed" && failed.reason === "缺依赖" && failed.result === null
+    ? ok("fail 写 reason、result=null") : fail("fail 回执不对");
+
+  const c = s.openWorkitem({ title: "无 cwd", request: "R", authorization: "explicit" });
+  s.transitionWorkitem(c.id, { status: "assigned", assignee: "worker" });
+  s.transitionWorkitem(c.id, { status: "working" });
+  throws(() => s.transitionWorkitem(c.id, {
+    status: "done", result: { summary: "x", references: ["README.md"] },
+  })) ? ok("done 无 cwd → 拒绝") : fail("done 无 cwd 未拒绝");
+  s.getWorkitem(c.id).status === "working" ? ok("无 cwd 的 done 被拒后状态未变") : fail("无 cwd done 状态改变");
+
+  const q = s.snapshot().workitems.quality;
+  q.legacyUnverifiedDone === 0 && q.unverifiedDone === 0 && q.acceptedDone === 1
+    ? ok("snapshot quality 统计 accepted/unverified") : fail(`quality ${JSON.stringify(q)}`);
+
+  // 旧记录只读兼容：不补写版本、不补写验收、不补写回执。
+  const legacyDir = tmp();
+  const legacyWI = {
+    seq: 1,
+    items: [{
+      id: "WI-1", title: "旧 done", request: "历史", authorization: "explicit",
+      status: "done", result: "旧字符串回执", revision: 1, progress: [],
+    }],
+  };
+  const legacyAT = {
+    seq: 1,
+    items: [{
+      id: "AT-1", kind: "help", question: "旧销账", createdAt: "2026-12-01T00:00:00.000Z",
+      resolvedAt: "2026-12-02T00:00:00.000Z", resolution: { action: "approved", note: "旧回执" },
+    }],
+  };
+  writeFileSync(path.join(legacyDir, "workitems.json"), JSON.stringify(legacyWI, null, 2));
+  writeFileSync(path.join(legacyDir, "attention.json"), JSON.stringify(legacyAT, null, 2));
+  const ls = createStore(legacyDir);
+  const lw = ls.getWorkitem("WI-1");
+  const la = ls.listAttention({ includeResolved: true })[0];
+  lw.verification?.state === "legacy-unverified" && lw.version === 1 && lw.acceptance === null
+    && la.verification === "legacy-unverified"
+    ? ok("旧 done / 旧销账 → legacy-unverified 只读视图") : fail(`legacy view ${JSON.stringify(lw.verification)} ${JSON.stringify(la)}`);
+  ls.snapshot().workitems.quality.legacyUnverifiedDone === 1
+    ? ok("quality 标出 legacyUnverifiedDone") : fail("quality 未标 legacy");
+  JSON.stringify(JSON.parse(readFileSync(path.join(legacyDir, "workitems.json"), "utf8"))) === JSON.stringify(legacyWI)
+    ? ok("旧 workitems.json 读取后字节未改") : fail("旧 workitems 被写回");
+  ls.listWorkitems()[0].verification.state === "legacy-unverified" ? ok("listWorkitems 同样返回兼容视图") : fail("list view 缺 legacy");
+
+  rmSync(dir, { recursive: true, force: true });
+  rmSync(legacyDir, { recursive: true, force: true });
 }
 
 function testCli() {
@@ -432,10 +564,13 @@ async function testTools() {
   listText.startsWith("关注 1 条：活跃 1 / 老化 0") && listText.includes('"question":"Q"')
     ? ok("attention list 文本：摘要行 + 条目") : fail(`attention list 文本缺摘要: ${listText.slice(0, 80)}`);
   const cleared = await tools.attention.execute({
-    action: "clear", id: lst.items[0].id, outcome: "decided", note: "用户确认", sessionRef: "s-1",
+    action: "clear", id: lst.items[0].id, outcome: "decided", note: "用户确认", by: "user",
+    source: "user-message", quote: "确认", sessionRef: "s-1", at: "2026-12-20T01:02:03.000Z",
   });
   cleared.ok && cleared.item?.resolution?.action === "decided"
     && cleared.item.resolution.note === "用户确认" && cleared.item.resolution.sessionRef === "s-1"
+    && cleared.item.resolution.by === "user" && cleared.item.resolution.quote === "确认"
+    && cleared.item.resolution.at === "2026-12-20T01:02:03.000Z" && cleared.item.resolvedAt === cleared.item.resolution.at
     ? ok("attention clear 带 outcome/note/sessionRef 回执") : fail(`clear 回执 ${JSON.stringify(cleared.item?.resolution)}`);
   const after = await tools.attention.execute({ action: "list" });
   const afterText = tools.attention.output.render({ action: "list" }, after).map((p) => p.text).join("\n");
@@ -444,7 +579,10 @@ async function testTools() {
   await tools.attention.execute({ action: "add", kind: "help", question: "Q2" });
   const l2 = await tools.attention.execute({ action: "list" });
   const c2 = await tools.attention.execute({ action: "clear", id: l2.items[0].id });
-  c2.ok && c2.item?.resolution?.action === null ? ok("clear 不带回执仍兼容（字段 null）") : fail("无回执 clear 破坏");
+  !c2.ok && /outcome|回执|note|by/i.test(c2.error ?? "")
+    ? ok("attention clear 缺回执 → 拒绝") : fail(`无回执 clear 未被拒绝 ${JSON.stringify(c2)}`);
+  const l3 = await tools.attention.execute({ action: "list" });
+  l3.items?.some((i) => i.id === l2.items[0].id) ? ok("拒绝 clear 后条目仍未销账") : fail("拒绝 clear 后条目消失");
 
   const rc = await tools.rules_check.execute({ intent: "排查问题" });
   rc.ok && rc.mode === "record-only" ? ok("rules_check 工具走内置规则") : fail("rules_check 工具");
@@ -480,6 +618,7 @@ testEventChain();
 testEventLogReadOnly();
 await testConcurrentWrites();
 await testRevisionGuards();
+testWriteContract();
 testCli();
 testRules();
 await testTools();
