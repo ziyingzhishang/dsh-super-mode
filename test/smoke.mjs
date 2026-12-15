@@ -1,8 +1,12 @@
 /** 自包含冒烟测试：node test/smoke.mjs（无依赖，不碰真实状态库）。 */
 import { readFileSync, existsSync, mkdtempSync, readdirSync, writeFileSync, rmSync, statSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { pathToFileURL } from "node:url";
 import os from "node:os";
 import path from "node:path";
 import { createStore, ATTENTION_POLICY } from "../lib/store.js";
+import { verifyEventLog, GENESIS_PREV, calculateHash } from "../lib/eventlog.js";
 import { checkRules } from "../lib/rules.js";
 import { buildTools, renderSnapshot } from "../core/tools.js";
 import { MODE_MANIFESTO, registerPrompt } from "../core/prompt.js";
@@ -26,10 +30,10 @@ function testManifest() {
   for (const dead of ["index.js", "lib/routes.js", "lib/metrics.js", "icon.svg", "client.js", "locale", "core/locale"]) {
     existsSync(`${PKG}/${dead}`) ? fail(`死文件复活: ${dead}`) : ok(`已删 ${dead}`);
   }
-  for (const f of ["core/index.js", "core/tools.js", "core/prompt.js", "lib/store.js", "lib/rules.js", "lib/rules.default.js", "cordis.patch.yml", "README.md", "CHANGELOG.md"]) {
+  for (const f of ["core/index.js", "core/tools.js", "core/prompt.js", "lib/store.js", "lib/rules.js", "lib/rules.default.js", "cordis.patch.yml", "README.md", "CHANGELOG.md", "HISTORY-GAPS.md"]) {
     existsSync(`${PKG}/${f}`) ? ok(`存在 ${f}`) : fail(`缺文件 ${f}`);
   }
-  for (const f of ["core/", "lib/", "cordis.patch.yml", "README.md", "CHANGELOG.md"]) {
+  for (const f of ["core/", "lib/", "cordis.patch.yml", "README.md", "CHANGELOG.md", "HISTORY-GAPS.md"]) {
     (pkg.files || []).includes(f) ? ok(`files 覆盖 ${f}`) : fail(`files 未覆盖 ${f}`);
   }
   for (const [, target] of Object.entries(pkg.exports || {})) {
@@ -155,7 +159,225 @@ function testAttentionLifecycle() {
   rmSync(dir, { recursive: true, force: true });
 }
 
-// ===== 4. 规则库：内置兜底 + 用户文件优先 + 损坏 fail-closed =====
+// ===== 4. 事件链：baseline 锚定 / 追加 / 精确到行的篡改检测 =====
+function testEventChain() {
+  const dir = tmp();
+  const legacyWI = {
+    seq: 291,
+    items: [{ id: "WI-1", title: "旧数据", request: "历史请求", status: "done", result: "old result" }],
+  };
+  const legacyAT = {
+    seq: 12,
+    items: [{ id: "AT-4", kind: "help", question: "旧关注项", createdAt: "2026-12-01T00:00:00.000Z", resolvedAt: null }],
+  };
+  const rawWI = JSON.stringify(legacyWI, null, 2);
+  const rawAT = JSON.stringify(legacyAT, null, 2);
+  writeFileSync(path.join(dir, "workitems.json"), rawWI);
+  writeFileSync(path.join(dir, "attention.json"), rawAT);
+  const digest = (s) => createHash("sha256").update(s).digest("hex");
+  const s = createStore(dir);
+  const base = s.bootstrapBaseline();
+  base.ok && base.event?.seq === 1 && base.event?.prevHash === GENESIS_PREV
+    ? ok("baseline 事件 seq=1 锚定 GENESIS") : fail(`baseline ${JSON.stringify(base)}`);
+  base.event?.activity === "baseline.import"
+    && base.event?.after?.workitems?.sha256 === digest(rawWI)
+    && base.event?.after?.attention?.sha256 === digest(rawAT)
+    && base.event?.after?.workitems?.count === 1 && base.event?.after?.attention?.count === 1
+    ? ok("baseline 引用旧文件 SHA-256 / seq / count，未补造旧工单")
+    : fail(`baseline 锚点错误 ${JSON.stringify(base.event)}`);
+  JSON.parse(readFileSync(path.join(dir, "workitems.json"), "utf8")).items.length === 1
+    ? ok("baseline 后旧 WI 数不增加") : fail("baseline 补造了旧 WI");
+  const duplicate = s.bootstrapBaseline();
+  duplicate.ok && duplicate.event?.seq === 1 ? ok("baseline 幂等") : fail("baseline 重复写入");
+
+  const w = s.openWorkitem({ title: "新工单", request: "新请求", authorization: "explicit", cwd: dir });
+  const a = s.addAttention({ kind: "help", question: "新关注项", sessionId: "s1", cwd: dir });
+  w.id === "WI-292" && a.id === "AT-13" ? ok("baseline 后新记录沿用原 seq") : fail(`baseline 后新记录 seq: ${w.id}/${a.id}`);
+  const v1 = verifyEventLog(dir);
+  v1.ok && v1.total === 3 && v1.lastSeq === 3 ? ok("事件链：baseline + 2 次写 = 3 条，verify 通过") : fail(`verify ${JSON.stringify(v1)}`);
+  const all = readFileSync(path.join(dir, "events.jsonl"), "utf8").trimEnd().split("\n").map(JSON.parse);
+  const last = all[2];
+  last.activity === "attention.open" && last.target === a.id
+    && last.actor?.sessionId === "s1" && last.actor?.cwd === dir
+    && last.before === null && last.after?.id === a.id
+    && last.hash === calculateHash(last) && last.prevHash === all[1].hash
+    ? ok("事件带 actor/activity/target/before/after/prevHash/hash") : fail("事件字段缺失");
+
+  const original = readFileSync(path.join(dir, "events.jsonl"), "utf8");
+  const tampered = original.split("\n");
+  const e2 = JSON.parse(tampered[1]);
+  e2.after.title = "被篡改";
+  tampered[1] = JSON.stringify(e2);
+  writeFileSync(path.join(dir, "events.jsonl"), tampered.join("\n"));
+  const v2 = verifyEventLog(dir);
+  !v2.ok && v2.firstBadLine === 2 && v2.errors.some((e) => e.code === "hash_mismatch")
+    ? ok("内容篡改 → verify 失败并指行 2") : fail(`篡改检测 ${JSON.stringify(v2)}`);
+  const brokenSnap = s.snapshot();
+  brokenSnap.events.state === "broken" && brokenSnap.events.firstBadLine === 2
+    && renderSnapshot(brokenSnap).includes("事件链 verify fail：第 2 行损坏")
+    ? ok("mode_status 摘要显示事件链损坏与坏行") : fail(`坏链摘要 ${JSON.stringify(brokenSnap.events)}`);
+
+  const lines = original.trimEnd().split("\n");
+  const deleted = [lines[0], lines[2], ""].join("\n");
+  writeFileSync(path.join(dir, "events.jsonl"), deleted);
+  const v3 = verifyEventLog(dir);
+  !v3.ok && v3.firstBadLine === 2 && v3.errors.some((e) => e.code === "seq_mismatch" || e.code === "chain_mismatch")
+    ? ok("删行/链断裂 → verify 失败并指行 2") : fail(`删行检测 ${JSON.stringify(v3)}`);
+
+  writeFileSync(path.join(dir, "events.jsonl"), [lines[0], lines[1], lines[1], lines[2], ""].join("\n"));
+  const v4 = verifyEventLog(dir);
+  !v4.ok && v4.firstBadLine === 3 && v4.errors.some((e) => e.code === "seq_mismatch")
+    ? ok("插入重复行 → verify 失败并指行 3") : fail(`插行检测 ${JSON.stringify(v4)}`);
+
+  writeFileSync(path.join(dir, "events.jsonl"), [lines[0], lines[2], lines[1], ""].join("\n"));
+  const v5 = verifyEventLog(dir);
+  !v5.ok && v5.firstBadLine === 2 ? ok("重排事件 → verify 失败并指行 2") : fail(`重排检测 ${JSON.stringify(v5)}`);
+
+  writeFileSync(path.join(dir, "events.jsonl"), original);
+  verifyEventLog(dir).ok ? ok("恢复原文后 verify 再次通过") : fail("恢复后 verify 失败");
+  let refused = false;
+  const beforeBad = readFileSync(path.join(dir, "workitems.json"), "utf8");
+  writeFileSync(path.join(dir, "events.jsonl"), tampered.join("\n"));
+  try { s.addAttention({ kind: "help", question: "不应写进坏链" }); } catch (e) { refused = /校验失败|拒绝/.test(String(e.message)); }
+  refused && readFileSync(path.join(dir, "workitems.json"), "utf8") === beforeBad
+    && verifyEventLog(dir).firstBadLine === 2
+    ? ok("事件链损坏时拒绝继续追加（fail-closed）") : fail("坏链仍被追加/写入");
+  rmSync(dir, { recursive: true, force: true });
+}
+
+// ===== 4aa. 读路径零副作用：不创建事件、不改变事件文件 =====
+function testEventLogReadOnly() {
+  const dir = tmp();
+  const s = createStore(dir);
+  s.listWorkitems({});
+  s.listAttention({ includeStale: true });
+  s.attentionSummary();
+  s.snapshot();
+  !existsSync(path.join(dir, "events.jsonl")) ? ok("读路径不创建 events.jsonl") : fail("读路径创建了 events.jsonl");
+
+  const w = s.openWorkitem({ title: "读测试", request: "r", authorization: "explicit" });
+  s.transitionWorkitem(w.id, { status: "assigned", assignee: "a" });
+  s.addAttention({ kind: "help", question: "读测试 AT" });
+  const ef = path.join(dir, "events.jsonl");
+  const before = readFileSync(ef, "utf8");
+  const mtime = statSync(ef).mtimeMs;
+  for (let i = 0; i < 3; i++) {
+    s.getWorkitem(w.id);
+    s.listWorkitems({ includeTerminal: true });
+    s.listAttention({ includeResolved: true, includeStale: true });
+    s.listAttentionReceipts(50);
+    s.attentionSummary();
+    s.snapshot();
+  }
+  readFileSync(ef, "utf8") === before && statSync(ef).mtimeMs === mtime
+    ? ok("list/get/summary/snapshot 读路径不改 events.jsonl") : fail("读路径改写了 events.jsonl");
+  verifyEventLog(dir).ok ? ok("读操作后 verify 仍通过") : fail("读后 verify 失败");
+  rmSync(dir, { recursive: true, force: true });
+}
+
+// ===== 4b. 并发 2×20 次写：文件锁 + seq + 链均不丢不重 =====
+async function testConcurrentWrites() {
+  const dir = tmp();
+  createStore(dir);
+  const storeUrl = pathToFileURL(path.join(PKG, "lib/store.js")).href;
+  const code = [
+    `import { createStore } from ${JSON.stringify(storeUrl)};`,
+    "const s = createStore(process.env.SAM_TEST_DIR);",
+    "for (let i = 0; i < 20; i++) s.addAttention({ kind: \"help\", question: `worker ${process.env.SAM_TEST_WORKER}-${i}` });",
+  ].join("\n");
+  const run = (worker) => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ["--input-type=module", "-e", code], {
+      env: { ...process.env, SAM_TEST_DIR: dir, SAM_TEST_WORKER: worker },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let out = "";
+    child.stdout.on("data", (d) => { out += d; });
+    child.stderr.on("data", (d) => { out += d; });
+    child.on("error", reject);
+    child.on("close", (c) => c === 0 ? resolve(out) : reject(new Error(`worker ${worker} exit ${c}: ${out}`)));
+  });
+  await Promise.all([run("A"), run("B")]);
+  const v = verifyEventLog(dir);
+  const events = readFileSync(path.join(dir, "events.jsonl"), "utf8").trimEnd().split("\n").map(JSON.parse);
+  const at = JSON.parse(readFileSync(path.join(dir, "attention.json"), "utf8"));
+  v.ok && v.total === 40 && v.lastSeq === 40 && events.every((e, i) => e.seq === i + 1)
+    ? ok("并发 2×20 写：40 条事件 seq 连续且 verify 通过")
+    : fail(`并发事件链 ${JSON.stringify(v)}`);
+  new Set(events.map((e) => e.target)).size === 40 && at.items.length === 40 && at.seq === 40
+    ? ok("并发写：40 条 attention 不丢不重，attention seq=40")
+    : fail(`并发丢重 items=${at.items.length} seq=${at.seq}`);
+  !existsSync(path.join(dir, ".state.lock")) ? ok("并发后文件锁已释放，无残留锁") : fail("残留锁");
+  rmSync(dir, { recursive: true, force: true });
+}
+
+async function testRevisionGuards() {
+  const dir = tmp();
+  const s = createStore(dir);
+  const tools = buildTools(s);
+  const opened = await tools.workitem.execute({
+    action: "open", title: "补 revision", request: "并发写保护", authorization: "explicit",
+  });
+  opened.ok && opened.item?.revision === 1 ? ok("新工单 revision=1") : fail(`open revision ${JSON.stringify(opened)}`);
+  const id = opened.item?.id;
+  const assigned = await tools.workitem.execute({
+    action: "assign", id, assignee: "worker", expectedRevision: 1,
+  });
+  assigned.ok && assigned.item?.revision === 2 ? ok("expectedRevision 命中 → 事务成功") : fail(`assign ${JSON.stringify(assigned)}`);
+  const stale = await tools.workitem.execute({
+    action: "done", id, result: "stale", expectedRevision: 1,
+  });
+  !stale.ok && /revision|版本/i.test(stale.error ?? "")
+    ? ok("expectedRevision 过期 → 拒绝")
+    : fail(`stale revision 未被拒绝 ${JSON.stringify(stale)}`);
+  const after = s.listWorkitems({}).find((i) => i.id === id);
+  after?.status === "assigned" && after?.revision === 2 && (after?.result ?? null) === null
+    ? ok("冲突写入未改数据、未递增 revision")
+    : fail(`冲突后状态 ${JSON.stringify(after)}`);
+  const missing = await tools.workitem.execute({ action: "done", id, result: "no revision" });
+  !missing.ok && /expectedRevision/i.test(missing.error ?? "")
+    ? ok("workitem 状态迁移必须带 expectedRevision")
+    : fail(`缺少 expectedRevision 未被拒绝 ${JSON.stringify(missing)}`);
+  const done = await tools.workitem.execute({
+    action: "done", id, result: "fresh", expectedRevision: 2,
+  });
+  done.ok && done.item?.revision === 3 && verifyEventLog(dir).ok
+    ? ok("带正确 revision 的迁移成功且事件链仍通过 verify")
+    : fail(`done ${JSON.stringify(done)} / verify ${JSON.stringify(verifyEventLog(dir))}`);
+  rmSync(dir, { recursive: true, force: true });
+}
+
+function testCli() {
+  const dir = tmp();
+  const s = createStore(dir);
+  s.openWorkitem({ title: "CLI", request: "verify", authorization: "explicit" });
+  const run = (args) => spawnSync(process.execPath, [path.join(PKG, "core/cli.js"), ...args], { encoding: "utf8" });
+  const okRun = run(["verify", dir]);
+  okRun.status === 0 && /^verify ok：1 条/.test(okRun.stdout)
+    ? ok("verify 子命令：正常链退出 0") : fail(`verify CLI ${okRun.status} ${okRun.stdout} ${okRun.stderr}`);
+  writeFileSync(path.join(dir, "events.jsonl"), `${readFileSync(path.join(dir, "events.jsonl"), "utf8")}{"bad":true}\n`);
+  const badRun = run(["verify", dir]);
+  badRun.status === 1 && badRun.stdout.includes("verify fail") && badRun.stdout.includes("firstBadLine=2")
+    ? ok("verify 子命令：坏链退出 1 并报 physical line") : fail(`verify 坏链 CLI ${badRun.status} ${badRun.stdout}`);
+  const fresh = tmp();
+  const missingRun = run(["verify", fresh]);
+  missingRun.status === 1 && missingRun.stdout.includes("missing")
+    && !existsSync(path.join(fresh, "events.jsonl"))
+    ? ok("verify 子命令：无事件退出 1，且不创建 events.jsonl") : fail(`verify 空 CLI ${missingRun.status} ${missingRun.stdout}`);
+  rmSync(dir, { recursive: true, force: true });
+  rmSync(fresh, { recursive: true, force: true });
+
+  const legacy = tmp();
+  writeFileSync(path.join(legacy, "workitems.json"), JSON.stringify({ seq: 2, items: [] }));
+  const boot = run(["bootstrap", legacy]);
+  boot.status === 0 && verifyEventLog(legacy).ok && verifyEventLog(legacy).total === 1
+    ? ok("bootstrap 子命令：首次写 baseline，verify 通过") : fail(`bootstrap CLI ${boot.status} ${boot.stdout} ${boot.stderr}`);
+  const twice = run(["bootstrap", legacy]);
+  twice.status === 0 && twice.stdout.includes("already") && verifyEventLog(legacy).total === 1
+    ? ok("bootstrap 子命令幂等") : fail(`bootstrap 幂等 CLI ${twice.status} ${twice.stdout}`);
+  rmSync(legacy, { recursive: true, force: true });
+}
+
+// ===== 5. 规则库：内置兜底 + 用户文件优先 + 损坏 fail-closed =====
 function testRules() {
   const dir = tmp();
   const s = createStore(dir);
@@ -195,10 +417,14 @@ async function testTools() {
   const text = renderSnapshot(st.snapshot);
   text.includes("模式健康度") && text.includes("工单") && text.includes("关注") && text.includes("规则")
     ? ok("摘要文本四段齐") : fail("摘要文本缺段");
+  text.includes("事件链 missing") ? ok("mode_status 摘要显示事件链缺失") : fail(`事件链缺失未显示: ${text}`);
   text.split("\n").length <= 14 ? ok(`摘要 ≤14 行 (${text.split("\n").length})`) : fail("摘要行数过多");
   !text.includes('"request"') ? ok("摘要不含全量请求体") : fail("摘要泄漏全量数据");
 
   await tools.attention.execute({ action: "add", kind: "decision", question: "Q" });
+  const afterWriteText = renderSnapshot(s.snapshot());
+  afterWriteText.includes("事件链 verify ok：1 条（末 seq 1）")
+    ? ok("mode_status 摘要显示事件链 verify ok") : fail(`事件链正常未显示: ${afterWriteText}`);
   const lst = await tools.attention.execute({ action: "list" });
   lst.ok && lst.items.length === 1 && typeof lst.summary === "object" ? ok("attention list 带 summary") : fail("attention list");
   lst.summary.active === 1 ? ok("summary.active=1") : fail("summary.active");
@@ -250,6 +476,11 @@ async function testTools() {
 testManifest();
 testStore(tmp());
 testAttentionLifecycle();
+testEventChain();
+testEventLogReadOnly();
+await testConcurrentWrites();
+await testRevisionGuards();
+testCli();
 testRules();
 await testTools();
 

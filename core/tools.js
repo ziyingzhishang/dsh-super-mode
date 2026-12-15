@@ -67,7 +67,7 @@ export function buildTools(store) {
 
     workitem: {
       name: "workitem",
-      description: "工单记账（派工-执行闭环）：open 开单（记录请求与授权依据）/ assign 派工 / progress 记进度（与进度播报同步）/ done 回执 / fail 诚实报失败 / list 查询。状态机 open→assigned→working→done|failed，终态不可回退。",
+      description: "工单记账（派工-执行闭环）：open 开单（记录请求与授权依据）/ assign 派工 / progress 记进度（与进度播报同步）/ done 回执 / fail 诚实报失败 / list 查询。状态机 open→assigned→working→done|failed，终态不可回退。每次状态迁移必须带 expectedRevision（该工单当前 revision，先从返回值或 list 获取）；不匹配会被拒绝，避免覆盖另一会话的写入。",
       parameters: {
         type: "object",
         additionalProperties: false,
@@ -85,6 +85,7 @@ export function buildTools(store) {
           note: { type: "string", description: "进度记录：做了什么→接下来做什么（progress 填写）。" },
           result: { type: "string", description: "结果位置与说明（done 填写）。" },
           reason: { type: "string", description: "失败原因（fail 填写）。" },
+          expectedRevision: { type: "integer", minimum: 0, description: "状态迁移必填：该工单当前 revision。不匹配时拒绝，不改数据。" },
         },
       },
       output: {
@@ -106,6 +107,12 @@ export function buildTools(store) {
       },
       execute: async (args, exec) => {
         try {
+          const transition = (patch) => {
+            if (!Number.isInteger(args.expectedRevision) || args.expectedRevision < 0) {
+              throw new Error("workitem 状态迁移必须带 expectedRevision（当前 revision；用 list 查询）");
+            }
+            return store.transitionWorkitem(args.id, patch, { expectedRevision: args.expectedRevision });
+          };
           switch (args.action) {
             case "open": {
               const scope = extractExecScope(args, exec);
@@ -115,13 +122,13 @@ export function buildTools(store) {
               }) };
             }
             case "assign":
-              return { ok: true, item: store.transitionWorkitem(args.id, { status: "assigned", assignee: args.assignee }) };
+              return { ok: true, item: transition({ status: "assigned", assignee: args.assignee }) };
             case "progress":
-              return { ok: true, item: store.transitionWorkitem(args.id, { status: "working", note: args.note }) };
+              return { ok: true, item: transition({ status: "working", note: args.note }) };
             case "done":
-              return { ok: true, item: store.transitionWorkitem(args.id, { status: "done", result: args.result ?? null }) };
+              return { ok: true, item: transition({ status: "done", result: args.result ?? null }) };
             case "fail":
-              return { ok: true, item: store.transitionWorkitem(args.id, { status: "failed", result: args.reason ?? "失败" }) };
+              return { ok: true, item: transition({ status: "failed", result: args.reason ?? "失败" }) };
             case "list":
               return { ok: true, items: store.listWorkitems(args.status ? { status: args.status } : {}) };
             default:
@@ -252,6 +259,12 @@ export function renderSnapshot(snap) {
   lines.push(`工单 ${w.total ?? 0}：进行中 ${w.inFlight ?? 0} / 待开工 ${w.open ?? 0} / 阻塞 ${w.blocked ?? 0} / 已终态 ${w.terminal ?? 0}`);
   lines.push(attentionHead(a));
   lines.push(`规则 ${r.state ?? "?"}：${r.count ?? 0} 条${r.source ? `（${r.source}）` : ""}`);
+  const ev = snap?.events ?? {};
+  lines.push(ev.state === "ok"
+    ? `事件链 verify ok：${ev.total ?? 0} 条（末 seq ${ev.lastSeq ?? 0}）`
+    : ev.state === "broken"
+      ? `事件链 verify fail：第 ${ev.firstBadLine ?? "?"} 行损坏（写入已拒绝）`
+      : "事件链 missing：尚无事件（第一次写入时开始）");
   for (const i of w.focus ?? []) lines.push(`· ${i.id} [${i.status}] ${i.title}`);
   for (const i of a.visible ?? []) lines.push(`· ${i.id} [${i.kind}] ${i.question}`);
   if ((a.hidden?.count ?? 0) > 0) {

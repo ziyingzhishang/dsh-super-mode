@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased — v1.0.2 Phase1（2026-12-15）
+
+### Phase0：先停掉静默吞数据
+- 停用 `snapshot()` 的自动 stale 归档；`attention` 默认列表恢复包含 >72h 未销账项（仍标 `aging`，`mode_status` 单列 `stale` 计数并给出折叠 IDs）。旧 `stale-archive` 不会被自动复活；后续需人工逐条确认（关闭 F-HUM-3 / F-HUM-4 的默认隐藏部分）。
+- 读写路径均无自动归档副作用；`archiveStaleAttention()` 保留为显式管理 API。
+
+### Phase1：events.jsonl 哈希链 + 写锁 + revision
+- 新增 `lib/eventlog.js`：`events.jsonl` 追加式事件，canonical JSON + SHA-256 + `prevHash` 链；内容篡改、删行、插入重复行、重排都能 `verify` 并报第一条损坏的物理行号（F-TRACE-2 / F-CTRL-8）。
+- 新增 `.state.lock` 目录锁：`seq` 分配、状态写入、事件追加跨进程串行；两进程并发 40 写的测试无丢失、无重复 seq（F-CTRL-7）。
+- `workitem.revision` 每次迁移 +1；`workitem` 工具的 assign/progress/done/fail 必填 `expectedRevision`，过期或缺失时拒绝且不改数据（F-CTRL-7）。这是写冲突保护，不是身份授权。
+- 新增 `bootstrapBaseline()` / `npm run bootstrap`：把旧 `workitems.json` / `attention.json` 的 SHA-256、seq、count 写成第一条 baseline 事件，幂等、不补造旧工单（F-TRACE-1）。
+- 新增 `npm run verify` 与 `mode_status` 事件链摘要：`verify ok` / 坏行 `verify fail` / `missing`；坏链时拒绝继续写（fail-closed）。
+- 新增 `HISTORY-GAPS.md`：承认 WI-1..199 共 199 条永久缺失，旧数据无事件级 before/after。
+- README 写明验证边界：无外部锚点时是可被重算的有限 tamper-evident，不宣称防篡改；并记录状态与事件分两步写在崩溃/IO 错误下可能出现的间隙。
+
+### 测试
+- `test/smoke.mjs` 增加事件链、篡改/删行/插行/重排、读路径零副作用、两进程并发写、revision 冲突、CLI verify/bootstrap 的回归用例。`npm test` 全绿。
+
 ## 1.0.1 — 2026-12-14
 
 - `attention` clear 可带 `outcome` / `note` / `sessionRef`，写入 `resolution.{action,note,sessionRef}` 回执（此前 clear 后三字段恒为 null）。不带仍兼容。

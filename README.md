@@ -12,9 +12,9 @@
 | preset `superagent-worker` | 「超级智能体执行器」，派工给子代理用，不供手动选择 |
 | `superagent-mode-core` | 挂在两个 preset 作用域内：注册 4 个工具 + 注入《工作手册》system prompt 段 |
 | 工具 `rules_check` | 准入判定：explicit 放行 / 命中规则 record-only（待批）/ 未命中或规则库损坏 deny |
-| 工具 `workitem` | 工单状态机 `open→assigned→working→blocked→done|failed`（终态不可回退） |
-| 工具 `attention` | 待人关注项：登记 / 销账 / 列表（去重、老化、自动归档） |
-| 工具 `mode_status` | 一屏健康度摘要：工单计数与焦点、关注项计数、规则库状态 |
+| 工具 `workitem` | 工单状态机 `open→assigned→working→blocked→done|failed`（终态不可回退）；状态迁移必须带 `expectedRevision` |
+| 工具 `attention` | 待人关注项：登记 / 销账 / 列表（去重、老化；不会自动归档） |
+| 工具 `mode_status` | 一屏健康度摘要：工单计数与焦点、关注项计数、规则库状态、事件链 verify 状态 |
 
 ## 安装
 
@@ -38,18 +38,20 @@
 | `workitems.json` | 工单（seq 单调） |
 | `attention.json` | 待关注项 |
 | `rules.json` | **可选**，用户书面规则库（缺省用内置 5 条） |
+| `events.jsonl` | **追加式哈希链事件**（baseline / workitem.* / attention.*）；只记状态迁移，不记读取 |
+| `.state.lock/` | 写入时短暂存在的目录锁；进程崩溃残留的锁超过 30s 视为 stale 并清理 |
 | `archive/workitems-YYYY-MM.json` | 终态工单按月归档（可回查） |
-| `archive/attention-YYYY-MM.json` | 已销账 / 老化归档的 attention（可回查） |
+| `archive/attention-YYYY-MM.json` | 显式归档的 attention（可回查） |
 
 ## attention 生命周期
 
 - **去重**：同 `kind` + 同 `question` + 同 `workitemId` 的未销账项，重复登记返回原条目，不占新号。
-- **老化**：> **72h** 未销账 → 不进默认列表（`attention list` 默认只回活跃项；`includeStale:true` 可取回，`mode_status` 里以 `stale` 计数呈现）。
-- **自动归档**：> **7 天** 未销账 → 记一条 `resolution.action = "stale-archive"` 回执后迁入 `archive/`，不再回列表。
+- **老化**：> **72h** 未销账 → 仍在默认列表里，`aging:true` / `mode_status` 单列 `stale` 计数（`includeStale:false` 仅供显式过滤）。
+- **自动归档已停用**：v1.0.2 Phase0 起，`snapshot()` / `attention list` / 读路径都不会自动归档；>72h 的项继续保留。`archiveStaleAttention()` 是 store 里保留的显式管理 API，当前没有工具入口。
 - **销账回执**：`attention clear` 可带 `outcome`（如 decided / verified / approved）、`note`、`sessionRef`，写入 `resolution.{action,note,sessionRef}`；不带则字段为 null。
 - **列表文本**：`attention list` 先给一行「关注 N 条：活跃 A / 老化 S（最老 D 天）」，再给条目 JSON。
 - **展示上限**：`mode_status` / `attention list` 的 `visible` 最多 **8** 条。
-- 常量：`lib/store.js` 的 `ATTENTION_POLICY = { staleHours: 72, autoArchiveDays: 7, maxVisible: 8 }`。
+- 常量：`lib/store.js` 的 `ATTENTION_POLICY = { staleHours: 72, autoArchiveDays: false, manualArchiveDays: 7, maxVisible: 8 }`。
 
 ## 规则库
 
@@ -59,6 +61,24 @@
 - 损坏 → `deny`，理由写明 fail-closed。
 - 内置规则见 `lib/rules.default.js`。
 
+## 事件链与写一致性（v1.0.2 Phase1）
+
+- **events.jsonl**：每次状态写入追加一行 `{schema, seq, at, actor:{sessionId,cwd}, activity, target, before, after, prevHash, hash}`；`seq` 从 1 起连续，`hash = sha256(prevHash + canonicalJson(去掉 hash 的事件))`（canonical = 对象键排序、数组保序）。只记写入，不记读取。
+- **verify**：检查 JSON/schema、连续 seq、prevHash 衔接与 hash。报第一条损坏的**物理行号**；坏链时后续写全部拒绝（fail-closed），需人工看 `verify` 输出修复。
+- **写锁**：`seq` 分配、`expectedRevision` 校验、状态写入、事件追加都在 `.state.lock` 内完成，跨进程串行。锁等待有超时；崩溃残留锁只在 mtime 超过 30s 后视为 stale。
+- **revision / expectedRevision**：工单新字段 `revision` 从 1 起，每次状态迁移 +1。`workitem` 的 assign / progress / done / fail **必须带** `expectedRevision`（取返回值或 list 中的 `revision`）；不匹配会拒绝且不改数据。旧工单无 `revision` 时按 0 处理，第一次成功迁移后为 1。
+- **baseline**：升级到 1.0.2 后先用 `npm run bootstrap` 把现有 `workitems.json` / `attention.json` 的 SHA-256、seq、count 存成第一条 `baseline.import` 事件；已有事件时幂等不重复写。**不补造历史**，详见 [HISTORY-GAPS.md](./HISTORY-GAPS.md)。
+- **命令**：`npm run verify -- [stateDir]`（只读，正常退出 0；缺文件/坏链退出 1）、`npm run bootstrap -- [stateDir]`。默认 stateDir 同上。`--json` 输出完整结果。
+- **mode_status** 会显示 `verify ok / verify fail（第 N 行）/ missing`。
+- **验证边界**：没有外部锚点时，持写权限的人可重算整条链；它只能发现非恶意改写或未重算哈希的改写。它也不证明 actor 身份或执行结果。不要把它称为「防篡改」。
+
+### 已知限制
+
+- **状态文件与事件文件不是同一事务**：每次写先 `write(workitems.json/attention.json)` 再 `appendFileSync(events.jsonl)`。进程在两步之间崩溃、磁盘满或 IO 报错时可能已有状态变更而无对应事件；`verify` 只校验日志自身，不会对账状态文件。恢复需人工比对最后一条 `after` 与当前文件后再决定修复。
+- 事件只记录状态迁移的 before/after 快照，不记录规则库改写、读操作和宿主行为；旧状态没有事件级 before/after。
+- 锁是单机本地文件系统锁，不提供跨机器互斥；`actor.sessionId` 来自入参/宿主上下文，是记录不是身份认证。
+- 这是单用户工具的写冲突保护，不是多租户授权；没有 GUI 面板。
+
 ## 边界（v1.0 去重）
 
 SAM 的 patch **不再配置** `tool-result-pruner` 的 `thresholdChars / headChars / tailChars` —— 上下文治理阈值归 Resido 所有，SAM 只管模式/工单/关注项。
@@ -67,4 +87,6 @@ SAM 的 patch **不再配置** `tool-result-pruner` 的 `thresholdChars / headCh
 
 ```bash
 node test/smoke.mjs   # 自包含，无依赖，不碰真实状态库
+npm run verify -- <stateDir>   # 只读校验事件链
+npm run bootstrap -- <stateDir> # 首次迁移：给旧状态写 baseline
 ```

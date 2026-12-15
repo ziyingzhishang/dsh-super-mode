@@ -13,9 +13,11 @@
   "exports": {
     "./core": "./core/index.js"
   },
-  "files": ["core/", "lib/", "test/", "cordis.patch.yml", "README.md", "CHANGELOG.md"],
+  "files": ["core/", "lib/", "test/", "cordis.patch.yml", "README.md", "CHANGELOG.md", "HISTORY-GAPS.md"],
   "scripts": {
-    "test": "node test/smoke.mjs"
+    "test": "node test/smoke.mjs",
+    "verify": "node core/cli.js verify",
+    "bootstrap": "node core/cli.js bootstrap"
   },
   "dsh": {
     "bundle": { "patch": "./cordis.patch.yml" }
