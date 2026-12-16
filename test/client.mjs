@@ -315,110 +315,217 @@ console.log("ok: buckets classify acceptance truthfully; ordering and summary ig
 console.log("ok: zero items render no dock; the first item restores it without breaking hook order");
 
 // ---------------------------------------------------------------------------
-// Grouping and count rendering: accepted, legacy and active never mix
+// Direction A inbox: three truthful tabs, counts, rows and empty states
 // ---------------------------------------------------------------------------
+
+function openRow(runtime, id) {
+  let view = runtime.render();
+  const row = findAttr(view, "data-sam-open", id);
+  assert.ok(row, `row ${id} is present`);
+  row.props.onClick();
+  return runtime.render();
+}
 
 {
   const state = dockState([pending, stale, rejected, legacy, blocked, working, failed, accepted]);
   const runtime = makeHookRenderer({ useProjection: () => state, t });
-  const view = runtime.render();
+  let view = runtime.render();
   assert.ok(findAttr(view, "data-sam-panel"), "the panel has a stable scoped root");
+  assert.equal(findAttr(view, "data-sam-panel").props["data-view"], "list");
+  assert.equal(findAttr(view, "data-sam-panel").props["data-sam-collapsed"], "false");
 
-  const active = findAttr(view, "data-sam-group", "active");
-  const legacyGroup = findAttr(view, "data-sam-group", "legacy");
-  const acceptedGroup = findAttr(view, "data-sam-group", "accepted");
-  assert.ok(active && legacyGroup && acceptedGroup, "active, legacy and accepted groups each have their own container");
+  const tabs = findAllAttr(view, "data-sam-tab");
+  assert.deepEqual(tabs.map((tab) => tab.props["data-sam-tab"]), ["active", "accepted", "legacy"]);
+  assert.deepEqual(tabs.map((tab) => compact(tab)), ["待处理 6", "已验收 1", "旧记录 1"]);
+  assert.equal(tabs[0].props["aria-selected"], "true");
+  assert.equal(tabs[1].props["aria-selected"], "false");
+  assert.equal(tabs[0].props.tabIndex, 0);
+  assert.equal(tabs[1].props.tabIndex, -1);
+  assert.ok(tabs.every((tab) => tab.props.role === "tab" && tab.props["aria-controls"] === "sam-panel-body"));
+  const listPanel = findAttr(view, "id", "sam-panel-body");
+  assert.equal(listPanel.props.role, "tabpanel");
+  assert.equal(listPanel.props["aria-labelledby"], "sam-inbox-tab-active");
+  assert.equal(findAttr(view, "data-sam-review-form"), undefined, "the list never renders an acceptance form");
+  assert.equal(findAttr(view, "data-sam-back"), undefined);
+  assert.equal(findAttr(view, "data-sam-detail-tab"), undefined);
 
-  const ids = (group) => findAllAttr(group, "data-sam-workitem").map((node) => String(node.props["data-sam-workitem"]));
-  assert.deepEqual(ids(active).sort(), ["WI-101", "WI-103", "WI-105", "WI-106", "WI-107", "WI-108"].sort());
-  assert.deepEqual(ids(legacyGroup), ["WI-104"]);
-  assert.deepEqual(ids(acceptedGroup), ["WI-102"]);
-  assert.equal(legacyGroup.props.open, false, "legacy records start collapsed");
-  assert.equal(acceptedGroup.props.open, false, "accepted records start collapsed");
+  const activeIds = findAllAttr(view, "data-sam-open").map((row) => String(row.props["data-sam-workitem"]));
+  assert.deepEqual([...activeIds].sort(), ["WI-101", "WI-103", "WI-105", "WI-106", "WI-107", "WI-108"].sort());
+  assert.deepEqual(activeIds.slice(0, 2).sort(), ["WI-101", "WI-108"].sort(),
+    "items waiting on a human decision (including stale acceptance) stay ahead of working/blocked/failed rows");
+  assert.ok(compact(findAttr(view, "data-sam-open", "WI-101")).includes("待人工验收"));
+  assert.ok(compact(findAttr(view, "data-sam-open", "WI-108")).includes("需复验"));
+  assert.ok(compact(findAttr(view, "data-sam-open", "WI-103")).includes("已退回"));
+  assert.ok(compact(findAttr(view, "data-sam-open", "WI-105")).includes("受阻"));
+  assert.ok(compact(findAttr(view, "data-sam-open", "WI-106")).includes("进行中"));
+  assert.ok(compact(findAttr(view, "data-sam-open", "WI-107")).includes("失败"));
+  assert.ok(compact(findAttr(view, "data-sam-open", "WI-101")).includes("WI-101"));
+  const pendingRow = compact(findAttr(view, "data-sam-open", "WI-101"));
+  assert.ok(pendingRow.includes("提交于"), "the list row says when the result was handed over");
+  assert.ok(pendingRow.includes("项产物") && pendingRow.includes("项检查"), "the list row says why it is waiting: what evidence there is to read");
+  assert.ok(compact(findAttr(view, "data-sam-open", "WI-103")).includes("已退回，等待执行者修改"));
+  assert.ok(compact(findAttr(view, "data-sam-open", "WI-105")).includes("待决定"));
+  assert.ok(compact(findAttr(view, "data-sam-open", "WI-106")).includes("执行中"));
+  assert.equal(findAttr(view, "data-sam-artifact"), undefined, "artifact actions live in detail, not in list rows");
 
-  const count = (key) => compact(findAttr(view, "data-sam-count", key));
-  assert.equal(count("review"), "2 待人工验收");
-  assert.equal(count("rejected"), "1 已退回");
-  assert.equal(count("blocked"), "1 受阻");
-  assert.equal(count("failed"), "1 失败");
-  assert.equal(count("working"), "1 进行中");
-  assert.equal(count("legacy"), "1 旧记录不可验收");
-  assert.equal(count("accepted"), "1 验收通过");
+  findAttr(view, "data-sam-tab", "accepted").props.onClick();
+  view = runtime.render();
+  assert.equal(findAttr(view, "data-sam-tab", "accepted").props["aria-selected"], "true");
+  assert.deepEqual(findAllAttr(view, "data-sam-open").map((row) => row.props["data-sam-workitem"]), ["WI-102"]);
+  assert.ok(compact(findAttr(view, "data-sam-open", "WI-102")).includes("验收通过"));
+  assert.ok(compact(findAttr(view, "data-sam-open", "WI-102")).includes("验收于"), "an accepted row leads with when it was accepted");
+  assert.equal(findAttr(view, "data-sam-workitem", "WI-101"), undefined);
 
-  const pendingRow = findAttr(view, "data-sam-workitem", "WI-101");
-  const staleRow = findAttr(view, "data-sam-workitem", "WI-108");
-  assert.ok(compact(pendingRow).includes("待人工验收"));
-  assert.ok(compact(staleRow).includes("需复验"), "a stale acceptance is explicitly labelled as needing re-review");
-  assert.ok(compact(findAttr(view, "data-sam-workitem", "WI-103")).includes("已退回"));
-  assert.ok(compact(findAttr(view, "data-sam-workitem", "WI-105")).includes("受阻"));
-  assert.ok(compact(findAttr(view, "data-sam-workitem", "WI-107")).includes("失败"));
-  assert.ok(compact(findAttr(view, "data-sam-workitem", "WI-106")).includes("进行中"));
-  assert.ok(compact(legacyGroup).includes("旧记录不可验收"));
-  assert.ok(compact(acceptedGroup).includes("验收通过"));
-  assert.ok(compact(legacyGroup).includes("旧记录不可验收"));
-  assert.ok(findAttr(legacyGroup, "data-sam-toggle", "WI-104").props.className.includes("is-compact"),
-    "legacy record rows use the compact 34px style");
-  assert.ok(findAttr(acceptedGroup, "data-sam-toggle", "WI-102").props.className.includes("is-compact"),
-    "accepted record rows use the compact 34px style");
-  assert.ok(!compact(acceptedGroup).includes("说明一致"), "accepted notes stay out of the collapsed 34px row");
-  assert.equal(findAttr(legacyGroup, "data-sam-review-start"), undefined,
-    "collapsed legacy rows expose no review action even in the rendered tree");
-  assert.equal(findAttr(legacyGroup, "data-sam-review-verdict"), undefined);
+  findAttr(view, "data-sam-tab", "legacy").props.onClick();
+  view = runtime.render();
+  assert.deepEqual(findAllAttr(view, "data-sam-open").map((row) => row.props["data-sam-workitem"]), ["WI-104"]);
+  assert.ok(compact(findAttr(view, "data-sam-panel")).includes(zh["inbox.legacyBanner"]));
+  assert.ok(compact(findAttr(view, "data-sam-open", "WI-104")).includes("旧记录不可验收"));
+  assert.ok(compact(findAttr(view, "data-sam-open", "WI-104")).includes("只读旧记录"));
+  assert.equal(findAttr(view, "data-sam-review-form"), undefined);
+  assert.equal(findAttr(view, "data-sam-end"), undefined);
 
-  const runtime2 = makeHookRenderer({ useProjection: () => state, t });
-  let legacyView = runtime2.render();
-  const legacyGroupNode = findAttr(legacyView, "data-sam-group", "legacy");
-  let prevented = false;
-  legacyGroupNode.props.onClick({
-    preventDefault() { prevented = true; },
-    target: { closest: () => null },
-  });
-  assert.equal(prevented, false, "a click inside the archived content must not be hijacked as a summary toggle");
-  assert.equal(findAttr(runtime2.render(), "data-sam-group", "legacy").props.open, false);
-  legacyGroupNode.props.onClick({
-    preventDefault() { prevented = true; },
-    target: { closest: (selector) => selector === "summary" ? {} : null },
-  });
-  assert.equal(prevented, true);
-  legacyView = runtime2.render();
-  const openedLegacy = findAttr(legacyView, "data-sam-group", "legacy");
-  assert.equal(openedLegacy.props.open, true);
-  assert.equal(findAttr(openedLegacy, "data-sam-evidence"), undefined,
-    "evidence detail stays out of a collapsed row even after its group opens");
-  assert.equal(findAttr(openedLegacy, "data-sam-review-start"), undefined, "opened legacy records still cannot be accepted");
-  assert.equal(findAttr(openedLegacy, "data-sam-review-verdict"), undefined);
-  const legacyToggle = findAttr(legacyView, "data-sam-toggle", "WI-104");
-  assert.ok(legacyToggle);
-  legacyToggle.props.onClick();
-  legacyView = runtime2.render();
-  const openedLegacyItem = findAttr(legacyView, "data-sam-workitem", "WI-104");
-  assert.ok(compact(openedLegacyItem).includes("旧记录不可验收"), "legacy status stays visible in the expanded record");
-  assert.ok(compact(openedLegacyItem).includes("尚无证据快照"),
-    "an expanded legacy record without host evidence gets the explicit no-snapshot badge");
-  assert.equal(findAttr(openedLegacyItem, "data-sam-evidence", "empty") !== undefined, true,
-    "the legacy evidence section is marked as empty for UI audits");
-  assert.equal(findAttr(openedLegacyItem, "data-sam-evidence-note"), undefined,
-    "an empty snapshot never claims that host-checked evidence exists");
-  assert.equal(findAttr(legacyView, "data-sam-toggle", "WI-104").props["aria-expanded"], true);
-
-  const runtime3 = makeHookRenderer({ useProjection: () => state, t });
-  let acceptedView = runtime3.render();
-  findAttr(acceptedView, "data-sam-group", "accepted").props.onClick({
-    preventDefault() {},
-    target: { closest: () => ({}) },
-  });
-  acceptedView = runtime3.render();
-  findAttr(acceptedView, "data-sam-toggle", "WI-102").props.onClick();
-  acceptedView = runtime3.render();
-  const openedAccepted = findAttr(acceptedView, "data-sam-workitem", "WI-102");
-  assert.ok(compact(openedAccepted).includes("说明一致"), "accepted note appears in the expanded detail");
-  assert.ok(compact(openedAccepted).includes("执行者自报"), "the expanded accepted record keeps host verification evidence");
-  assert.equal(findAttr(openedAccepted, "data-sam-review-start"), undefined, "accepted records cannot be re-opened for review");
+  // A zero-count tab explains itself instead of showing an empty scroll area.
+  const emptyRuntime = makeHookRenderer({ useProjection: () => dockState([pending]), t });
+  let emptyView = emptyRuntime.render();
+  findAttr(emptyView, "data-sam-tab", "accepted").props.onClick();
+  emptyView = emptyRuntime.render();
+  assert.ok(compact(findAttr(emptyView, "data-sam-panel")).includes(zh["inbox.empty.accepted"]));
+  assert.ok(compact(findAttr(emptyView, "data-sam-panel")).includes(zh["inbox.emptyHint"]));
+  assert.equal(findAllAttr(emptyView, "data-sam-open").length, 0);
+  assert.equal(findAttr(emptyView, "data-sam-tab", "accepted").props["aria-selected"], "true");
 }
-console.log("ok: review, rejected, legacy and accepted groups render separately with truthful counts");
+console.log("ok: A inbox tabs separate active/accepted/legacy truthfully and explain empty states");
 
 // ---------------------------------------------------------------------------
-// Collapse: one-line state is explicit, accessible, and remembered per browser
+// Detail: one reading height, three tabs, all original content reachable
+// ---------------------------------------------------------------------------
+
+{
+  const runtime = makeHookRenderer({ useProjection: () => dockState([pending]), t });
+  let view = openRow(runtime, "WI-101");
+  assert.equal(findAttr(view, "data-sam-panel").props["data-view"], "detail");
+  assert.equal(findAttr(view, "data-sam-panel").props["data-sam-detail"], "WI-101");
+  assert.ok(findAttr(view, "data-sam-panel").props.className.includes("is-detail"));
+  assert.ok(findAttr(view, "data-sam-back"));
+  assert.equal(findAttr(view, "data-sam-tab"), undefined, "the list tab strip is not repeated in detail");
+
+  let detailTabs = findAllAttr(view, "data-sam-detail-tab");
+  assert.deepEqual(detailTabs.map((tab) => tab.props["data-sam-detail-tab"]), ["summary", "evidence", "records"]);
+  assert.deepEqual(detailTabs.map((tab) => compact(tab)), ["摘要", "证据", "记录"]);
+  assert.equal(detailTabs[0].props["aria-selected"], "true");
+  assert.ok(detailTabs.every((tab) => tab.props["aria-controls"] === "sam-inbox-detail-panel"));
+  const detailPanel = findAttr(view, "id", "sam-inbox-detail-panel");
+  assert.equal(detailPanel.props.role, "tabpanel");
+  assert.equal(detailPanel.props["aria-labelledby"], "sam-inbox-dtab-summary");
+  assert.equal(detailPanel.props["data-sam-detail-panel"], "summary");
+  assert.equal(compact(findAttr(view, "data-sam-panel")).includes("第 1 项 · 共 1 项"), true);
+
+  const summaryText = compact(findAttr(view, "data-sam-panel"));
+  assert.ok(summaryText.includes("说明已补齐到 6 节"), "the reader starts with the executor's conclusion");
+  assert.ok(summaryText.includes("执行者自报"));
+  assert.ok(summaryText.includes("node test/client.mjs"));
+  assert.ok(summaryText.includes("npm run lint"));
+  assert.ok(summaryText.includes("右侧栏预览只读"));
+  assert.ok(summaryText.includes("docs/reference.md"));
+  assert.ok(summaryText.includes("abc1234"), "non-openable commit evidence stays visible");
+  assert.equal(findAllAttr(view, "data-sam-artifact").length, 2, "only file and URL artifacts become buttons");
+  assert.equal(findAttr(view, "data-sam-evidence"), undefined, "host evidence has its own tab, not the summary");
+
+  findAttr(view, "data-sam-detail-tab", "evidence").props.onClick();
+  view = runtime.render();
+  assert.equal(findAttr(view, "data-sam-detail-tab", "evidence").props["aria-selected"], "true");
+  assert.equal(findAttr(view, "id", "sam-inbox-detail-panel").props["data-sam-detail-panel"], "evidence");
+  assert.equal(findAttr(view, "id", "sam-inbox-detail-panel").props["aria-labelledby"], "sam-inbox-dtab-evidence");
+  assert.equal(findAttr(view, "data-sam-evidence", "empty") !== undefined, true);
+  assert.ok(compact(findAttr(view, "data-sam-panel")).includes("尚无证据快照"));
+  assert.equal(findAttr(view, "data-sam-evidence-note"), undefined);
+
+  findAttr(view, "data-sam-detail-tab", "records").props.onClick();
+  view = runtime.render();
+  assert.equal(findAttr(view, "id", "sam-inbox-detail-panel").props["data-sam-detail-panel"], "records");
+  const recordsText = compact(findAttr(view, "id", "sam-inbox-detail-panel"));
+  assert.ok(recordsText.includes("最新进度"));
+  assert.ok(recordsText.includes("补齐说明的 6 个章节"), "progress history is reachable");
+  assert.ok(recordsText.includes(zh["audit.toggle"]), "audit record is reachable");
+  assert.ok(recordsText.includes("r3"));
+  assert.ok(recordsText.includes("session-A"));
+  assert.ok(recordsText.includes(zh["audit.acceptance"]));
+
+  // Escape returns to the same list tab; it never closes the whole dock.
+  let prevented = false;
+  findAttr(view, "data-sam-panel").props.onKeyDown({
+    key: "Escape",
+    defaultPrevented: false,
+    preventDefault() { prevented = true; },
+  });
+  assert.equal(prevented, true);
+  view = runtime.render();
+  assert.equal(findAttr(view, "data-sam-panel").props["data-view"], "list");
+  assert.equal(findAttr(view, "data-sam-tab", "active").props["aria-selected"], "true");
+  assert.equal(findAttr(view, "data-sam-back"), undefined);
+  assert.ok(findAttr(view, "data-sam-open", "WI-101"));
+
+  // Calling Escape with an already consumed event is a no-op.
+  openRow(runtime, "WI-101");
+  let root = findAttr(runtime.render(), "data-sam-panel");
+  root.props.onKeyDown({ key: "Escape", defaultPrevented: true, preventDefault() { throw new Error("must not prevent default twice"); } });
+  assert.equal(findAttr(runtime.render(), "data-sam-panel").props["data-view"], "detail");
+}
+console.log("ok: detail opens at reading height with summary/evidence/records tabs and Escape returns to the list");
+
+// ---------------------------------------------------------------------------
+// Keyboard tab model: roles, roving tabindex and arrow/Home/End movement
+// ---------------------------------------------------------------------------
+
+{
+  const runtime = makeHookRenderer({ useProjection: () => dockState([pending, accepted]), t });
+  let view = runtime.render();
+  let prevented = false;
+  const listTabs = findAttr(view, "role", "tablist");
+  listTabs.props.onKeyDown({ key: "ArrowRight", preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+  view = runtime.render();
+  assert.equal(findAttr(view, "data-sam-tab", "accepted").props["aria-selected"], "true");
+  assert.equal(findAttr(view, "data-sam-tab", "active").props["aria-selected"], "false");
+  assert.equal(findAttr(view, "data-sam-tab", "accepted").props.tabIndex, 0);
+  assert.equal(findAttr(view, "data-sam-tab", "active").props.tabIndex, -1);
+
+  findAttr(view, "role", "tablist").props.onKeyDown({ key: "End", preventDefault() {} });
+  view = runtime.render();
+  assert.equal(findAttr(view, "data-sam-tab", "legacy").props["aria-selected"], "true");
+  findAttr(view, "role", "tablist").props.onKeyDown({ key: "Home", preventDefault() {} });
+  view = runtime.render();
+  assert.equal(findAttr(view, "data-sam-tab", "active").props["aria-selected"], "true");
+  findAttr(view, "role", "tablist").props.onKeyDown({ key: "ArrowLeft", preventDefault() {} });
+  view = runtime.render();
+  assert.equal(findAttr(view, "data-sam-tab", "legacy").props["aria-selected"], "true", "ArrowLeft wraps");
+
+  findAttr(view, "data-sam-tab", "active").props.onClick();
+  view = runtime.render();
+  view = openRow(runtime, "WI-101");
+  findAttr(view, "role", "tablist").props.onKeyDown({ key: "ArrowRight", preventDefault() {} });
+  view = runtime.render();
+  assert.equal(findAttr(view, "data-sam-detail-tab", "evidence").props["aria-selected"], "true");
+  findAttr(view, "role", "tablist").props.onKeyDown({ key: "End", preventDefault() {} });
+  view = runtime.render();
+  assert.equal(findAttr(view, "data-sam-detail-tab", "records").props["aria-selected"], "true");
+  findAttr(view, "role", "tablist").props.onKeyDown({ key: "Home", preventDefault() {} });
+  view = runtime.render();
+  assert.equal(findAttr(view, "data-sam-detail-tab", "summary").props["aria-selected"], "true");
+
+  // Unknown keys neither move focus nor consume the event.
+  const before = view;
+  let consumed = false;
+  findAttr(view, "role", "tablist").props.onKeyDown({ key: "Enter", preventDefault() { consumed = true; } });
+  assert.equal(consumed, false);
+  assert.equal(findAttr(runtime.render(), "data-sam-detail-tab", "summary").props["aria-selected"], "true");
+  assert.ok(before);
+}
+console.log("ok: list and detail tabs expose a roving-tabindex keyboard model with arrow/Home/End movement");
+
+// ---------------------------------------------------------------------------
+// Collapse: body state stays mounted, preference persists, no fake reload
 // ---------------------------------------------------------------------------
 
 {
@@ -435,103 +542,61 @@ console.log("ok: review, rejected, legacy and accepted groups render separately 
     const runtime = makeHookRenderer({ useProjection: () => dockState([pending]), t });
     let view = runtime.render();
     const expanded = findAttr(view, "data-sam-panel");
-    const collapse = findAttr(view, "data-sam-panel-collapse");
-    assert.equal(expanded.props.className, "sam-panel");
+    assert.ok(expanded.props.className.includes("is-list"));
     assert.equal(expanded.props["data-sam-collapsed"], "false");
+    let collapse = findAttr(view, "data-sam-panel-collapse");
     assert.equal(collapse.type, "button");
     assert.equal(collapse.props.type, "button");
     assert.equal(collapse.props["aria-expanded"], "true");
     assert.equal(collapse.props["aria-controls"], "sam-panel-body");
     assert.equal(collapse.props["aria-label"], zh["panel.collapse"]);
     assert.equal(collapse.props.title, zh["panel.collapseHint"]);
-    assert.equal(findAttr(view, "id", "sam-panel-body").props.className, "sam-body");
+    assert.ok(findAttr(view, "id", "sam-panel-body"));
 
     collapse.props.onClick();
     view = runtime.render();
-    assert.equal(findAttr(view, "data-sam-panel").props.className, "sam-panel is-collapsed");
-    assert.equal(findAttr(view, "data-sam-panel").props["data-sam-collapsed"], "true");
-    assert.equal(findAttr(view, "data-sam-panel-collapse").props["aria-expanded"], "false");
-    assert.equal(findAttr(view, "data-sam-panel-collapse").props["aria-label"], zh["panel.expand"]);
-    assert.equal(findAttr(view, "data-sam-panel-collapse").props.title, zh["panel.expandHint"]);
+    const collapsed = findAttr(view, "data-sam-panel");
+    assert.ok(collapsed.props.className.includes("is-collapsed"));
+    assert.equal(collapsed.props["data-sam-collapsed"], "true");
+    collapse = findAttr(view, "data-sam-panel-collapse");
+    assert.equal(collapse.props["aria-expanded"], "false");
+    assert.equal(collapse.props["aria-label"], zh["panel.expand"]);
+    assert.equal(collapse.props.title, zh["panel.expandHint"]);
     assert.equal(storage.get("superagent-mode:sam-panel-collapsed.v1"), "1", "collapsed state is persisted");
-    assert.ok(compact(findAttr(view, "data-sam-panel")).includes(zh["panel.title"]), "the one-line surface keeps the dock title");
+    assert.equal(findAttr(view, "data-sam-tab"), undefined, "the collapsed header shows no tab strip");
+    assert.ok(findAttr(view, "data-sam-list-scroll"), "the list body stays mounted so its scroll and drafts survive collapse");
+    assert.ok(compact(collapsed).includes(zh["panel.title"]));
+    assert.ok(compact(collapsed).includes("1 待处理 · 0 已验收"));
 
     const reloaded = makeHookRenderer({ useProjection: () => dockState([pending]), t });
-    const reloadedView = reloaded.render();
-    assert.equal(findAttr(reloadedView, "data-sam-panel").props.className, "sam-panel is-collapsed",
+    let reloadedView = reloaded.render();
+    assert.ok(findAttr(reloadedView, "data-sam-panel").props.className.includes("is-collapsed"),
       "a fresh mount restores the remembered collapsed state");
+    assert.equal(findAttr(reloadedView, "data-sam-tab"), undefined);
     findAttr(reloadedView, "data-sam-panel-collapse").props.onClick();
-    reloaded.render();
+    reloadedView = reloaded.render();
     assert.equal(storage.has("superagent-mode:sam-panel-collapsed.v1"), false,
-      "expanding clears the persisted collapsed state instead of writing a second default");
+      "expanding clears the persisted preference");
+    assert.equal(findAttr(reloadedView, "data-sam-tab", "active").props["aria-selected"], "true",
+      "expanding restores the same list tab and control");
 
-    globalThis.window = {
-      get localStorage() { throw new Error("storage disabled"); },
-    };
+    globalThis.window = { get localStorage() { throw new Error("storage disabled"); } };
     const unavailable = makeHookRenderer({ useProjection: () => dockState([pending]), t });
     let unavailableView = unavailable.render();
-    assert.equal(findAttr(unavailableView, "data-sam-panel").props.className, "sam-panel",
-      "disabled browser storage falls back to the expanded dock");
+    assert.ok(!findAttr(unavailableView, "data-sam-panel").props.className.includes("is-collapsed"));
     findAttr(unavailableView, "data-sam-panel-collapse").props.onClick();
     unavailableView = unavailable.render();
-    assert.equal(findAttr(unavailableView, "data-sam-panel").props.className, "sam-panel is-collapsed",
+    assert.ok(findAttr(unavailableView, "data-sam-panel").props.className.includes("is-collapsed"),
       "collapsing still works when the preference cannot be stored");
   } finally {
     if (previousWindow === undefined) delete globalThis.window;
     else globalThis.window = previousWindow;
   }
 }
-console.log("ok: collapse toggles a single accessible control and survives reload without blocking on storage");
+console.log("ok: collapse keeps the body mounted and the preference survives reload without blocking on storage");
 
 // ---------------------------------------------------------------------------
-// Accepted work item can be expanded and shows host evidence, artifacts, audit
-// ---------------------------------------------------------------------------
-
-{
-  const runtime = makeHookRenderer({ useProjection: () => dockState([pending]), t });
-  let view = runtime.render();
-  const toggle = findAttr(view, "data-sam-toggle", "WI-101");
-  assert.ok(toggle, "the work-item header is a toggle button");
-  assert.equal(toggle.props["aria-expanded"], false);
-  assert.equal(findAttr(view, "data-sam-review-start", "WI-101"), undefined, "collapsed rows do not render accept buttons");
-  toggle.props.onClick();
-  view = runtime.render();
-
-  const article = findAttr(view, "data-sam-workitem", "WI-101");
-  assert.equal(compact(article).includes("说明已补齐到 6 节"), true, "expanded detail shows the structured summary");
-  assert.ok(compact(article).includes("补齐说明的 6 个章节"));
-  assert.ok(compact(article).includes("node test/client.mjs"));
-  assert.ok(compact(article).includes("npm run lint"));
-  assert.ok(compact(article).includes("右侧栏预览只读"));
-  assert.ok(compact(article).includes("docs/reference.md"));
-  assert.ok(compact(article).includes("执行者自报"));
-  assert.ok(compact(article).includes("当前修订"));
-  assert.ok(compact(article).includes("r3"));
-  assert.ok(compact(article).includes("session-A"));
-  const artifactButtons = findAllAttr(article, "data-sam-artifact");
-  assert.equal(artifactButtons.length, 2, "only file and http(s) URL artifacts are openable");
-  assert.ok(artifactButtons.every((node) => node.type === "button"));
-  assert.ok(compact(artifactButtons[0]).includes("guide.md"));
-  assert.ok(compact(artifactButtons[0]).includes("预览"));
-  assert.ok(compact(artifactButtons[1]).includes("example.com/report"));
-  assert.ok(compact(article).includes("command"), "non-openable command evidence is still visible for audit");
-  assert.ok(compact(article).includes("abc1234"), "commit references stay visible");
-  assert.ok(compact(article).includes("尚无证据快照"),
-    "a submitted record without a host evidence snapshot says so explicitly");
-  assert.equal(findAttr(article, "data-sam-evidence", "empty") !== undefined, true);
-  assert.equal(findAttr(article, "data-sam-evidence-note"), undefined,
-    "an empty snapshot omits the checked-evidence footnote");
-  const pendingSections = collect(article)
-    .filter((node) => node.props && node.props.className === "section-label")
-    .map(compact);
-  assert.deepEqual(pendingSections.map((label) => label.slice(0, 2)), ["01", "02", "03", "04", "05", "06", "07"],
-    "the evidence section follows the real self-report and progress section counts");
-}
-console.log("ok: expanded detail renders the real result, progress, checks, limits, references, artifacts and audit");
-
-// ---------------------------------------------------------------------------
-// Evidence snapshot badge: host-checked rows use dynamic numbering and never
-// impersonate acceptance; working records have no submitted evidence section.
+// Evidence tab: host snapshot badge, dynamic numbering, no acceptance conflation
 // ---------------------------------------------------------------------------
 
 {
@@ -557,44 +622,36 @@ console.log("ok: expanded detail renders the real result, progress, checks, limi
     },
   });
   const runtime = makeHookRenderer({ useProjection: () => dockState([evidenceItem]), t });
-  let view = runtime.render();
-  findAttr(view, "data-sam-toggle", "WI-110").props.onClick();
+  let view = openRow(runtime, "WI-110");
+  findAttr(view, "data-sam-detail-tab", "evidence").props.onClick();
   view = runtime.render();
-  const article = findAttr(view, "data-sam-workitem", "WI-110");
-  assert.equal(findAttr(article, "data-sam-evidence", "checked") !== undefined, true);
-  assert.ok(compact(article).includes("证据已核对 2 项"), "the badge counts the host snapshot rows");
-  assert.ok(findAttr(article, "data-sam-evidence-note") !== undefined,
-    "the checked-evidence footnote appears only with a real snapshot");
-  assert.ok(compact(article).includes("不是验收结论"), "the badge is explicitly not an acceptance verdict");
-  assert.ok(compact(article).includes("两枚不同的徽章"), "checked evidence and acceptance are separate badges");
-  assert.ok(compact(article).includes("docs/evidence.md"));
-  assert.ok(compact(article).includes("存在"));
-  assert.ok(compact(article).includes("SHA-256 一致"));
-  assert.ok(compact(article).includes("example.com/report"));
-  const evidenceRows = findAllAttr(article, "data-sam-evidence-list");
-  assert.equal(evidenceRows.length, 1);
-  assert.equal(evidenceRows[0].props.children.length, 2);
-  const numbered = collect(article)
-    .filter((node) => node.props && node.props.className === "section-label")
-    .map(compact);
-  assert.deepEqual(numbered.map((label) => label.slice(0, 2)), ["01", "02", "03", "04"],
-    "summary, artifacts, progress and evidence receive consecutive numbers without a hard-coded 06 gap");
-  assert.ok(numbered[2].includes("最新进度"), "progress is numbered after the actual report sections");
-  assert.ok(numbered[3].includes("证据快照"), "evidence takes the next number after progress");
+  const panel = findAttr(view, "id", "sam-inbox-detail-panel");
+  assert.equal(findAttr(panel, "data-sam-evidence", "checked") !== undefined, true);
+  assert.ok(compact(panel).includes("证据已核对 2 项"));
+  assert.ok(compact(panel).includes("不是验收结论"));
+  assert.ok(compact(panel).includes("两枚不同的徽章"));
+  assert.ok(compact(panel).includes("docs/evidence.md"));
+  assert.ok(compact(panel).includes("存在"));
+  assert.ok(compact(panel).includes("SHA-256 一致"));
+  assert.ok(compact(panel).includes("example.com/report"));
+  assert.ok(findAttr(panel, "data-sam-evidence-note") !== undefined);
+  assert.equal(findAllAttr(panel, "data-sam-evidence-list")[0].props.children.length, 2);
+  const labels = collect(panel).filter((node) => node.props && node.props.className === "section-label").map(compact);
+  assert.equal(labels.length, 1);
+  assert.ok(labels[0].startsWith("01"));
 
   const workingRuntime = makeHookRenderer({ useProjection: () => dockState([working]), t });
-  let workingView = workingRuntime.render();
-  findAttr(workingView, "data-sam-toggle", "WI-106").props.onClick();
+  let workingView = openRow(workingRuntime, "WI-106");
+  assert.equal(findAttr(workingView, "data-sam-evidence"), undefined, "working records do not show evidence in summary");
+  findAttr(workingView, "data-sam-detail-tab", "evidence").props.onClick();
   workingView = workingRuntime.render();
-  const workingArticle = findAttr(workingView, "data-sam-workitem", "WI-106");
-  assert.equal(findAttr(workingArticle, "data-sam-evidence"), undefined,
-    "working records never show a submitted-evidence section or badge");
-  assert.ok(!compact(workingArticle).includes("尚无证据快照"));
+  assert.equal(findAttr(workingView, "data-sam-evidence"), undefined);
+  assert.ok(compact(findAttr(workingView, "id", "sam-inbox-detail-panel")).includes(zh["inbox.evidencePending"]));
 }
-console.log("ok: evidence badge distinguishes host-checked snapshots, missing snapshots and acceptance; numbering is dynamic");
+console.log("ok: the evidence tab keeps host snapshot truth, dynamic numbering and the acceptance boundary");
 
 // ---------------------------------------------------------------------------
-// Acceptance flow: optional note, accept, host-localised success, optimistic archive
+// Acceptance: fixed decision bar, optional trimmed note, optimistic archive
 // ---------------------------------------------------------------------------
 
 {
@@ -608,38 +665,46 @@ console.log("ok: evidence badge distinguishes host-checked snapshots, missing sn
       calls.push(review);
       return new Promise((resolve) => { resolveSubmit = resolve; });
     },
-    openArtifact: async () => ({ ok: true, kind: "file", target: "dsh-resource://file/example" }),
   });
-  let view = runtime.render();
-  findAttr(view, "data-sam-toggle", "WI-101").props.onClick();
-  view = runtime.render();
-  const start = findAttr(view, "data-sam-review-start", "WI-101");
-  assert.ok(start);
-  assert.equal(compact(start), "验收这项");
-  start.props.onClick();
-  view = runtime.render();
-
+  let view = openRow(runtime, "WI-101");
+  assert.ok(findAttr(view, "data-sam-decision", "review"), "the decision bar is present immediately without a start step");
+  assert.equal(findAttr(view, "data-sam-review-start"), undefined, "A removes the old two-step start button");
   const note = findAttr(view, "data-sam-review-note", "WI-101");
-  assert.ok(note, "the review form has an optional note textarea");
+  assert.ok(note, "the fixed footer carries the optional note field");
   assert.equal(note.type, "textarea");
+  assert.equal(note.props.rows, 2, "the note is two rows to keep the fixed footer compact");
   assert.equal(note.props.disabled, false);
   assert.ok(compact(view).includes("验收意见"));
   assert.ok(compact(view).includes("选填"));
-  assert.ok(findButton(view, "接受"), "the prototype's accept button replaces the old accept label");
-  assert.ok(findButton(view, "退回修改"));
-  assert.equal(findButton(view, "不通过"), undefined);
-  assert.equal(findButton(view, "取消"), undefined, "the accepted prototype has no cancel button");
-  assert.equal(compact(findAttr(view, "data-sam-review-verdict", "accepted")), "接受");
-  assert.equal(compact(findAttr(view, "data-sam-review-verdict", "rejected")), "退回修改");
+  assert.ok(compact(view).includes(zh["accept.boundTo"].replace("{revision}", "3")));
+  const reviewForm = collect(view).find((node) => node.props && String(node.props.className || "").includes("samx-review-form"));
+  assert.ok(reviewForm, "the detail view renders the compact review form");
+  assert.equal(reviewForm.props["data-note-open"], "false", "the note starts collapsed so the fixed footer stays compact");
+  const noteToggle = findAttr(view, "data-sam-note-toggle", "WI-101");
+  assert.ok(noteToggle, "the collapsed note exposes an explicit optional-note toggle");
+  assert.equal(noteToggle.props["aria-expanded"], "false");
+  noteToggle.props.onClick();
+  view = runtime.render();
+  assert.equal(collect(view).find((node) => node.props && String(node.props.className || "").includes("samx-review-form")).props["data-note-open"], "true", "the toggle opens the optional note");
+  assert.equal(findAttr(view, "data-sam-note-toggle", "WI-101").props["aria-expanded"], "true");
+
+  const verdicts = findAllAttr(view, "data-sam-review-verdict");
+  assert.deepEqual(verdicts.map((button) => button.props["data-sam-review-verdict"]), ["rejected", "accepted"],
+    "reject comes before accept in DOM order");
+  assert.deepEqual(verdicts.map(compact), ["退回修改", "接受"]);
+  assert.equal(findButton(view, "验收这项"), undefined);
+  assert.equal(findButton(view, "取消"), undefined);
+  assert.equal(findAttr(view, "data-sam-end"), undefined);
 
   note.props.onChange({ target: { value: "  说明与示例一致  " } });
   view = runtime.render();
-  assert.match(textOf(findAttr(view, "data-sam-review-note", "WI-101")), /^ {0,2}说明与示例一致/);
+  assert.equal(findAttr(view, "data-sam-review-note", "WI-101").props.value, "说明与示例一致");
   const acceptedButton = findAttr(view, "data-sam-review-verdict", "accepted");
   const pendingPromise = acceptedButton.props.onClick();
   view = runtime.render();
   assert.equal(findAttr(view, "data-sam-review-verdict", "accepted").props.disabled, true);
   assert.equal(findAttr(view, "data-sam-review-verdict", "rejected").props.disabled, true);
+  assert.equal(findAttr(view, "data-sam-review-note", "WI-101").props.disabled, true);
   assert.ok(compact(view).includes("提交中…"));
   assert.equal(calls.length, 1);
   assert.deepEqual(calls[0], {
@@ -652,34 +717,39 @@ console.log("ok: evidence badge distinguishes host-checked snapshots, missing sn
   const hostText = "Human acceptance recorded for WI-101, but this session projection was not refreshed (failed). The verdict is saved; reloading will not backfill this projection.";
   resolveSubmit({ ok: true, commandId: "cmd-901", text: hostText });
   await pendingPromise;
-  // The host projection may still be stale. Local state makes the accepted
-  // decision truthful immediately, and must also stay guarded by revision.
   view = runtime.render();
-  const active = findAttr(view, "data-sam-group", "active");
-  let archive = findAttr(view, "data-sam-group", "accepted");
-  assert.equal(findAttr(active, "data-sam-workitem", "WI-101"), undefined, "accepted item leaves the active list");
-  assert.ok(findAttr(archive, "data-sam-workitem", "WI-101"), "accepted item moves into the archive");
-  assert.equal(archive.props.open, true, "the archive opens after this user's successful acceptance");
-  assert.ok(!compact(archive).includes("说明与示例一致"), "the accepted row is compact until the record is expanded");
-  assert.equal(compact(findAttr(view, "data-sam-count", "review")), undefined);
-  assert.equal(compact(findAttr(view, "data-sam-count", "accepted")), "1 验收通过");
-  assert.ok(compact(view).includes(hostText), "host result text (including projection warning) is surfaced");
-  assert.equal(findAttr(view, "data-sam-review-verdict"), undefined, "the review form closes after success");
+  assert.equal(findAttr(view, "data-sam-panel").props["data-view"], "list", "accept returns to the queue list");
+  assert.equal(findAttr(view, "data-sam-tab", "active").props["aria-selected"], "true");
+  assert.equal(findAttr(view, "data-sam-open", "WI-101"), undefined, "accepted item leaves the active tab");
+  assert.deepEqual(findAllAttr(view, "data-sam-open").map((row) => row.props["data-sam-workitem"]), []);
+  assert.deepEqual(findAllAttr(view, "data-sam-tab").map(compact), ["待处理 0", "已验收 1", "旧记录 0"]);
+  assert.ok(compact(view).includes(zh["inbox.empty.active"]));
+  assert.ok(compact(view).includes(hostText), "the host result text, including any projection warning, is surfaced");
+  assert.ok(compact(findAttr(view, "data-sam-feedback")).includes(hostText));
+  assert.equal(findAttr(view, "data-sam-review-verdict"), undefined, "the form closes after success");
   assert.equal(findAttr(view, "data-sam-review-note"), undefined);
-  const acceptedToggle = findAttr(view, "data-sam-toggle", "WI-101");
-  assert.ok(acceptedToggle, "accepted items are expandable compact rows");
-  assert.ok(acceptedToggle.props.className.includes("is-compact"));
-  acceptedToggle.props.onClick();
+
+  findAttr(view, "data-sam-tab", "accepted").props.onClick();
   view = runtime.render();
-  archive = findAttr(view, "data-sam-group", "accepted");
-  assert.ok(compact(archive).includes("说明与示例一致"), "the saved note appears once the accepted record is expanded");
-  assert.ok(compact(archive).includes("用户 本机"), "expanded accepted rows keep the host's decision provenance");
-  assert.ok(compact(archive).includes("r3"), "expanded accepted rows keep the accepted revision");
+  assert.ok(findAttr(view, "data-sam-open", "WI-101"), "accepted item moves into the accepted tab");
+  view = openRow(runtime, "WI-101");
+  assert.ok(findAttr(view, "data-sam-acceptance-record", "accepted"), "the accepted record is visible immediately in detail");
+  const acceptedText = compact(findAttr(view, "data-sam-panel"));
+  assert.ok(acceptedText.includes("说明与示例一致"), "the saved note is shown");
+  assert.ok(acceptedText.includes("本机"), "the decision provenance is shown");
+  assert.ok(acceptedText.includes("基于修订 3"), "the accepted revision is shown");
+  assert.equal(findAttr(view, "data-sam-review-form"), undefined, "accepted records cannot be re-opened for review");
+  assert.equal(findAttr(view, "data-sam-decision"), undefined);
+  assert.equal(findAttr(view, "data-sam-end"), undefined);
+  findAttr(view, "data-sam-detail-tab", "records").props.onClick();
+  view = runtime.render();
+  assert.ok(compact(findAttr(view, "id", "sam-inbox-detail-panel")).includes("验收通过"));
+  assert.ok(compact(findAttr(view, "id", "sam-inbox-detail-panel")).includes("cmd-901"));
 }
-console.log("ok: accept submits a trimmed optional note bound to the revision, surfaces the host text, and archives optimistically");
+console.log("ok: accept submits a trimmed optional note, archives optimistically, and shows the host text");
 
 // ---------------------------------------------------------------------------
-// Rejection flow and re-review
+// Rejection: stays active, saves the note, keeps the form available for retry
 // ---------------------------------------------------------------------------
 
 {
@@ -693,11 +763,7 @@ console.log("ok: accept submits a trimmed optional note bound to the revision, s
       return { ok: true, commandId: "cmd-902", text: "已记录退回修改。" };
     },
   });
-  let view = runtime.render();
-  findAttr(view, "data-sam-toggle", "WI-101").props.onClick();
-  view = runtime.render();
-  findAttr(view, "data-sam-review-start", "WI-101").props.onClick();
-  view = runtime.render();
+  let view = openRow(runtime, "WI-101");
   findAttr(view, "data-sam-review-note", "WI-101").props.onChange({ target: { value: "需要补充测试" } });
   view = runtime.render();
   await findAttr(view, "data-sam-review-verdict", "rejected").props.onClick();
@@ -709,88 +775,72 @@ console.log("ok: accept submits a trimmed optional note bound to the revision, s
     basedOnRevision: 3,
     note: "需要补充测试",
   });
-  const article = findAttr(view, "data-sam-workitem", "WI-101");
-  assert.ok(article, "rejected items stay in the active list for rework");
-  assert.ok(compact(article).includes("已退回"));
-  assert.ok(compact(article).includes("需要补充测试"), "the rejected note stays visible");
+  assert.equal(findAttr(view, "data-sam-panel").props["data-view"], "list", "reject also returns to the list");
+  const row = findAttr(view, "data-sam-open", "WI-101");
+  assert.ok(row, "rejected items stay in the active queue for rework");
+  assert.ok(compact(row).includes("已退回"));
   assert.ok(compact(view).includes("已记录退回修改。"));
-  const again = findAttr(view, "data-sam-review-start", "WI-101");
-  assert.ok(again);
-  assert.equal(compact(again), "重新验收");
-  assert.equal(findAttr(view, "data-sam-review-note"), undefined, "the form closes after the rejection is recorded");
-  assert.equal(compact(findAttr(view, "data-sam-count", "rejected")), "1 已退回");
-  assert.equal(findAttr(view, "data-sam-count", "review"), undefined);
-  assert.equal(findAttr(findAttr(view, "data-sam-group", "accepted"), "data-sam-workitem", "WI-101"), undefined,
-    "a rejected item never moves into the accepted archive");
+  assert.deepEqual(findAllAttr(view, "data-sam-tab").map(compact), ["待处理 1", "已验收 0", "旧记录 0"]);
+  assert.equal(findAttr(view, "data-sam-review-note"), undefined, "the list has no lingering form");
 
-  again.props.onClick();
-  view = runtime.render();
-  const emptyNote = findAttr(view, "data-sam-review-note", "WI-101");
-  assert.equal(emptyNote.props.value, "");
-  emptyNote.props.onChange({ target: { value: "   " } });
+  view = openRow(runtime, "WI-101");
+  assert.ok(findAttr(view, "data-sam-decision", "review"), "the decision bar is available directly on rejected items");
+  assert.equal(findAttr(view, "data-sam-review-note", "WI-101").props.value, "",
+    "a fresh rejected detail opens with an empty optional note");
+  assert.ok(findAttr(view, "data-sam-acceptance-record", "rejected"));
+  assert.ok(compact(findAttr(view, "data-sam-panel")).includes("需要补充测试"),
+    "the previous rejection note remains visible in the record");
+  findAttr(view, "data-sam-review-note", "WI-101").props.onChange({ target: { value: "   " } });
   view = runtime.render();
   await findAttr(view, "data-sam-review-verdict", "rejected").props.onClick();
   view = runtime.render();
   assert.equal(calls[1].note, "", "whitespace-only notes are sent as an empty optional note");
-  assert.ok(compact(view).includes("未填写验收意见"), "a blank rejection explains that no note was supplied");
+  view = openRow(runtime, "WI-101");
+  assert.ok(compact(findAttr(view, "data-sam-panel")).includes("未填写验收意见"), "a blank rejection is explained truthfully");
 }
-console.log("ok: reject keeps the item active, records the note, and offers re-review with an empty note");
+console.log("ok: reject keeps the item active, saves the note, and keeps an empty-note retry available");
 
 // ---------------------------------------------------------------------------
-// Failed acceptance retains the draft and surfaces the host error
+// Failure, busy and unavailable seams never fake a write
 // ---------------------------------------------------------------------------
 
 {
-  const state = dockState([pending]);
-  let invoked = 0;
   const runtime = makeHookRenderer({
-    useProjection: () => state,
+    useProjection: () => dockState([pending]),
     t,
-    submitAcceptance: async () => {
-      invoked += 1;
-      return { ok: false, error: "Revision conflict: reload and review again." };
-    },
+    submitAcceptance: async () => ({ ok: false, error: "Revision conflict: reload and review again." }),
   });
-  let view = runtime.render();
-  findAttr(view, "data-sam-toggle", "WI-101").props.onClick();
-  view = runtime.render();
-  findAttr(view, "data-sam-review-start", "WI-101").props.onClick();
-  view = runtime.render();
+  let view = openRow(runtime, "WI-101");
   findAttr(view, "data-sam-review-note", "WI-101").props.onChange({ target: { value: "保留这段意见" } });
   view = runtime.render();
   await findAttr(view, "data-sam-review-verdict", "accepted").props.onClick();
   view = runtime.render();
-
-  assert.equal(invoked, 1);
+  assert.equal(findAttr(view, "data-sam-panel").props["data-view"], "detail", "the form stays open after a failed write");
   assert.ok(compact(view).includes("Revision conflict: reload and review again."));
-  assert.ok(compact(view).includes("提交失败"));
+  assert.ok(compact(view).includes("验收失败"));
   const note = findAttr(view, "data-sam-review-note", "WI-101");
-  assert.ok(note, "the form stays open after a failed write");
+  assert.ok(note);
   assert.equal(note.props.value, "保留这段意见", "a failed acceptance never loses the typed note");
   assert.equal(findAttr(view, "data-sam-review-verdict", "accepted").props.disabled, false);
-  assert.ok(findAttr(findAttr(view, "data-sam-group", "active"), "data-sam-workitem", "WI-101"));
-  assert.equal(findAttr(findAttr(view, "data-sam-group", "accepted"), "data-sam-workitem", "WI-101"), undefined);
+  assert.equal(findAttr(view, "data-sam-review-verdict", "rejected").props.disabled, false);
 }
-console.log("ok: failed submissions retain the draft, keep the form open, and show the host error");
-
-// ---------------------------------------------------------------------------
-// No submit seam means no fake acceptance write
-// ---------------------------------------------------------------------------
 
 {
   const runtime = makeHookRenderer({ useProjection: () => dockState([pending]), t });
-  let view = runtime.render();
-  findAttr(view, "data-sam-toggle", "WI-101").props.onClick();
+  let view = openRow(runtime, "WI-101");
+  assert.equal(findAttr(view, "data-sam-review-note", "WI-101").props.disabled, true,
+    "without a host submit seam the optional note is disabled");
+  assert.ok(findAllAttr(view, "data-sam-review-verdict").every((button) => button.props.disabled === true),
+    "without a host submit seam both verdicts are disabled");
+  assert.equal(findAttr(view, "data-sam-decision", "review") !== undefined, true,
+    "the read-only decision context still explains the state");
+  await findAttr(view, "data-sam-review-verdict", "accepted").props.onClick();
   view = runtime.render();
-  const start = findAttr(view, "data-sam-review-start", "WI-101");
-  assert.ok(start);
-  assert.equal(start.props.disabled, true, "without a host submit seam the start action is disabled");
-  start.props.onClick();
-  view = runtime.render();
-  assert.equal(findAttr(view, "data-sam-review-note"), undefined, "no local-only accept form opens without a submit seam");
-  assert.equal(findAttr(view, "data-sam-review-verdict"), undefined);
+  assert.equal(findAttr(view, "data-sam-panel").props["data-view"], "detail");
+  assert.equal(findAttr(view, "data-sam-acceptance-record"), undefined,
+    "no acceptance record is fabricated without a host acknowledgement");
 }
-console.log("ok: without a host submit seam the dock cannot start or fake an acceptance");
+console.log("ok: failed and unavailable submissions retain drafts, explain errors, and never fake acceptance");
 
 // ---------------------------------------------------------------------------
 // Manual end: active items expose one honest action and settle into cancelled
@@ -798,20 +848,18 @@ console.log("ok: without a host submit seam the dock cannot start or fake an acc
 
 {
   const runtime = makeHookRenderer({ useProjection: () => dockState([cancelled]), t });
-  const view = runtime.render();
-  assert.equal(compact(findAttr(view, "data-sam-count", "cancelled")), "1 已结束");
-  assert.equal(findAttr(view, "data-sam-count", "working"), undefined);
-  const row = findAttr(view, "data-sam-workitem", "WI-109");
+  let view = runtime.render();
+  const row = findAttr(view, "data-sam-open", "WI-109");
   assert.ok(compact(row).includes("已手动结束"));
-  assert.ok(compact(row).includes("已手动结束的任务"));
-  assert.equal(findAttr(row, "data-sam-review-start"), undefined, "a cancelled item offers no acceptance start");
-  findAttr(view, "data-sam-toggle", "WI-109").props.onClick();
-  const opened = runtime.render();
-  const detail = findAttr(opened, "data-sam-workitem", "WI-109");
-  assert.ok(compact(detail).includes("结束原因：用户手动结束"));
-  assert.ok(compact(detail).includes(t("end.endedTitle")));
-  assert.ok(compact(detail).includes(t("end.endedHelp")));
-  assert.equal(findAttr(opened, "data-sam-end", "WI-109"), undefined);
+  assert.ok(compact(view).includes(zh["end.endedTitle"]) === false, "the list stays compact and does not show detail help");
+  view = openRow(runtime, "WI-109");
+  const text = compact(findAttr(view, "data-sam-panel"));
+  assert.ok(text.includes("结束原因：用户手动结束"));
+  assert.ok(text.includes(zh["end.endedTitle"]));
+  assert.ok(text.includes(zh["end.endedHelp"]));
+  assert.equal(findAttr(view, "data-sam-end", "WI-109"), undefined);
+  assert.equal(findAttr(view, "data-sam-decision"), undefined);
+  assert.equal(findAttr(view, "data-sam-review-form"), undefined);
 }
 
 {
@@ -826,35 +874,38 @@ console.log("ok: without a host submit seam the dock cannot start or fake an acc
     },
   });
   let view = runtime.render();
-  assert.equal(findAttr(view, "data-sam-end", "WI-106"), undefined, "the end action stays inside the expanded item");
-  findAttr(view, "data-sam-toggle", "WI-106").props.onClick();
-  view = runtime.render();
+  assert.equal(findAttr(view, "data-sam-end", "WI-106"), undefined, "end stays out of the list");
+  view = openRow(runtime, "WI-106");
   const button = findAttr(view, "data-sam-end", "WI-106");
-  assert.ok(button, "an active working item exposes the manual end button");
+  assert.ok(button, "a working detail exposes the manual end action");
   assert.equal(compact(button), "手动结束");
-  assert.equal(Boolean(button.props.disabled), false);
+  assert.equal(button.props.disabled, false);
+  assert.ok(findAttr(view, "data-sam-decision", "end"));
 
-  const pending = button.props.onClick();
+  const pendingPromise = button.props.onClick();
   view = runtime.render();
   assert.deepEqual(requests, [{ id: "WI-106", reason: "用户手动结束" }],
     "the UI sends the id and default reason, never a stale revision");
-  const busy = findAttr(view, "data-sam-end", "WI-106");
-  assert.equal(busy.props.disabled, true, "a second click cannot race the same end request");
-  assert.equal(compact(busy), "正在结束…");
+  assert.equal(findAttr(view, "data-sam-end", "WI-106").props.disabled, true);
+  assert.equal(compact(findAttr(view, "data-sam-end", "WI-106")), "正在结束…");
 
   settle({ ok: true, text: "Manually ended WI-106 in the host." });
-  await pending;
+  await pendingPromise;
   view = runtime.render();
   assert.equal(findAttr(view, "data-sam-end", "WI-106"), undefined, "the ended item no longer offers the action");
-  assert.equal(compact(findAttr(view, "data-sam-count", "working")), undefined, "the optimistic row left the working bucket");
-  assert.equal(compact(findAttr(view, "data-sam-count", "cancelled")), "1 已结束");
-  const endedRow = findAttr(view, "data-sam-workitem", "WI-106");
+  assert.equal(findAttr(view, "data-sam-panel").props["data-view"], "detail", "ending keeps the current detail readable");
+  assert.equal(findAttr(view, "data-sam-panel").props["data-sam-detail"], "WI-106");
+  assert.ok(compact(findAttr(view, "data-sam-panel")).includes("Manually ended WI-106 in the host."));
+  const endedText = compact(findAttr(view, "data-sam-panel"));
+  assert.ok(endedText.includes(zh["end.endedTitle"]));
+  assert.ok(endedText.includes(zh["end.endedHelp"]));
+  assert.equal(findAttr(view, "data-sam-decision"), undefined);
+  findAttr(view, "data-sam-back").props.onClick();
+  view = runtime.render();
+  assert.deepEqual(findAllAttr(view, "data-sam-tab").map(compact), ["待处理 1", "已验收 0", "旧记录 0"]);
+  const endedRow = findAttr(view, "data-sam-open", "WI-106");
+  assert.ok(endedRow);
   assert.ok(compact(endedRow).includes("已手动结束"));
-  assert.ok(compact(endedRow).includes("结束原因：用户手动结束"));
-  assert.ok(compact(endedRow).includes(t("end.endedTitle")));
-  assert.ok(compact(endedRow).includes(t("end.endedHelp")));
-  assert.equal(findAttr(endedRow, "data-sam-review-start"), undefined);
-  assert.ok(compact(view).includes("Manually ended WI-106 in the host."));
 }
 
 {
@@ -863,13 +914,10 @@ console.log("ok: without a host submit seam the dock cannot start or fake an acc
     t,
     submitEnd: async () => ({ ok: false, error: "Ledger is read-only" }),
   });
-  let view = runtime.render();
-  findAttr(view, "data-sam-toggle", "WI-106").props.onClick();
-  view = runtime.render();
+  let view = openRow(runtime, "WI-106");
   await findAttr(view, "data-sam-end", "WI-106").props.onClick();
   view = runtime.render();
-  assert.equal(compact(findAttr(view, "data-sam-count", "working")), "1 进行中", "a failed end leaves the item active");
-  assert.equal(findAttr(view, "data-sam-count", "cancelled"), undefined);
+  assert.equal(findAttr(view, "data-sam-panel").props["data-sam-detail"], "WI-106", "a failed end leaves the item active");
   assert.ok(compact(view).includes("结束失败：Ledger is read-only"));
   const retry = findAttr(view, "data-sam-end", "WI-106");
   assert.ok(retry);
@@ -879,21 +927,28 @@ console.log("ok: without a host submit seam the dock cannot start or fake an acc
 
 {
   const runtime = makeHookRenderer({ useProjection: () => dockState([working]), t });
-  let view = runtime.render();
-  findAttr(view, "data-sam-toggle", "WI-106").props.onClick();
-  view = runtime.render();
+  let view = openRow(runtime, "WI-106");
   const button = findAttr(view, "data-sam-end", "WI-106");
   assert.equal(button.props.disabled, true, "without a host end seam the end action is disabled");
-  assert.ok(compact(view).includes(t("end.noHost")));
+  assert.ok(compact(view).includes(zh["end.noHost"]));
   await button.props.onClick();
   view = runtime.render();
-  assert.ok(compact(view).includes(t("end.noHost")));
-  assert.ok(findAttr(view, "data-sam-workitem", "WI-106"), "the item is never locally ended without a host acknowledgement");
+  assert.ok(compact(view).includes(zh["end.noHost"]));
+  assert.equal(findAttr(view, "data-sam-panel").props["data-sam-detail"], "WI-106", "the item is never locally ended without a host acknowledgement");
+  assert.ok(findAttr(view, "data-sam-end", "WI-106"));
 }
-console.log("ok: manual end is available on active items, disables while busy, reconciles failures, and never fakes success");
+
+{
+  const runtime = makeHookRenderer({ useProjection: () => dockState([blocked]), t });
+  let view = openRow(runtime, "WI-105");
+  const button = findAttr(view, "data-sam-end", "WI-105");
+  assert.ok(button, "blocked items also expose manual end");
+  assert.ok(compact(view).includes("受阻原因：需要确认导出目录。"));
+}
+console.log("ok: manual end is available on active detail items, disables while busy, reconciles failures and keeps truth");
 
 // ---------------------------------------------------------------------------
-// Artifact buttons call the injected opener; results and failures are visible
+// Artifact buttons call the injected opener; results and failures stay visible
 // ---------------------------------------------------------------------------
 
 {
@@ -907,44 +962,36 @@ console.log("ok: manual end is available on active items, disables while busy, r
       return nextOpenResult;
     },
   });
-  let view = runtime.render();
-  findAttr(view, "data-sam-toggle", "WI-101").props.onClick();
-  view = runtime.render();
+  let view = openRow(runtime, "WI-101");
   let buttons = findAllAttr(view, "data-sam-artifact");
   assert.equal(buttons.length, 2);
-  buttons[0].props.onClick();
-  await Promise.resolve();
-  await Promise.resolve();
+  await buttons[0].props.onClick();
   view = runtime.render();
   assert.equal(opened.length, 1);
   assert.equal(opened[0].item.id, "WI-101");
   assert.equal(opened[0].artifact.path, "docs/guide.md");
   assert.ok(compact(view).includes(fill("artifact.opened", { name: "guide.md" })));
-  assert.equal(findAttr(view, "data-sam-toggle", "WI-101").props["aria-expanded"], true, "opening an artifact keeps detail open");
+  assert.equal(findAttr(view, "data-sam-panel").props["data-sam-detail"], "WI-101", "opening an artifact keeps detail open");
 
   nextOpenResult = { ok: false, errorKey: "artifact.error.noCwd" };
   buttons = findAllAttr(view, "data-sam-artifact");
-  buttons[1].props.onClick();
-  await Promise.resolve();
-  await Promise.resolve();
+  await buttons[1].props.onClick();
   view = runtime.render();
   assert.equal(opened.length, 2);
   assert.ok(compact(view).includes(t("artifact.error.noCwd")));
+  assert.equal(findAttr(view, "data-sam-panel").props["data-sam-detail"], "WI-101");
 }
 
 {
   const runtime = makeHookRenderer({ useProjection: () => dockState([pending]), t });
-  let view = runtime.render();
-  findAttr(view, "data-sam-toggle", "WI-101").props.onClick();
-  view = runtime.render();
+  let view = openRow(runtime, "WI-101");
   const buttons = findAllAttr(view, "data-sam-artifact");
   assert.ok(buttons.length > 0);
   assert.ok(buttons.every((node) => node.props.disabled === true), "without an opener the artifact buttons are inert");
   assert.equal(findAttr(view, "data-sam-artifact-static", undefined), undefined,
     "non-openable artifacts never become fake buttons");
 }
-console.log("ok: artifact buttons call the host seam, keep detail open, and surface failure text");
-
+console.log("ok: artifact buttons call the host seam, keep the detail open, and surface failure text");
 // ---------------------------------------------------------------------------
 // Pure address and target helpers mirror @deepseek-ai/dsh-util-workspace-path
 // ---------------------------------------------------------------------------

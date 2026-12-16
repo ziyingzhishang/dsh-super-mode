@@ -1,17 +1,18 @@
 #!/usr/bin/env node
-// Render the documentation close-up of the SAM work-item dock from the real
-// client.js, over CDP, with synthetic data.
+// Render the documentation close-ups of the SAM work-item dock from the real
+// client.js, over CDP, with synthetic data only.
 //
 // Usage: node tools/render-effect-dock.mjs [--lang both|zh|en] [--out-dir docs]
 //
-// Page height is found dynamically: the script reads `scrollHeight` from the
-// live document (and the dock body's scroll/client heights) until the viewport
-// stabilises and the expanded content is no longer clipped. Because the live
-// dock now pins its top while a row is open, the illustration resets the height
-// to auto after opening the detail (as a double-click on the handle does) to
-// show the whole expanded state. No screenshot coordinates are used to pick
-// the height. The PNGs are then written to
-// docs/effect-workitem-dock.{en,zh-CN}.png.
+// Direction A has two surfaces that matter in the docs: the list (clickable
+// status tabs and scan-friendly rows) and the opened detail (reading height,
+// fixed decision footer). Both are captured per language. The page height is
+// found dynamically from the live document's scrollHeight until it stabilises;
+// no screenshot coordinates are used to pick the height. The opened detail is a
+// real reading pane: its body may scroll while the footer stays fixed, so the
+// script asserts the footer geometry instead of trying to unclip the scroll
+// body. PNGs are written to docs/effect-workitem-list.* and
+// docs/effect-workitem-dock.*.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -20,9 +21,7 @@ import {
   EXPECTED_ACCEPTED_COUNT,
   EXPECTED_ROW_COUNT,
   PENDING_ID,
-  REVIEW_NOTE_FOR,
   REPO_ROOT,
-  collectLayoutFacts,
   launchChrome,
   openHarnessPage,
   startHarnessServer,
@@ -31,6 +30,7 @@ import {
 const WIDTH = 1440;
 const INITIAL_HEIGHT = 900;
 const LANG_SUFFIX = { zh: "zh-CN", en: "en" };
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function parseArgs(argv) {
   let langs = ["zh", "en"];
@@ -51,203 +51,213 @@ function parseArgs(argv) {
   return { langs, outDir };
 }
 
-async function measureDocument(page) {
-  return page.evaluate(`(() => {
-    const root = document.documentElement;
-    const body = document.body;
-    const panel = document.querySelector('[data-sam-panel]');
-    const dockBody = document.querySelector('.sam-body');
-    return {
-      viewportWidth: innerWidth,
-      viewportHeight: innerHeight,
-      scrollWidth: root.scrollWidth,
+const FACTS = `(() => {
+  const round = (value) => Math.round(value * 100) / 100;
+  const rect = (element) => {
+    if (!element) return null;
+    const r = element.getBoundingClientRect();
+    return { x: round(r.x), y: round(r.y), width: round(r.width), height: round(r.height), right: round(r.right), bottom: round(r.bottom) };
+  };
+  const root = document.documentElement;
+  const panel = document.querySelector('[data-sam-panel]');
+  if (!panel) return { missingPanel: true, errors: (window.__samHarness && window.__samHarness.errors) || [] };
+  const footer = panel.querySelector('.samx-foot');
+  const scroll = panel.querySelector('.samx-detail-scroll');
+  const resizer = panel.querySelector('[data-sam-resizer]');
+  const tabs = Array.from(panel.querySelectorAll('[data-sam-tab]')).map((tab) => ({
+    key: tab.getAttribute('data-sam-tab'),
+    text: (tab.textContent || '').trim(),
+    selected: tab.getAttribute('aria-selected') === 'true',
+  }));
+  return {
+    viewport: { width: innerWidth, height: innerHeight },
+    document: {
       clientWidth: root.clientWidth,
+      scrollWidth: root.scrollWidth,
       scrollHeight: root.scrollHeight,
-      bodyScrollHeight: body.scrollHeight,
-      bodyBottom: Math.round(body.getBoundingClientRect().bottom * 100) / 100,
-      panel: panel ? { clientHeight: panel.clientHeight, scrollHeight: panel.scrollHeight } : null,
-      dockBody: dockBody ? { clientHeight: dockBody.clientHeight, scrollHeight: dockBody.scrollHeight } : null,
-    };
-  })()`);
+      bodyScrollHeight: document.body.scrollHeight,
+    },
+    view: panel.getAttribute('data-view'),
+    detailId: panel.getAttribute('data-sam-detail'),
+    panel: rect(panel),
+    scroll: scroll ? { clientHeight: scroll.clientHeight, scrollHeight: scroll.scrollHeight } : null,
+    footer: rect(footer),
+    footerDisplay: footer ? getComputedStyle(footer).display : null,
+    footerPosition: footer ? getComputedStyle(footer).position : null,
+    resizerDisplay: resizer ? getComputedStyle(resizer).display : null,
+    tabs,
+    detailTabs: Array.from(panel.querySelectorAll('[data-sam-detail-tab]')).map((tab) => ({
+      key: tab.getAttribute('data-sam-detail-tab'),
+      text: (tab.textContent || '').trim(),
+      selected: tab.getAttribute('aria-selected') === 'true',
+    })),
+    rows: Array.from(panel.querySelectorAll('[data-sam-open]')).map((row) => ({
+      id: row.getAttribute('data-sam-workitem'),
+      text: (row.textContent || '').replace(/\\s+/g, ' ').trim(),
+    })),
+    styleLoaded: Boolean(document.querySelector('#sam-client-style') && document.querySelector('#sam-client-style').textContent.length > 1000),
+    harnessErrors: (window.__samHarness && window.__samHarness.errors) || [],
+  };
+})()`;
+
+async function facts(page) {
+  return page.evaluate(FACTS);
 }
 
 async function fitHeightToContent(page, lang, log) {
   let height = INITIAL_HEIGHT;
   let stable = false;
-  let last = null;
-
   for (let attempt = 1; attempt <= 8; attempt += 1) {
     await page.setViewport(WIDTH, height);
     await page.evaluate("window.scrollTo(0, 0); true");
-    const measured = await measureDocument(page);
-    last = measured;
-    const clippedBy = measured.dockBody ? Math.max(0, measured.dockBody.scrollHeight - measured.dockBody.clientHeight) : 0;
-    log.push({
-      attempt,
-      viewportHeight: height,
-      scrollHeight: measured.scrollHeight,
-      bodyScrollHeight: measured.bodyScrollHeight,
-      panelClientHeight: measured.panel?.clientHeight,
-      panelScrollHeight: measured.panel?.scrollHeight,
-      dockBodyClientHeight: measured.dockBody?.clientHeight,
-      dockBodyScrollHeight: measured.dockBody?.scrollHeight,
-      clippedBy,
-    });
-
-    if (clippedBy > 1) {
-      // A height-capped dock hides overflow internally. Raise the viewport by
-      // the measured delta plus a margin so the next measurement sees the
-      // natural document, not the capped dock.
-      height = Math.max(height + clippedBy + 24, measured.scrollHeight);
-      continue;
+    await sleep(80);
+    const measured = await page.evaluate(`(() => {
+      const root = document.documentElement;
+      const panel = document.querySelector('[data-sam-panel]');
+      const scroll = panel && panel.querySelector('.samx-detail-scroll');
+      return {
+        viewportWidth: innerWidth,
+        viewportHeight: innerHeight,
+        scrollWidth: root.scrollWidth,
+        clientWidth: root.clientWidth,
+        scrollHeight: root.scrollHeight,
+        bodyScrollHeight: document.body.scrollHeight,
+        panelHeight: panel ? panel.getBoundingClientRect().height : null,
+        detailScroll: scroll ? { clientHeight: scroll.clientHeight, scrollHeight: scroll.scrollHeight } : null,
+      };
+    })()`);
+    log.push({ attempt, viewportHeight: height, ...measured });
+    if (measured.scrollWidth > WIDTH + 1 || measured.clientWidth !== WIDTH) {
+      throw new Error(`Unexpected horizontal document size for ${lang} at ${height}px: ${JSON.stringify(measured)}`);
     }
-
-    if (measured.scrollHeight > height + 1) {
-      height = measured.scrollHeight;
-      continue;
-    }
-
-    // No clipped dock and the document fits: root scrollHeight now equals the
-    // viewport. body.scrollHeight is the intrinsic content height.
-    if (Math.abs(measured.bodyScrollHeight - height) <= 1) {
+    // The detail body is allowed to scroll inside its reading pane. The page
+    // itself must fit the measured viewport once the footer and legend end.
+    // body.scrollHeight is the intrinsic content height; documentElement's
+    // scrollHeight is clamped to the viewport, so the intrinsic value drives
+    // the fit (same contract as the pre-Direction-A illustration).
+    const target = measured.bodyScrollHeight;
+    if (Math.abs(target - height) <= 1) {
       stable = true;
       break;
     }
-    const target = measured.bodyScrollHeight;
     if (target < 320) throw new Error(`Refusing implausibly small document height ${target} for ${lang}`);
     height = target;
   }
-
-  if (!stable) {
-    throw new Error(`Could not stabilise the docs viewport height for ${lang}; measurements: ${JSON.stringify(log)}`);
+  if (!stable) throw new Error(`Could not stabilise the docs viewport height for ${lang}: ${JSON.stringify(log)}`);
+  const final = await facts(page);
+  const overflow = final.document.scrollWidth - final.document.clientWidth;
+  if (final.viewport.height !== height || final.document.scrollHeight > height + 1 || overflow > 1) {
+    throw new Error(`Docs page not settled for ${lang}: ${JSON.stringify({ height, document: final.document })}`);
   }
-
-  const final = await measureDocument(page);
-  const verticalOverflow = final.scrollHeight - final.viewportHeight;
-  if (final.viewportHeight !== height || verticalOverflow < -1 || final.scrollHeight !== height) {
-    throw new Error(`Viewport not settled at measured scrollHeight for ${lang}: ${JSON.stringify({ height, final })}`);
-  }
-  if (final.scrollWidth !== WIDTH || final.clientWidth !== WIDTH) {
-    throw new Error(`Unexpected horizontal document size for ${lang}: ${JSON.stringify({ width: WIDTH, final })}`);
-  }
-  if (final.panel.scrollHeight > final.panel.clientHeight + 1) {
-    throw new Error(`Dock is still height-clipped after fitting for ${lang}: ${JSON.stringify(final.panel)}`);
-  }
-  if (!final.dockBody || final.dockBody.scrollHeight > final.dockBody.clientHeight + 1) {
-    throw new Error(`Dock body content is still clipped after fitting for ${lang}: ${JSON.stringify(final.dockBody)}`);
-  }
-  return { height, last, log };
+  return { height, final, log };
 }
 
-async function renderLanguage(page, baseUrl, lang, outDir) {
-  const suffix = LANG_SUFFIX[lang];
-  const note = REVIEW_NOTE_FOR[lang];
-  const log = [];
-
-  await page.setViewport(WIDTH, INITIAL_HEIGHT);
-  await page.goto(`${baseUrl}/harness?lang=${lang}&variant=docs`);
-  let facts = await collectLayoutFacts(page);
-  if (facts.missingPanel || facts.rows.active !== EXPECTED_ROW_COUNT || facts.rows.accepted !== EXPECTED_ACCEPTED_COUNT) {
-    throw new Error(`Docs harness did not render the expected rows for ${lang}: ${JSON.stringify(facts.rows)}`);
-  }
-  if (facts.clientStyleLoaded !== true) throw new Error(`Client stylesheet missing for ${lang}`);
-
-  const toggled = await page.evaluate(`(() => {
-    const button = document.querySelector('[data-sam-toggle="${PENDING_ID}"]');
-    if (!button) return false;
-    button.click();
-    return true;
-  })()`);
-  if (!toggled) throw new Error(`Could not find the pending item row for ${lang}`);
-  await page.waitFor(`Boolean(document.querySelector('[data-sam-panel] .detail'))`, { label: "expanded detail" });
-
-  const reviewOpened = await page.evaluate(`(() => {
-    const button = document.querySelector('[data-sam-review-start="${PENDING_ID}"]');
-    if (!button) return false;
-    button.click();
-    return true;
-  })()`);
-  if (!reviewOpened) throw new Error(`Could not find the review action for ${lang}`);
-  await page.waitFor(`Boolean(document.querySelector('[data-sam-review-form="${PENDING_ID}"]'))`, { label: "review form" });
-
-  const focused = await page.evaluate(`(() => {
-    const textarea = document.querySelector('[data-sam-review-note="${PENDING_ID}"]');
-    if (!textarea) return false;
-    textarea.focus();
-    return document.activeElement === textarea;
-  })()`);
-  if (!focused) throw new Error(`Could not focus the review note for ${lang}`);
-  await page.send("Input.insertText", { text: note });
-  await page.waitFor(
-    `document.querySelector('[data-sam-review-note="${PENDING_ID}"]').value === ${JSON.stringify(note)}`,
-    { label: "review note", timeoutMs: 3000 },
-  );
-  // Expanding pins the dock at its current height in the host. For this
-  // content-focused illustration, reset that manual height to auto through
-  // the same handle double-click users have, so the full detail can fit.
-  const reset = await page.evaluate(`(() => {
-    const handle = document.querySelector("[data-sam-panel-resize]");
-    if (!handle) return false;
-    handle.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
-    return true;
-  })()`);
-  if (!reset) throw new Error(`Could not reset the dock height for the illustration (${lang})`);
-  await page.evaluate("new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))");
-  const autoHeight = await page.evaluate(`(() => {
-    const panel = document.querySelector("[data-sam-panel]");
-    return { heightVar: panel.style.getPropertyValue("--sam-panel-height"), storage: localStorage.getItem("superagent-mode:sam-panel-height.v1") };
-  })()`);
-  if (autoHeight.heightVar !== "" || autoHeight.storage !== null) {
-    throw new Error(`The docs illustration did not reset to auto height for ${lang}: ${JSON.stringify(autoHeight)}`);
-  }
-  // The screenshot is a static illustration, so drop the keyboard focus ring.
+async function blurAndTop(page) {
   await page.evaluate("document.activeElement && document.activeElement.blur && document.activeElement.blur(); window.scrollTo(0, 0); true");
+}
 
-  const fitted = await fitHeightToContent(page, lang, log);
-  facts = await collectLayoutFacts(page);
-  const errors = [...new Set([...page.errors, ...(facts.harnessErrors || [])])];
-  if (errors.length > 0) throw new Error(`Console or harness errors while rendering ${lang}: ${JSON.stringify(errors)}`);
-  if (facts.details.count !== 1 || !facts.details.formRect || facts.details.textareaValue !== note) {
-    throw new Error(`The rendered docs state is incomplete for ${lang}: ${JSON.stringify({ count: facts.details.count, form: facts.details.formRect, noteLength: facts.details.textareaValue?.length })}`);
-  }
-  if (facts.horizontal.documentOverflow > 1 || facts.horizontal.panelOverflow > 1 || facts.horizontal.overflowingChildren.length > 0) {
-    throw new Error(`Horizontal overflow in the docs layout for ${lang}: ${JSON.stringify(facts.horizontal)}`);
-  }
+async function assertPageChrome(page, state, height, lang) {
   const lastChild = await page.evaluate(`(() => {
     const footer = document.querySelector('.endline');
     return footer ? footer.getBoundingClientRect().bottom : null;
   })()`);
-  if (lastChild === null || lastChild > fitted.height || lastChild < fitted.height - 80) {
-    throw new Error(`The footer does not end near the measured document bottom for ${lang}: footer=${lastChild}, height=${fitted.height}`);
+  if (lastChild === null || lastChild > height || lastChild < height - 80) {
+    throw new Error(`The footer does not end near the measured document bottom for ${lang}: footer=${lastChild}, height=${height}`);
   }
+  if (state.view === "list") {
+    if (state.rows.length !== EXPECTED_ROW_COUNT) throw new Error(`Unexpected active row count for ${lang}: ${JSON.stringify(state.rows)}`);
+    const accepted = state.tabs.find((tab) => tab.key === "accepted");
+    if (accepted && !accepted.text.includes(String(EXPECTED_ACCEPTED_COUNT))) throw new Error(`Unexpected accepted count for ${lang}: ${accepted.text}`);
+    if (state.footer) throw new Error(`The list view unexpectedly renders the decision footer for ${lang}`);
+    const pending = state.rows.find((row) => row.id === PENDING_ID);
+    if (!pending || !pending.text.includes("项产物") && !pending.text.includes("artifact")) {
+      throw new Error(`The list row no longer explains why it is waiting for ${lang}: ${pending && pending.text}`);
+    }
+  } else {
+    if (state.view !== "detail" || state.detailId !== PENDING_ID) throw new Error(`Detail did not open ${PENDING_ID} for ${lang}`);
+    if (!state.footer || state.footer.height >= 80) throw new Error(`The decision footer is missing or too tall for ${lang}: ${JSON.stringify(state.footer)}`);
+    if (state.footer.bottom > state.panel.bottom + 0.5 || state.footer.bottom > state.viewport.height + 0.5) {
+      throw new Error(`The decision footer is outside the panel/viewport for ${lang}: ${JSON.stringify({ footer: state.footer, panel: state.panel, viewport: state.viewport })}`);
+    }
+    if (state.resizerDisplay && state.resizerDisplay !== "none") throw new Error(`The resizer is still visible in detail for ${lang}`);
+    if (state.scroll && state.scroll.scrollHeight - state.scroll.clientHeight > 4) {
+      // Expected for a low viewport: this is the reading pane, not clipping.
+      // Recorded in the summary so reviewers can see how much is scrollable.
+    } else if (!state.scroll) {
+      throw new Error(`The detail reading pane is missing for ${lang}`);
+    }
+    const active = state.detailTabs.find((tab) => tab.selected);
+    if (!active || active.key !== "summary") throw new Error(`The opened detail does not start on Summary for ${lang}: ${JSON.stringify(state.detailTabs)}`);
+  }
+}
 
-  const pngPath = path.join(outDir, `effect-workitem-dock.${suffix}.png`);
+async function capture(page, outDir, name, lang, height) {
+  const pngPath = path.join(outDir, `${name}.${LANG_SUFFIX[lang]}.png`);
   const png = await page.screenshotPng(pngPath);
-  if (png.height !== fitted.height || png.width !== WIDTH) {
-    throw new Error(`Screenshot dimensions differ from measured document for ${lang}: png=${JSON.stringify(png)} expected=${WIDTH}x${fitted.height}`);
+  if (png.width !== WIDTH || png.height !== height) {
+    throw new Error(`Screenshot dimensions differ from measured document for ${lang}/${name}: png=${JSON.stringify(png)} expected=${WIDTH}x${height}`);
   }
+  return { png: path.relative(REPO_ROOT, pngPath), pngBytes: fs.statSync(pngPath).size };
+}
 
-  const summary = {
+async function renderLanguage(page, baseUrl, lang, outDir) {
+  const log = [];
+  await page.setViewport(WIDTH, INITIAL_HEIGHT);
+  await page.goto(`${baseUrl}/harness?lang=${lang}&variant=docs`);
+  await page.waitFor("Boolean(document.querySelector('[data-sam-panel]'))", { label: "docs panel" });
+  await sleep(300);
+  let state = await facts(page);
+  const errors0 = [...new Set([...page.errors, ...(state.harnessErrors || [])])];
+  if (errors0.length) throw new Error(`Console or harness errors on docs load for ${lang}: ${JSON.stringify(errors0)}`);
+  if (!state.styleLoaded) throw new Error(`Client stylesheet missing for ${lang}`);
+  if (state.view !== "list") throw new Error(`Docs harness did not start in list view for ${lang}`);
+
+  // 1. List close-up: status tabs as navigation, scan-friendly rows.
+  await blurAndTop(page);
+  let fitted = await fitHeightToContent(page, lang, log);
+  state = fitted.final;
+  await assertPageChrome(page, state, fitted.height, lang);
+  const listSummary = {
     lang,
+    view: "list",
     width: WIDTH,
     height: fitted.height,
-    png: path.relative(REPO_ROOT, pngPath),
-    pngBytes: fs.statSync(pngPath).size,
-    panel: { rect: facts.panel.rect, scrollHeight: facts.panel.scrollHeight, clientHeight: facts.panel.clientHeight },
-    layoutIterations: log,
-    checks: {
-      rows: facts.rows,
-      detailCount: facts.details.count,
-      formRect: facts.details.formRect,
-      textareaRect: facts.details.textareaRect,
-      textareaValue: facts.details.textareaValue,
-      decisionRect: facts.details.decisionRect,
-      gridColumns: facts.details.gridColumns,
-      horizontal: facts.horizontal,
-      consoleErrors: errors,
-    },
+    tabs: state.tabs,
+    rows: state.rows,
+    ...(await capture(page, outDir, "effect-workitem-list", lang, fitted.height)),
   };
-  return summary;
+
+  // 2. Detail close-up: default Summary tab, note collapsed, fixed footer.
+  await page.evaluate(`document.querySelector('[data-sam-open="${PENDING_ID}"]').click(); true`);
+  await page.waitFor(`document.querySelector('[data-sam-panel]').getAttribute('data-view') === 'detail'`, { label: "detail view" });
+  await sleep(360);
+  state = await facts(page);
+  if (state.errors && state.errors.length) throw new Error(`Harness error opening detail for ${lang}: ${JSON.stringify(state.errors)}`);
+  await blurAndTop(page);
+  fitted = await fitHeightToContent(page, lang, log);
+  state = fitted.final;
+  await assertPageChrome(page, state, fitted.height, lang);
+  state = await facts(page);
+  const errors = [...new Set([...page.errors, ...(state.harnessErrors || [])])];
+  if (errors.length) throw new Error(`Console or harness errors while rendering ${lang}: ${JSON.stringify(errors)}`);
+
+  const detailSummary = {
+    lang,
+    view: "detail",
+    width: WIDTH,
+    height: fitted.height,
+    detailId: state.detailId,
+    panel: state.panel,
+    detailScroll: state.scroll,
+    footer: state.footer,
+    footerPosition: state.footerPosition,
+    detailTabs: state.detailTabs,
+    tabs: state.tabs,
+    rows: state.rows,
+    ...(await capture(page, outDir, "effect-workitem-dock", lang, fitted.height)),
+  };
+
+  return { listSummary, detailSummary, log, errors };
 }
 
 async function main() {
@@ -259,20 +269,14 @@ async function main() {
   try {
     const summaries = [];
     for (const lang of langs) {
-      const summary = await renderLanguage(page, server.baseUrl, lang, outDir);
-      summaries.push(summary);
-      console.log(
-        `${lang.padEnd(2)}  ${summary.png}  ${summary.width}x${summary.height}  panel ${summary.panel.rect.width}x${summary.panel.rect.height}  ` +
-          `(${summary.layoutIterations.length} scrollHeight measurement${summary.layoutIterations.length === 1 ? "" : "s"}; no clipping)`,
-      );
-      for (const step of summary.layoutIterations) {
-        console.log(
-          `      h=${String(step.viewportHeight).padEnd(4)} scrollHeight=${String(step.scrollHeight).padEnd(4)} body=${String(step.bodyScrollHeight).padEnd(4)} ` +
-            `panel=${step.panelClientHeight}/${step.panelScrollHeight} dockBody=${step.dockBodyClientHeight}/${step.dockBodyScrollHeight}${step.clippedBy ? ` (clipped ${step.clippedBy})` : ""}`,
-          );
-      }
+      const output = await renderLanguage(page, server.baseUrl, lang, outDir);
+      summaries.push(output);
+      console.log(`${lang}: ${output.listSummary.png} ${output.listSummary.width}x${output.listSummary.height} · ${output.detailSummary.png} ${output.detailSummary.width}x${output.detailSummary.height}`);
+      console.log(`   list tabs: ${output.listSummary.tabs.map((tab) => `${tab.key}=${tab.text}`).join(" · ")}`);
+      console.log(`   detail: ${output.detailSummary.detailId} · footer=${output.detailSummary.footer.height}px (${output.detailSummary.footerPosition}) · scroll=${output.detailSummary.detailScroll.clientHeight}/${output.detailSummary.detailScroll.scrollHeight}`);
+      console.log(`   layout iterations: ${output.log.map((step) => `${step.viewportHeight}→${Math.max(step.bodyScrollHeight, step.scrollHeight)}`).join(", ")}`);
     }
-    console.log(`\nRendered ${summaries.length} documentation close-up${summaries.length === 1 ? "" : "s"} with chrome-headless-shell over CDP.`);
+    console.log(`\nRendered ${summaries.length * 2} documentation close-up${summaries.length === 2 ? "s" : ""} with chrome-headless-shell over CDP, with document height measured from live scrollHeight.`);
   } finally {
     await page.closeTarget();
     await server.close();

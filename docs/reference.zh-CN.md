@@ -24,7 +24,7 @@
 | 工具 `workitem` | 公开 action 是 `open`、`assign`、`progress`、`done`、`fail`、`list`。存储状态机是 `open→assigned→working→blocked→done\|failed`，但公开工具不能设置 `blocked`。`open` 要结构化 `authorization`，`assign` 要 `assignee`，`done` 要结构化证据，`fail` 要 `reason`；`assign` / `progress` / `done` / `fail` 必须带 `expectedRevision`，`open` 会返回它 |
 | 工具 `attention` | 待人关注项：登记 / 带必填回执销账 / 列表（去重、老化；不会自动归档） |
 | 工具 `mode_status` | 一屏健康度摘要：工单计数与焦点、质量缺口、关注项计数与老化、规则库状态、事件链与状态摘要状态、schemaVersion、stateDir、paused、路径警告 |
-| Web `client.js` | 在 `conversation.input.dock` 注册双语 `SamWorkitemDock`，读取 `samWorkitems` 投影。符合条件的 `done` 工单显示验收意见（选填）与 **通过**／**不通过**，经宿主命令服务提交；面板不直接读写账本，也不注册 HTTP 路由。 |
+| Web `client.js` | 在 `conversation.input.dock` 注册双语 `SamWorkitemDock`，读取 `samWorkitems` 投影。收件箱分为**待处理**／**已验收**／**旧记录**，一次打开一个带页签的详情（摘要、证据、记录），并把**接受**／**退回修改**与选填验收意见固定在决定条中。验收经宿主命令服务提交；面板不直接读写账本，也不注册 HTTP 路由。 |
 | 宿主投影 `samWorkitems` | 会话作用域内的纯折叠：消费 `workitem` 工具结果与 `plugin:super-mode/sam-workitem` 记录，为面板供数而不读写账本。 |
 
 ## SAM 工作项投影与可验收面板
@@ -42,15 +42,17 @@
 
 ### 客户端合同
 
-`package.json` 声明 `dsh.client`（`platform: "web"`、`immediately`，注入 `slots` 与 `locale` 服务）。patch 还插入无行为的包根 Host 插件，使这份元数据能被发现：`dsh-client-modules` 只扫描活动包根 Loader 条目的 `dsh.client`。有了这条根条目，`client.js` 才会注册 `zh`/`en` 词典及 `conversation.input.dock` / `sam-workitems` 槽位；`locale/zh.json` 与 `locale/en.json` 提供 bundle 元数据。
+`package.json` 声明 `dsh.client`（`platform: "web"`、`immediately`，注入 `slots` 与 `locale`）、`./client` 与 `./icon` 导出，以及 bundle `meta.title` / `meta.description`。patch 还插入无行为的包根 Host 插件，使这份元数据能被发现：`dsh-client-modules` 只扫描活动包根 Loader 条目的 `dsh.client`。有了这条根条目，`client.js` 才会注册 `zh`/`en` 词典及 `conversation.input.dock` / `sam-workitems` 槽位；`locale/zh.json` 与 `locale/en.json` 提供 bundle 元数据。客户端模块自己的 `inject` 请求 `remote` 与 `remote.commands`；验收与结束表单通过 `remote.commands.execute(sessionId, line, attachments)` 提交，不直接读写账本，也不注册 HTTP 路由。
 
-- 视图为空时面板隐藏。否则外层是一个折叠 `details`，每项是一个折叠 `details`，按 `updatedAt` 倒序（同时间按 ID 倒序）。标题行显示工单总数，并为每个非空状态桶各给一个 `data-sam-count` 徽章（例如待人工验收、验收通过、进行中、受阻、失败、旧记录、已结束）。pending 不在视图里，面板也不读取它。
-- 展开后能看到状态、assignee/revision/更新时间、进度、证据快照、独立验收与模型的结构化自报。证据保留 `done` 时账本记录的宿主观测事实（`exists`、`sha256`、`hashMatches`、`hashError`）；它不代表工作内容正确。证据徽章始终标明观测状态：有快照时为「证据已核对 N 项」，已提交但宿主未留下快照时为「尚无证据快照」，旧记录为「旧记录不可验收」。只有核对过的快照才渲染「自动取证结果不是验收结论」的注释。没有独立验收记录前，`done` 仍是未验收。
-- done 工单始终显示 verification 状态（`unverified`、`accepted`、`rejected`、`stale-acceptance` 或旧格式）。验收是独立记录，含 verdict、by/byType、时间、revision 与 note；缺失时面板明确说没有验收且 done 仍未验收。无论是否已有裁决，面板都会说明它由宿主命令记录、并绑定记录时的 revision。
-- 对符合条件的 `done` 工单（revision 为整数、result 为对象、verification 非旧格式且带 evidence 数组），面板显示**验收意见（选填）**以及**通过**／**不通过**按钮。意见留空不会禁用任一按钮，宿主仍会收到合法裁决。命令在途时两个按钮锁定并禁用。命令失败或被拒时记录不变，错误在原处显示；成功后清空备注并显示宿主 commandId。已有裁决的工单仍可重新复核。归档记录若没有意见，会明确显示未填写验收意见。`package.json` 预加载 `slots` 与 `locale`；客户端模块自己的 `inject` 还请求 `remote` 与 `remote.commands`，面板通过 `remote.commands.execute(sessionId, line, attachments)` 提交。
-- 面板宽度与中心跟随相邻的 composer 卡片；活动记录在主列表，旧记录与已验收记录各自归档为 34px 紧凑行。旧记录行始终显示「旧记录不可验收」徽章；说明和空证据快照只在展开后出现，且不会显示「证据已核对」的注释。顶部拖拽柄支持指针拖动与键盘（方向键、Home/End；双击重置），手动高度以 `superagent-mode:sam-panel-height.v1` 写入 `localStorage` 并跨刷新保留；可见高度上限为会话滚动区高度的一半（`Math.floor(clientHeight * 0.5)`），窗口变矮时临时收紧但不抹除已存值。展开任一行会钉住面板顶边，由 `.sam-body` 内部滚动承载新增内容；最后一行收起后解除顶边锁定，恢复展开前的有效高度（未手动设高时即内容自适应）。`进行中` 的状态图标以 1.6s 线性无限旋转，`prefers-reduced-motion: reduce` 时静止。
-- 面板跟随宿主主题，不提供独立开关：`.sam-panel` 默认使用亮色 `--sam-*` 调色板，`body[data-ds-dark-theme] .sam-panel` 将其替换为暗色调色板并设 `color-scheme: dark`。调色板覆盖外壳、展开详情、表单控件、反馈条和折叠阴影。审计会读取这些实时渲染表面的计算颜色，并核对两种主题下的 19 组主要文案/控件 token 对比度不低于 4.5:1；浅淡的装饰性 token 不在该对比度保证内。
-- 标题行的折叠控件带 `aria-expanded` 与 `aria-controls="sam-panel-body"`，切换 `.is-collapsed`。折叠后的面板高 42px，仍跟随 composer 宽度与中心，并使展开态面板的下边沿保持在原位。折叠规则使用 `margin-bottom: 0`，没有负偏移：底部锚定的 composer 吸收减少的高度，折叠行随之下移，原有堆叠间距保留且不发生遮挡。折叠态隐藏 `.sam-resizer`、`.sam-body`、`.sam-feedback`，并在 620px 及以下隐藏标题行计数。偏好以 `"1"` 写入 `superagent-mode:sam-panel-collapsed.v1`，展开时移除。同一次挂载内折叠再展开保留已打开的记录和钉住的顶边高度；刷新后重新展开会清除偏好并回到内容自适应高度。手动高度偏好仍单独保存在 `superagent-mode:sam-panel-height.v1`。
+- 视图为空时面板隐藏。非空时，一个可折叠标题行下面是三页签收件箱：**待处理**、**已验收**、**旧记录**（内部键 `active`、`accepted`、`legacy`），每个页签带计数。待处理内按关注优先级排序：待人工验收（含验收已过期）、已退回、进行中、受阻、失败、已取消；同一状态内按 `updatedAt` 倒序（ID 倒序兜底）。已验收与旧记录各有页签，旧记录只读。行是原生按钮（`data-sam-open`），不再是可折叠元素。pending 不在视图里，面板也不读取它。
+- 打开一行后用一个详情视图替换列表；同一时间只保留一个详情。详情头显示状态徽章、ID、更新时间、标题和情境说明（交来验收、退回原因、验收过期提示或旧记录只读说明）。随后是三个页签：**摘要**（模型的结构化自报：summary、artifacts、checks、limitations、references）、**证据**（宿主观测快照）与**记录**（进度加审计信息：revision、session、更新时间、verification 状态、验收记录、宿主 commandId）。`.samx-detail-scroll` 是唯一的内容滚动区；页签栏在上，决定条固定在下。
+- 证据保留 `done` 时账本记录的宿主观测事实（`exists`、`sha256`、`hashMatches`、`hashError`），不代表工作内容正确。证据徽章始终标明观测状态：有快照时为「证据已核对 N 项」，已提交但宿主未留下快照时为「尚无证据快照」，旧记录为「旧记录不可验收」。只有核对过的快照才渲染「自动取证结果不是验收结论」的注释。没有独立验收记录前，`done` 仍是未验收。
+- done 工单始终显示 verification 状态（`unverified`、`accepted`、`rejected`、`stale-acceptance` 或旧格式）。已有验收记录时，页签上方的横幅显示 verdict、备注、作者（`byType` user/host 与名称）、时间与所依据 revision；「记录」页签的审计再给出完整验收信息与宿主 commandId，没有则说明未记录。验收始终独立于自报与证据：没有独立验收的已提交工单仍显示 done 未验收。验收已过期的记录留在待处理并提示复验，绝不计入已验收。
+- 对处于待人工验收或已退回、且符合条件的 `done` 工单（revision 为整数、result 为对象、verification 非旧格式且带 evidence 数组），页签下方的固定决定条显示**接受**／**退回修改**、本次裁决将绑定的 revision，以及默认收起（意见为空时）的选填验收意见展开控件。意见留空不会禁用任一按钮，宿主仍会收到合法裁决；命令在途时两个按钮都锁定禁用。命令失败或被拒时会留在详情中，保留草稿并原处显示错误；成功后关闭详情、清空备注、把宿主命令输出显示为反馈并返回列表。接受会把待处理列表滚回顶部并把焦点放到第一行（若已无待处理项则落在页签）；退回恢复列表位置并聚焦被退回的行。被退回的工单可在详情中再次复核；归档验收若没有备注，会显示未填写验收意见。
+- 面板宽度与中心跟随相邻的 composer 卡片。列表默认按内容自适应高度。顶部拖拽柄支持指针拖动或键盘（方向键步进、Home/End 跳到上下限、双击恢复自动），带 `role="separator"` 与操作提示。手动高度以 `superagent-mode:sam-panel-height.v1` 写入 `localStorage` 并跨刷新保留；可见高度上限为会话滚动区高度的一半（`Math.floor(clientHeight * 0.5)`），窗口变矮时临时收紧但不抹除首选项。打开详情时隐藏拖拽柄，把高度预算提升到 `min(610px, 70vh)`（700px 及以下为 `min(620px, 76vh)`），不受列表上限约束；返回列表恢复其手动高度。打开详情期间记住列表滚动位置；打开详情或切换页签时详情滚动归零；目标页签内容足以滚动时，把其标题停到顶部。`进行中` 的状态图标以 1.6s 线性无限旋转，`prefers-reduced-motion: reduce` 时静止。
+- 面板跟随宿主主题，不提供独立开关：`.sam-panel` 默认使用亮色 `--sam-*` 调色板，`body[data-ds-dark-theme] .sam-panel` 将其替换为暗色调色板并设 `color-scheme: dark`。调色板覆盖外壳、详情视图、页签、表单控件、反馈条和折叠阴影。审计会读取这些实时渲染表面的计算颜色，并核对两种主题下的 19 组主要文案/控件 token 对比度不低于 4.5:1；浅淡的装饰性 token 不在该对比度保证内。
+- 键盘与播报合同：收件箱页签组与详情页签组使用 `role="tab"` / `role="tabpanel"` 与 roving `tabIndex`；ArrowLeft/ArrowRight 循环移动，Home/End 跳到两端，移动即激活目标页签。行按键 Enter/Space 打开，焦点移到**返回**；Esc 关闭详情，把焦点放回原行并恢复列表滚动位置。选填意见控件带 `aria-expanded` 与 `aria-controls`；反馈在成功时用礼貌 `status`，错误时用坚决 `alert`。布局审计要求每个可见控件在每个方向至少 32px（700px 及以下至少 44px），可见标签至少 12px，主要文案至少 14px。
+- 标题行的折叠控件带 `aria-expanded` 与 `aria-controls="sam-panel-body"`，切换 `.is-collapsed`。折叠后的面板高 42px，仍跟随 composer 宽度与中心，并使展开态面板的下边沿保持在原位。折叠规则使用 `margin-bottom: 0`，没有负偏移：底部锚定的 composer 吸收减少的高度，折叠行随之下移，原有堆叠间距保留且不发生遮挡。折叠态隐藏主体、`.samx-detail`、反馈条与拖拽柄，但保留当前列表或详情挂载；折叠摘要显示待处理与已验收计数。500px 及以下隐藏折叠行计数。偏好以 `"1"` 写入 `superagent-mode:sam-panel-collapsed.v1`，展开时移除。同一次挂载内折叠再展开保留当前视图与滚动位置；刷新后再展开则回到列表、使用自动列表高度。手动高度偏好仍单独保存在 `superagent-mode:sam-panel-height.v1`。
 
 ### 人工验收命令
 
@@ -183,7 +185,7 @@ SAM 的 patch **不再配置** `tool-result-pruner` 的 `thresholdChars / headCh
 npm test                         # 冒烟 + 投影/发布 + 无依赖客户端渲染测试
 node test/projection.mjs         # 投影折叠、发布与可选注册
 node test/client.mjs             # 面板渲染、验收提交器与命令接线
-npm run verify:ui                # 六视口布局回归 + dock 交互、主题与折叠审计（需要 chrome-headless-shell）
+npm run verify:ui                # 五视口布局 + 收件箱详情/决定条审计 + 交互、主题与折叠审计（需要 chrome-headless-shell）
 npm run verify -- <stateDir>      # 只读校验事件链
 npm run verify -- <stateDir> --state  # 链 + 当前状态摘要逐文件对账
 npm run bootstrap -- <stateDir>   # 首次迁移/旧链补 state.checkpoint

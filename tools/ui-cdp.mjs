@@ -461,38 +461,38 @@ const REVIEW_NOTE = {
 const DOCS_COPY = {
   zh: {
     htmlLang: "zh-CN",
-    title: "SAM 工作项 · 展开验收近景（合成数据）",
+    title: "SAM 工作项 · 收件箱与详情近景（合成数据）",
     brand: "DSH&nbsp;&nbsp;/&nbsp;&nbsp;SUPER AGENT MODE",
     pill: "中文 · 合成数据",
     eyebrow: "03 — 可验收的工作项面板",
     heading: "面板到底展示什么？",
-    sub: "这是会话输入区 dock 的近景示意：列表 → 展开 → 验收。标签与层级依照 client.js，所有记录与时间都是虚构的。",
+    sub: "这是会话输入区 dock 的近景示意：列表 → 打开 → 裁决。标签与层级依照 client.js，所有记录与时间都是虚构的。",
     stageLabel: "DSH 客户端扩展 / conversation.input.dock",
     stageTag: "人工验收",
     legendTitle: "一次验收 · 三个动作",
     legend: [
       ["01", "列表", "待验收排在最前，受阻与进行中各有归处。"],
-      ["02", "展开", "自报、检查、局限、制品与进度一处看全。"],
-      ["03", "验收", "意见选填；接受即最终，AI 不再复核。"],
+      ["02", "打开", "自报、证据、记录分三个页签，进度、审计与制品都能读到。"],
+      ["03", "裁决", "意见选填；接受即最终，AI 不再复核。"],
     ],
     endline: "合成数据账本 · 近景示意 · 标签与层级依照 client.js",
     langMark: "ZH",
   },
   en: {
     htmlLang: "en",
-    title: "SAM work items · expanded review close-up (synthetic data)",
+    title: "SAM work items · inbox and detail close-up (synthetic data)",
     brand: "DSH&nbsp;&nbsp;/&nbsp;&nbsp;SUPER AGENT MODE",
     pill: "EN · SYNTHETIC DATA",
     eyebrow: "03 — THE REVIEWABLE DOCK",
     heading: "What the dock actually shows.",
-    sub: "A close-up of the conversation dock: list → expand → accept. Labels and hierarchy follow client.js; every record and timestamp is invented.",
+    sub: "A close-up of the conversation dock: list → open → decide. Labels and hierarchy follow client.js; every record and timestamp is invented.",
     stageLabel: "DSH CLIENT EXTENSION / conversation.input.dock",
     stageTag: "HUMAN ACCEPTANCE",
     legendTitle: "ONE REVIEW · THREE MOVES",
     legend: [
       ["01", "Scan", "Items awaiting review come first; blocked and working stay visible."],
-      ["02", "Expand", "Self-report, checks, limits, artifacts and progress in one place."],
-      ["03", "Accept", "The note is optional; acceptance is final and never re-run by AI."],
+      ["02", "Open", "Self-report, checks, limits, artifacts and progress under three tabs."],
+      ["03", "Decide", "The note is optional; acceptance is final and never re-run by AI."],
     ],
     endline: "Synthetic demo ledger · illustrative close-up · labels and hierarchy follow client.js",
     langMark: "EN",
@@ -639,8 +639,8 @@ function hostMarkup({ hero = false } = {}) {
           <div class="host-chat">
             <div class="host-msg"><span class="host-msg-label">SYNTHETIC TURN 1</span>请检查工作项面板的最新布局；这里全部是测试数据。</div>
             <div class="host-msg user">记录行改紧凑一些，同时保持会话区可用。</div>
-            <div class="host-msg"><span class="host-msg-label">SYNTHETIC TURN 2</span>可以展开任一行查看详情；面板不应遮住整个会话区。</div>
-            <div class="host-msg user">展开时面板顶部别动，让内部滚动。</div>
+            <div class="host-msg"><span class="host-msg-label">SYNTHETIC TURN 2</span>可以打开任一行查看详情；面板不应遮住整个会话区。</div>
+            <div class="host-msg user">详情在面板内滚动，页签和决定条保持可见。</div>
             <div class="host-msg"><span class="host-msg-label">SYNTHETIC TURN 3</span>宽度应对齐下方的会话输入框。</div>
           </div>
           <div data-composer-seat>
@@ -711,7 +711,7 @@ function bootScript(lang, variant, fixture) {
       Object.assign(harness, { client: undefined, fixture: state });
       const style = document.createElement("style");
       style.id = "sam-client-style";
-      style.textContent = client.STYLE_TEXT;
+      style.textContent = client.STYLE_TEXT + "\\n" + (client.INBOX_STYLE || "");
       document.head.appendChild(style);
       const template = client.MESSAGES[lang];
       const translator = function (key, vars) {

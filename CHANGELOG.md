@@ -1,5 +1,13 @@
 # Changelog
 
+### Phase16 — SAM 工作项面板 A 方向：三态收件箱、阅读式详情与固定决定条
+- 列表由“逐项折叠的长页”改为三页签收件箱：**待处理**（含验收过期）/ **已验收** / **旧记录**，页签各自计数；待处理按等待人工处理优先排序（待验收、已退回、进行中、受阻、失败、已取消），同状态内按更新时间倒序。旧记录保持只读，不再占据活动列表。
+- 单条打开后进入独立的详情视图：标题区保留状态、ID、更新时间与情境说明，下面用 **摘要** / **证据** / **记录** 三个页签承载模型自报、宿主观测证据和进度/审计信息；同一时间只渲染一个详情。验收记录横幅显示裁决、意见、作者、时间与所依据 revision；审计仍保留完整字段与宿主 commandId。证据、自报、验收三层的语义边界不变。
+- 待验收与已退回的详情在页签下方固定**接受/退回**决定条；选填验收意见默认收起，意见为空不禁用裁决。命令在途时双按钮锁定；成功关闭详情并给出宿主反馈，失败留在详情保留草稿并就地报错。接受回列表顶部聚焦首行，退回恢复原列表滚动位置并聚焦该行；被退回项可再次复核，验收过期项留在待处理且不计入已验收。
+- 列表默认内容自适应高度，顶部拖拽柄仍支持指针、方向键、Home/End 与双击复位，手动高度与 50% 上限持久化逻辑保留。打开详情时隐藏拖拽柄，并把高度预算提升到 `min(610px, 70vh)`（≤700px 为 `min(620px, 76vh)`），不受列表上限约束；返回列表恢复手动高度。两个页签组都采用 `role=tab`、roving `tabIndex`、方向键/Home/End 激活；Enter/Space 打开行，Esc 返回并还原焦点，选填意见控件带 `aria-expanded`/`aria-controls`，反馈使用 live region。
+- 新增 `tools/verify-ui-layout.mjs`：在真实 `client.js` + 真实样式下用 CDP 动态测量 5 个视口（1440×900、1024×768、760×900、375×812、320×720），每个 22 项检查，共 110 项，覆盖样式挂载与 console 清洁度、无横向溢出、控件/字号下限、列表与详情几何、详情高度预算、滚动到底后决定条不位移、页签切换、选填意见与 Esc。`tools/verify-workitem-dock.mjs` 保留并结合既有交互能力扩到 57 项，覆盖 composer 对齐、审批接管/冷启动 settling、拖拽与持久化、详情高度约束、六档宽度折叠底边几何、主题对比度与空态首次出现。两份报告分别写入 `docs/ui-layout-report.json` 与 `docs/ui-workitem-dock-report.json`，当前均为 0 失败。
+- 重出四张合成数据效果图：新增 `docs/effect-workitem-list.{en,zh-CN}.png`（收件箱列表），`docs/effect-workitem-dock.{en,zh-CN}.png` 改为详情页签与固定决定条；README 双语、`docs/reference.md` 与 `docs/reference.zh-CN.md` 同步新交互、键盘/无障碍合同、折叠计数断点（500px）与审计数字，并删除旧的六视口号与 `details` 结构描述。
+
 ## 1.1.0 — 2026-12-16
 
 Native Todo reminders, evidence/status consistency fixes, a collapsible/theme-aware work-item dock, manual end-task, and the experimental Phase 1 shadow auto-review pilot.

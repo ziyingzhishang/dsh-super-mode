@@ -7,7 +7,7 @@
 ## 先读三句话
 
 - **是建议，不是门禁。** `rules_check` 只给准入建议，从不拦截宿主写入。`requested`、`authorization` 与 `verified` 都是 agent 自报；只有宿主才能在工具调用前真正拒绝权限。
-- **是回执，不是验收。** `workitem done` 提交结构化主张与证据，直到有人记录裁决前都停在 `unverified`。面板通过宿主 `/sam-review` 命令发送 **通过**／**不通过**，验收意见选填，并绑定当前 revision。它记录的是本地用户的裁决，不是密码学签名，也不证明证据内容为真。
+- **是回执，不是验收。** `workitem done` 提交结构化主张与证据，直到有人记录裁决前都停在 `unverified`。面板通过宿主 `/sam-review` 命令发送 **接受**／**退回修改**，验收意见选填，并绑定当前 revision。它记录的是本地用户的裁决，不是密码学签名，也不证明证据内容为真。
 - **单用户本地工具。** 不是多租户授权，不是合规审计，也不防篡改。会话面板只通过这个宿主命令写入人工裁决；本包不注册 HTTP 路由。
 
 ## 一眼看懂
@@ -20,7 +20,7 @@
 | `workitem` | 公开 action：`open`、`assign`、`progress`、`done`、`fail`、`list`。存储状态机是 `open → assigned → working → blocked → done \| failed`，但公开工具不能把工单设为 `blocked`，只有存量记录或旧兼容记录会携带它。`assign` / `progress` / `done` / `fail` 必须带 `expectedRevision`；`open` 要结构化 `authorization` 并返回首个 revision；`done` 要结构化证据，`fail` 要 `reason`。 |
 | `attention` | 待人关注项：登记、带必填回执销账、列表。会去重、会老化，但不会自动归档。 |
 | `mode_status` | 一屏健康度摘要：工单计数与焦点、质量缺口、关注项计数与老化、规则库状态、事件链与状态摘要对账、schema 版本、状态目录、paused 与路径警告。 |
-| SAM 工作项面板 | 位于 `conversation.input.dock` 的折叠面板，读取 `samWorkitems` 会话投影；分开显示宿主观测证据、模型自报与独立验收。符合条件的 `done` 工单提供验收意见（选填）与 **通过**／**不通过**，经宿主命令服务提交 `/sam-review`。 |
+| SAM 工作项面板 | 位于 `conversation.input.dock` 的折叠面板，读取 `samWorkitems` 会话投影；分开显示宿主观测证据、模型自报与独立验收。符合条件的 `done` 工单提供验收意见（选填）与 **接受**／**退回修改**，经宿主命令服务提交 `/sam-review`。 |
 
 ## 架构
 
@@ -50,9 +50,9 @@ bundle 用 patch 插入两个 preset：`superagent-mode` 是手动选择的模�
 
 面板渲染当前会话的 `samWorkitems` 投影，输入是会话事件日志，不是直接读 `workitems.json`：匹配的 `workitem` 工具调用与结果提供本会话工单；跨会话的成功修改由宿主插件记录 `plugin:super-mode/sam-workitem` 追加进 owner 会话。只显示 `sessionId` 等于 owner 会话的工单；尚未完成的调用只留在内部状态，不会进入视图。
 
-展开工单可看进度、证据快照、独立验收（若有）和模型的结构化自报。这些层保持分离：宿主观测证据只证明它实际检查过的内容（例如文件存在性、SHA-256 是否匹配）；未经人复核，`workitem done` 仍只表示「交来待验收」且为 `unverified`。证据徽章始终指明观测状态：有快照时为「证据已核对 N 项」，宿主未留下快照时为「尚无证据快照」，旧记录为「旧记录不可验收」。这些徽章都不是验收结论；已提交的工单在没有独立裁决前保持「待人工验收」。只有已有核对快照时才显示解释性注释。
+打开工单后以舒适的阅读高度查看。列表按真实状态分成三个页签：**待处理** 先列等待人工验收（含验收已过期）的工单，再列已退回、进行中、受阻、失败和已取消的工单；**已验收** 与 **旧记录** 各有独立页签，旧记录只读、不可验收。详情分为三个页签：**摘要** 看模型的结构化自报，**证据** 看宿主观测快照，**记录** 看进度与审计信息（验收记录、修订、会话）。已有独立验收时，验收记录显示在页签上方。这些层保持分离：宿主观测证据只证明它实际检查过的内容（例如文件存在性、SHA-256 是否匹配）；未经人复核，`workitem done` 仍只表示「交来待验收」且为 `unverified`。证据徽章始终指明观测状态：有快照时为「证据已核对 N 项」，宿主未留下快照时为「尚无证据快照」，旧记录为「旧记录不可验收」。这些徽章都不是验收结论；已提交的工单在没有独立裁决前保持「待人工验收」。只有已有核对快照时才显示解释性注释。
 
-符合条件且为 `done` 的工单，展开后填写验收意见（选填）并选 **接受** 或 **退回修改**。意见可以留空：直接提交仍会记录裁决，归档视图会显示未填写验收意见。面板调用 `remote.commands.execute(sessionId, '/sam-review <id> <verdict> <revision> [note]')`。宿主命令写入带 `by:"local-user"` 与宿主提供 `commandId` 的验收记录，再刷新会话投影。没有 commandId 或命令被拒时，记录不变，面板会在原处显示错误。裁决绑定 revision，之后若有变化就显示 `stale-acceptance`。这是人工宿主通路，不是 agent 工具。刷新或重开会话后账本仍是权威来源，仍需通过工具读取。
+符合条件且为 `done` 的工单，打开后可填写验收意见（选填）并选 **接受** 或 **退回修改**；决定条固定在页签内容滚动区下方，读到底仍可操作。意见可以留空：直接提交仍会记录裁决，验收记录会显示未填写验收意见。面板调用 `remote.commands.execute(sessionId, '/sam-review <id> <verdict> <revision> [note]')`。宿主命令写入带 `by:"local-user"` 与宿主提供 `commandId` 的验收记录，再刷新会话投影。没有 commandId 或命令被拒时，记录不变，面板会在原处显示错误。裁决绑定 revision，之后若有变化就显示 `stale-acceptance`。这是人工宿主通路，不是 agent 工具。刷新或重开会话后账本仍是权威来源，仍需通过工具读取。
 
 ## 自动验收影子复核（Phase 1，实验、默认关闭）
 
@@ -68,17 +68,19 @@ Phase 1 只做影子观察：在 root 会话 `workitem open` 显式绑定 `autoA
 
 ![带证据、状态为 unverified 的 workitem done 回执](docs/effect-workitem-receipt.en.png)
 
-面板由会话投影驱动，不读 `workitems.json`。展开后把宿主观测证据、agent 自报与独立验收分开，并为符合条件的 `done` 工单显示验收表单。合成数据：[中文](docs/effect-workitem-dock.zh-CN.png) · [English](docs/effect-workitem-dock.en.png)。
+面板由会话投影驱动，不读 `workitems.json`。列表按真实状态分栏，打开后进入统一的阅读高度详情，摘要、证据与独立验收保持分离。合成列表：[中文](docs/effect-workitem-list.zh-CN.png) · [English](docs/effect-workitem-list.en.png)。合成详情：[中文](docs/effect-workitem-dock.zh-CN.png) · [English](docs/effect-workitem-dock.en.png)。
 
-面板的宽度与中心跟随输入区 composer 卡片。顶部拖拽柄可调高度（也支持方向键；双击回到内容自适应），所选高度跨刷新保存，最大为会话滚动区高度的一半。展开记录会锁定面板顶边，把新增内容放进面板自己的滚动区；全部收起后解除顶边锁定，恢复展开前的有效高度（未手动设高时即内容自适应）。已验收与旧记录按组归档为 34px 紧凑行。旧记录行始终显示「旧记录不可验收」徽章，说明文字与空证据快照只在展开后出现。「进行中」的状态图标默认旋转，系统开启“减弱动态效果”时静止。
+面板的宽度与中心跟随输入区 composer 卡片。列表默认按内容自适应高度；顶部拖拽柄可用鼠标或键盘调高（方向键；Home/End；双击回到自适应），手动高度跨刷新保存，最大为会话滚动区高度的一半。点开一行后隐藏拖拽柄，阅读高度上限提升到 `min(610px, 70vh)`（700px 及以下为 `min(620px, 76vh)`）；详情在独立滚动区里，决定条固定在下方，返回列表时恢复手动高度。两个页签组都使用 roving tabindex，可用方向键 / Home / End 移动；Enter 打开一行，Esc 返回列表并把焦点放回该行。接受后回到待处理列表顶部，退回则回到该行并保留列表滚动位置。「进行中」的状态图标默认旋转，系统开启“减弱动态效果”时静止。
 
-「进行中」或「已阻塞」的记录展开后提供**手动结束**。它通过宿主命令服务提交 `/sam-end <工单 id> [原因]`，以 `endedBy: "local-user"` 和宿主提供的命令 ID 写入终态 `cancelled`。它不像 `done` 那样需要 agent 先给出当前 revision，也不会生成验收或计为完成。点击后立即生效；若会话投影未能刷新，面板会明确提示，账本仍是权威记录。对已处于终态的工单再次结束不会改动数据。对齐观察根位于 composer 的审批 fallback 包装层之上，等待审批时该包装层被隐藏，不会让面板停在旧宽度。
+「进行中」或「已阻塞」的记录在详情中提供**手动结束**。它通过宿主命令服务提交 `/sam-end <工单 id> [原因]`，以 `endedBy: "local-user"` 和宿主提供的命令 ID 写入终态 `cancelled`。它不像 `done` 那样需要 agent 先给出当前 revision，也不会生成验收或计为完成。点击后立即生效；若会话投影未能刷新，面板会明确提示，账本仍是权威记录。对已处于终态的工单再次结束不会改动数据。对齐观察根位于 composer 的审批 fallback 包装层之上，等待审批时该包装层被隐藏，不会让面板停在旧宽度。
 
-面板跟随宿主主题：默认使用亮色方案，宿主设置 `body[data-ds-dark-theme]` 时，面板、展开详情、验收表单与折叠后的标题行一起切换到对应的暗色方案。标题行的折叠按钮把面板收成单行 42px，保留标题、在宽度允许时显示计数，并提供展开按钮。折叠行的下边沿与展开态的面板下边沿保持同一位置：底部锚定的 composer 吸收减少的高度，折叠行随之下移，因此不会遮挡输入框。折叠态隐藏主体、拖拽柄与反馈条。折叠偏好以 `superagent-mode:sam-panel-collapsed.v1` 跨刷新保存；同一次挂载内折叠再展开会保留已展开的记录与钉住的顶边高度，而刷新后重新展开会清除偏好并回到内容自适应高度。620px 及以下宽度不显示折叠行的计数。
+面板跟随宿主主题：默认使用亮色方案，宿主设置 `body[data-ds-dark-theme]` 时，面板、详情页签、验收表单与折叠后的标题行一起切换到对应的暗色方案。标题行的折叠按钮把面板收成单行 42px，保留标题、在宽度允许时显示摘要计数，并提供展开按钮。折叠行的下边沿与展开态的面板下边沿保持同一位置：底部锚定的 composer 吸收减少的高度，折叠行随之下移，因此不会遮挡输入框。折叠态隐藏主体、拖拽柄与反馈条，但列表或详情保持挂载。折叠偏好以 `superagent-mode:sam-panel-collapsed.v1` 跨刷新保存；展开即清除偏好，同一次挂载内折叠再展开会保留当前视图与滚动位置。500px 及以下宽度不显示折叠行的计数。
 
-合成数据的 CDP 审计保留了 80 项动态检查，覆盖两套计算后的调色板、对比度、六档宽度下的折叠底边几何、跨刷新状态、冷启动 settling 阶段结束后的重新对齐、审批接管时的隐藏/归还/重连序列，以及三种证据徽章状态与按条件出现的解释注释；见 [ui-workitem-dock-report.json](docs/ui-workitem-dock-report.json)。
+两套合成数据 CDP 审计覆盖这套面板：布局审计在五个视口（1440×900、1024×768、760×900、375×812、320×720）各做 22 项检查，覆盖真实样式挂载、无横向溢出、主控件尺寸与字号、列表与详情几何、详情高度预算、详情滚到底时固定决定条仍在原位、证据与记录页签切换、选填意见与 Esc 返回。交互审计另做 57 项检查，覆盖与 composer 对齐、审批接管与冷启动 settling、拖拽/键盘/重置调高与高度持久化、详情解除列表高度上限并在返回后恢复、六档宽度的折叠底边几何、两套主题调色板与对比度、首条工单出现时的过渡与 console 清洁度。见 [ui-layout-report.json](docs/ui-layout-report.json) 与 [ui-workitem-dock-report.json](docs/ui-workitem-dock-report.json)。
 
-![展开的 SAM 工作项面板，显示证据、自报与验收表单](docs/effect-workitem-dock.zh-CN.png)
+![SAM 工作项列表，待处理、已验收与旧记录分栏显示](docs/effect-workitem-list.zh-CN.png)
+
+![展开的 SAM 工作项详情，包含摘要、证据与记录页签及固定决定条](docs/effect-workitem-dock.zh-CN.png)
 
 图示（SVG）：[中文架构图](docs/architecture.zh-CN.svg) · [中文运行流程](docs/flow.zh-CN.svg) · [English architecture](docs/architecture.svg) · [English workflow](docs/flow.svg)。PNG 渲染：[中文架构图](docs/architecture.zh-CN.png) · [中文运行流程](docs/flow.zh-CN.png) · [English architecture](docs/architecture.png) · [English workflow](docs/flow.png)。
 
@@ -139,7 +141,7 @@ Phase 1 只做影子观察：在 root 会话 `workitem open` 显式绑定 `autoA
 
 ```bash
 npm test                                             # 冒烟 + 投影/发布 + 客户端渲染测试
-npm run verify:ui                                    # 动态 DOM 断言：六视口布局 + dock 交互、主题、折叠、持久化与动效
+npm run verify:ui                                    # 动态 DOM 断言：五视口布局 + 收件箱/决定条 + 交互、主题、折叠、持久化与动效
 npm run verify -- ~/.dsh/superagent-mode            # 只读校验事件链
 npm run verify -- ~/.dsh/superagent-mode --state    # 事件链 + 当前状态逐文件对账
 npm run bootstrap -- ~/.dsh/superagent-mode         # 旧链的一次性迁移

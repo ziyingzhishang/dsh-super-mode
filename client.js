@@ -72,6 +72,8 @@ window.__ModuleLoader__.load({
         "accept.stale": "验收记录已过期：工单在验收后发生了变更。",
         "accept.disclaimer": "验收由宿主命令记录，并绑定记录时的修订。",
         "accept.noteLabel": "验收意见（选填）",
+        "accept.noteToggle": "添加意见（选填）",
+        "accept.noteHide": "收起意见",
         "accept.notePlaceholder": "可以补充验收意见，例如：说明与示例一致，引用核对通过。",
         "accept.accept": "通过",
         "accept.reject": "不通过",
@@ -150,6 +152,8 @@ window.__ModuleLoader__.load({
         "accept.stale": "This acceptance is stale: the work item changed after it was recorded.",
         "accept.disclaimer": "Acceptance is recorded by the host command and bound to the revision at recording time.",
         "accept.noteLabel": "Acceptance note (optional)",
+        "accept.noteToggle": "Add note (optional)",
+        "accept.noteHide": "Hide note",
         "accept.notePlaceholder": "Optionally add context for this verdict, for example which evidence you checked.",
         "accept.accept": "Accept",
         "accept.reject": "Reject",
@@ -323,7 +327,486 @@ window.__ModuleLoader__.load({
       Object.assign(MESSAGES[locale], EXTRA_MESSAGES[locale]);
     });
 
+    // Direction A (native inbox) copy. Kept in a separate table and merged
+    // into MESSAGES so the large legacy dictionaries stay untouched.
+    const INBOX_MESSAGES = {
+      zh: {
+        "inbox.tab.active": "待处理",
+        "inbox.tab.accepted": "已验收",
+        "inbox.tab.legacy": "旧记录",
+        "inbox.tabsLabel": "按状态查看工作项",
+        "inbox.back": "返回列表",
+        "inbox.position": "第 {index} 项 · 共 {total} 项",
+        "inbox.updated": "更新于 {time}",
+        "inbox.submitted": "提交于 {time}",
+        "inbox.acceptedAt": "验收于 {time}",
+        "inbox.artifactCount": "{count} 项产物",
+        "inbox.checkCount": "{count} 项检查",
+        "inbox.noteEmpty": "未填写验收意见",
+        "inbox.whyRejected": "已退回，等待执行者修改",
+        "inbox.whyBlocked": "待决定",
+        "inbox.whyWorking": "执行中",
+        "inbox.whyFailed": "执行失败",
+        "inbox.whyCancelled": "已取消",
+        "inbox.whyLegacy": "只读旧记录",
+        "inbox.empty.active": "没有待处理的工作项",
+        "inbox.empty.accepted": "还没有已验收的工作项",
+        "inbox.empty.legacy": "没有旧版记录",
+        "inbox.emptyHint": "新的执行结果会自动出现在这里。",
+        "inbox.legacyBanner": "旧记录只读：缺少可对比的验收依据，不能在这里验收。",
+        "inbox.evidencePending": "还没有主机验证快照。执行器自述不能替代宿主观测证据。",
+        "inbox.detailTabsLabel": "工作项详情分区",
+        "inbox.fieldsLabel": "工作项关键信息",
+        "inbox.collapsedSummary": "{active} 待处理 · {accepted} 已验收",
+        "inbox.detail.summary": "摘要",
+        "inbox.detail.evidence": "证据",
+        "inbox.detail.records": "记录",
+        "inbox.reviewUnavailable": "当前宿主没有提供验收提交通道，这里只能查看。",
+        "inbox.acceptedAria": "已验收工作项 {id}",
+      },
+      en: {
+        "inbox.tab.active": "Open",
+        "inbox.tab.accepted": "Accepted",
+        "inbox.tab.legacy": "Legacy",
+        "inbox.tabsLabel": "View work items by status",
+        "inbox.back": "Back to list",
+        "inbox.position": "Item {index} of {total}",
+        "inbox.updated": "Updated {time}",
+        "inbox.submitted": "Submitted {time}",
+        "inbox.acceptedAt": "Accepted {time}",
+        "inbox.artifactCount": "{count} artifact(s)",
+        "inbox.checkCount": "{count} check(s)",
+        "inbox.noteEmpty": "No acceptance note",
+        "inbox.whyRejected": "Returned for changes",
+        "inbox.whyBlocked": "Awaiting a decision",
+        "inbox.whyWorking": "In progress",
+        "inbox.whyFailed": "Execution failed",
+        "inbox.whyCancelled": "Cancelled",
+        "inbox.whyLegacy": "Read-only legacy record",
+        "inbox.empty.active": "No open work items",
+        "inbox.empty.accepted": "Nothing has been accepted yet",
+        "inbox.empty.legacy": "No legacy records",
+        "inbox.emptyHint": "New executor results will appear here automatically.",
+        "inbox.legacyBanner": "Legacy records are read-only: no comparable acceptance evidence exists, so they cannot be accepted here.",
+        "inbox.evidencePending": "No host verification snapshot yet. The executor self-report is not host-observed evidence.",
+        "inbox.detailTabsLabel": "Work item detail sections",
+        "inbox.fieldsLabel": "Work item key facts",
+        "inbox.collapsedSummary": "{active} open · {accepted} accepted",
+        "inbox.detail.summary": "Summary",
+        "inbox.detail.evidence": "Evidence",
+        "inbox.detail.records": "Records",
+        "inbox.reviewUnavailable": "This host exposes no review submission channel, so this view is read-only.",
+        "inbox.acceptedAria": "Accepted work item {id}",
+      },
+    };
+    Object.keys(INBOX_MESSAGES).forEach((locale) => {
+      Object.assign(MESSAGES[locale], INBOX_MESSAGES[locale]);
+    });
+
     const STYLE_TEXT = ".sam-panel, .sam-panel *, .sam-panel *::before, .sam-panel *::after { box-sizing: border-box; }\n\n    /* ------------ the prototype: SAM workitems ------------- */\n\n.sam-panel {\n      font-family: -apple-system, BlinkMacSystemFont, \"SF Pro Text\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif;\n      font-size: 14px;\n      line-height: 1.45;\n      color: var(--sam-ink);\n      text-align: left;\n      width: 100%;\n      max-width: none;\n      margin-inline: auto;\n      height: var(--sam-panel-height, auto);\n      max-height: var(--sam-panel-cap, calc(100dvh - 300px));\n      /* A host flex column (hero phase) must never squeeze the bar below its\n         own height; scrolling belongs to the scroller, not to this item. */\n      flex: 0 0 auto;\n      display: flex;\n      flex-direction: column;\n      overflow: hidden;\n      border: 1px solid var(--sam-border);\n      border-radius: 15px;\n      background: var(--sam-bg);\n      box-shadow: 0 12px 36px var(--sam-shadow), 0 1px 0 var(--sam-highlight) inset;\n      color-scheme: light;\n      /* Every dock color resolves through this palette; dark overrides only these tokens. */\n      --sam-bg: #fffdf6;\n      --sam-surface: #f8f2e5;\n      --sam-surface-soft: #f8f3e8;\n      --sam-archive-bg: #f8f3e8;\n      --sam-head-start: #fbf6e9;\n      --sam-head-mid: #f8f1e3;\n      --sam-head-end: #f8f0e0;\n      --sam-input-bg: #fffdf7;\n      --sam-file-bg: #fdf9ed;\n      --sam-hover: #f9f4e8;\n      --sam-hover-strong: #efe6d4;\n      --sam-highlight: #fff;\n      --sam-border: #c6b9a3;\n      --sam-border-soft: #e2d9c8;\n      --sam-border-strong: #ddcfb9;\n      --sam-input-border: #c7b79e;\n      --sam-button-border: #c4b59e;\n      --sam-file-border: #cbbda7;\n      --sam-scroll-thumb: #cbbfa9;\n      --sam-grip: #d8cbb6;\n      --sam-grip-hover: #aa7d50;\n      --sam-dot: #bcb09c;\n      --sam-ink: #2b2721;\n      --sam-ink-strong: #2e2921;\n      --sam-input-ink: #27231d;\n      --sam-body: #3f382d;\n      --sam-body-2: #51493c;\n      --sam-label: #7b705f;\n      --sam-label-strong: #5e5242;\n      --sam-muted: #706658;\n      --sam-muted-2: #807563;\n      --sam-note: #7e7362;\n      --sam-note-strong: #736756;\n      --sam-faint: #99907e;\n      --sam-placeholder: #938774;\n      --sam-empty: #8a7e6d;\n      --sam-ghost: #786c5a;\n      --sam-hint: #8a7f6e;\n      --sam-icon-muted: #948875;\n      --sam-file-ink: #6e604c;\n      --sam-accent: #a8482e;\n      --sam-accent-bright: #a84a31;\n      --sam-eyebrow: #a0452d;\n      --sam-link: #8c4d37;\n      --sam-review: #a4452d;\n      --sam-danger: #9b3e33;\n      --sam-rejected: #8e4941;\n      --sam-working: #65614f;\n      --sam-success: #4a6353;\n      --sam-success-strong: #3d6853;\n      --sam-success-mark: #558167;\n      --sam-tick: #4d7760;\n      --sam-result-strong: #37644f;\n      --sam-focus: #1d61d0;\n      --sam-primary: #2e2922;\n      --sam-on-primary: #fffaf0;\n      --sam-primary-hover: #433a2f;\n      --sam-accept: #315542;\n      --sam-on-accept: #f7faf2;\n      --sam-accept-hover: #3d6752;\n      --sam-button-ink: #635644;\n      --sam-ok-border: #c9d6c5;\n      --sam-ok-bg: #eef4ec;\n      --sam-ok-ink: #315542;\n      --sam-err-border: #ddc0b5;\n      --sam-err-bg: #f8ebe5;\n      --sam-err-ink: #8e3d31;\n      --sam-shadow: rgba(72, 49, 17, .105);\n      --sam-collapsed-shadow: 0 16px 34px rgba(72, 49, 17, .18), 0 1px 0 var(--sam-highlight) inset;\n      --sam-collapsed-height: 42px;\n\n    }\n\n    body[data-ds-dark-theme] .sam-panel {\n      color-scheme: dark;\n      --sam-bg: #221e1a;\n      --sam-surface: #2b261f;\n      --sam-surface-soft: #26221d;\n      --sam-archive-bg: #27221d;\n      --sam-head-start: #2e2821;\n      --sam-head-mid: #2a251f;\n      --sam-head-end: #29241e;\n      --sam-input-bg: #1b1815;\n      --sam-file-bg: #2c2721;\n      --sam-hover: #312b23;\n      --sam-hover-strong: #3c3429;\n      --sam-highlight: #3a3128;\n      --sam-border: #574c3f;\n      --sam-border-soft: #3b342c;\n      --sam-border-strong: #4c4236;\n      --sam-input-border: #554b3e;\n      --sam-button-border: #51463a;\n      --sam-file-border: #4f463a;\n      --sam-scroll-thumb: #5a4e3e;\n      --sam-grip: #574c3d;\n      --sam-grip-hover: #d4a26d;\n      --sam-dot: #706352;\n      --sam-ink: #f0e9dc;\n      --sam-ink-strong: #f5eee1;\n      --sam-input-ink: #f0e9dc;\n      --sam-body: #ddd3c2;\n      --sam-body-2: #c9bda9;\n      --sam-label: #c2b4a0;\n      --sam-label-strong: #d4c7b2;\n      --sam-muted: #b8ab98;\n      --sam-muted-2: #b2a590;\n      --sam-note: #b6a995;\n      --sam-note-strong: #bfb19c;\n      --sam-faint: #a69984;\n      --sam-placeholder: #9d907c;\n      --sam-empty: #a79a86;\n      --sam-ghost: #b5a893;\n      --sam-hint: #a99c88;\n      --sam-icon-muted: #a99c89;\n      --sam-file-ink: #c3b59f;\n      --sam-accent: #f09c77;\n      --sam-accent-bright: #f2a27d;\n      --sam-eyebrow: #f1a07b;\n      --sam-link: #eaa486;\n      --sam-review: #f3a17e;\n      --sam-danger: #f29e92;\n      --sam-rejected: #eaa69c;\n      --sam-working: #cdc6ad;\n      --sam-success: #a0cdb6;\n      --sam-success-strong: #86c9a5;\n      --sam-success-mark: #88c8a4;\n      --sam-tick: #8bcaa7;\n      --sam-result-strong: #93d1b3;\n      --sam-focus: #7db2ff;\n      --sam-primary: #ede4d6;\n      --sam-on-primary: #241f19;\n      --sam-primary-hover: #f8f1e4;\n      --sam-accept: #2c6a4e;\n      --sam-on-accept: #f7fbf7;\n      --sam-accept-hover: #347a5b;\n      --sam-button-ink: #d6c9b6;\n      --sam-ok-border: #405a4a;\n      --sam-ok-bg: #22322a;\n      --sam-ok-ink: #a6d8be;\n      --sam-err-border: #5e3e35;\n      --sam-err-bg: #38241f;\n      --sam-err-ink: #f2a89b;\n      --sam-shadow: rgba(0, 0, 0, .38);\n      --sam-collapsed-shadow: 0 18px 38px rgba(0, 0, 0, .55), 0 1px 0 var(--sam-highlight) inset;\n      --sam-collapsed-height: 42px;\n    }\n\n\n.sam-panel .sam-resizer {\n      flex: 0 0 12px;\n      height: 12px;\n      position: relative;\n      cursor: ns-resize;\n      touch-action: none;\n      user-select: none;\n    }\n\n.sam-panel .sam-resizer::before {\n      content: \"\";\n      position: absolute;\n      left: 50%;\n      top: 50%;\n      width: 36px;\n      height: 3px;\n      margin: -1.5px 0 0 -18px;\n      border-radius: 999px;\n      background: var(--sam-grip);\n      transition: background-color 150ms ease, width 150ms ease;\n    }\n\n.sam-panel .sam-resizer:hover::before,\n.sam-panel.is-resizing .sam-resizer::before {\n      width: 48px;\n      background: var(--sam-grip-hover);\n    }\n\n.sam-panel .sam-resizer:focus-visible {\n      outline: 2px solid var(--sam-focus);\n      outline-offset: -2px;\n      border-radius: 6px;\n    }\n\n.sam-panel.is-resizing { cursor: ns-resize; user-select: none; }\n\n.sam-panel .sam-head {\n      flex: 0 0 auto;\n      min-height: 43px;\n      display: flex;\n      align-items: center;\n      gap: 12px;\n      padding: 7px 15px 7px 16px;\n      border-bottom: 1px solid var(--sam-border-soft);\n      background: linear-gradient(100deg, var(--sam-head-start), var(--sam-head-mid) 58%, var(--sam-head-end));\n    }\n\n.sam-panel .sam-title {\n      display: inline-flex;\n      align-items: center;\n      gap: 8px;\n      white-space: nowrap;\n      font-size: 14px;\n      font-weight: 700;\n      letter-spacing: .01em;\n      color: var(--sam-ink-strong);\n    }\n\n.sam-panel .sam-icon {\n      width: 16px;\n      height: 16px;\n      color: var(--sam-accent);\n    }\n\n.sam-panel .sam-title .scope {\n      color: var(--sam-hint);\n      font-size: 11.5px;\n      font-weight: 400;\n      letter-spacing: 0;\n    }\n\n.sam-panel .sam-counts {\n      margin-left: auto;\n      display: flex;\n      align-items: center;\n      gap: 4px 15px;\n      flex-wrap: wrap;\n      justify-content: flex-end;\n      color: var(--sam-muted);\n      font-size: 12px;\n      white-space: nowrap;\n    }\n\n.sam-panel .sam-count {\n      display: inline-flex;\n      align-items: center;\n      gap: 5px;\n    }\n\n.sam-panel .sam-count::before {\n      content: \"\";\n      width: 5px;\n      height: 5px;\n      border-radius: 50%;\n      background: currentColor;\n      opacity: .9;\n    }\n\n.sam-panel .sam-count.review { color: var(--sam-review); }\n.sam-panel .sam-count.blocked { color: var(--sam-danger); }\n.sam-panel .sam-count.working { color: var(--sam-working); }\n.sam-panel .sam-count.rejected { color: var(--sam-rejected); }\n\n.sam-panel .workitem + .workitem { border-top: 1px solid var(--sam-border-soft); }\n\n.sam-panel .sam-body {\n      flex: 1 1 auto;\n      min-height: 0;\n      overflow-y: auto;\n      overscroll-behavior: contain;\n      scrollbar-width: thin;\n      scrollbar-color: var(--sam-scroll-thumb) transparent;\n    }\n\n.sam-panel .sam-list {\n      min-height: 0;\n    }\n\n.sam-panel .workitem-head {\n      width: 100%;\n      display: grid;\n      grid-template-columns: 19px minmax(0, 1fr) auto 14px;\n      align-items: center;\n      column-gap: 11px;\n      min-height: 54px;\n      padding: 9px 15px 9px 16px;\n      border: 0;\n      background: transparent;\n      color: inherit;\n      text-align: left;\n      cursor: pointer;\n    }\n\n.sam-panel .workitem-head:hover { background: var(--sam-hover); }\n.sam-panel .workitem-head[aria-expanded=\"true\"] { background: var(--sam-surface); }\n.sam-panel .workitem-head:focus-visible { outline-offset: -3px; border-radius: 6px; }\n\n.sam-panel .workitem-head.is-compact {\n      height: 34px;\n      min-height: 34px;\n      padding-top: 5px;\n      padding-bottom: 5px;\n    }\n\n.sam-panel .workitem-head.is-compact .row-copy { gap: 0; }\n\n.sam-panel .status-mark {\n      width: 19px;\n      height: 19px;\n      display: block;\n    }\n\n.sam-panel .status-mark svg { display: block; width: 19px; height: 19px; transform-origin: 50% 50%; }\n.sam-panel .status-working .status-mark svg { animation: sam-status-spin 1.6s linear infinite; }\n\n.sam-panel .row-copy {\n      min-width: 0;\n      display: flex;\n      flex-direction: column;\n      gap: 2px;\n    }\n\n.sam-panel .row-title {\n      overflow: hidden;\n      text-overflow: ellipsis;\n      white-space: nowrap;\n      color: var(--sam-ink);\n      font-size: 14.5px;\n      font-weight: 650;\n      line-height: 1.35;\n      letter-spacing: .002em;\n    }\n\n.sam-panel .row-note {\n      overflow: hidden;\n      text-overflow: ellipsis;\n      white-space: nowrap;\n      color: var(--sam-muted-2);\n      font-size: 12.5px;\n      line-height: 1.35;\n    }\n\n.sam-panel .row-status {\n      white-space: nowrap;\n      font-size: 12.5px;\n      font-weight: 600;\n      letter-spacing: .01em;\n    }\n\n.sam-panel .status-review .row-status { color: var(--sam-review); }\n.sam-panel .status-blocked .row-status { color: var(--sam-danger); }\n.sam-panel .status-working .row-status { color: var(--sam-working); }\n.sam-panel .status-rejected .row-status { color: var(--sam-rejected); }\n.sam-panel .status-accepted .row-status { color: var(--sam-success-strong); }\n\n.sam-panel .chevron {\n      width: 14px;\n      height: 14px;\n      color: var(--sam-icon-muted);\n      transition: transform 170ms ease;\n    }\n\n.sam-panel .workitem-head[aria-expanded=\"true\"] .chevron { transform: rotate(180deg); }\n\n.sam-panel .detail {\n      padding: 1px 16px 12px 46px;\n      background: var(--sam-surface);\n    }\n\n.sam-panel .detail-grid {\n      display: grid;\n      grid-template-columns: minmax(0, 1fr) 212px;\n      gap: 25px;\n      align-items: start;\n    }\n\n.sam-panel .summary-copy {\n      max-width: 66ch;\n      margin: 0 0 14px;\n      color: var(--sam-body);\n      font-size: 14px;\n      line-height: 1.65;\n    }\n\n.sam-panel .detail-section + .detail-section { margin-top: 14px; } .sam-panel .section-head { display: flex; align-items: center; justify-content: space-between; gap: 6px 10px; flex-wrap: wrap; margin-bottom: 6px; } .sam-panel .section-head .section-label { margin: 0; } .sam-panel .evidence-badge { display: inline-flex; align-items: center; padding: 1px 8px; border: 1px solid transparent; border-radius: 999px; font-size: 10.5px; font-weight: 600; line-height: 1.6; letter-spacing: .01em; white-space: nowrap; } .sam-panel .evidence-badge.is-checked { color: var(--sam-ok-ink); background: var(--sam-ok-bg); border-color: var(--sam-ok-border); } .sam-panel .evidence-badge.is-empty { color: var(--sam-note-strong); background: var(--sam-archive-bg); border-color: var(--sam-border); } .sam-panel .evidence-list { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; } .sam-panel .evidence-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 7px; padding: 5px 8px; border: 1px solid var(--sam-border-soft); border-radius: 6px; background: var(--sam-surface-soft); font-size: 11.5px; line-height: 1.5; } .sam-panel .evidence-kind { flex: 0 0 auto; padding: 0 5px; border-radius: 4px; background: var(--sam-file-bg); color: var(--sam-file-ink); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; } .sam-panel .evidence-ref { flex: 1 1 160px; min-width: 0; color: var(--sam-body); overflow-wrap: anywhere; } .sam-panel .evidence-fact { flex: 0 0 auto; color: var(--sam-muted); font-size: 10.5px; } .sam-panel .evidence-note, .sam-panel .evidence-meta { margin: 5px 0 0; color: var(--sam-faint); font-size: 10.5px; line-height: 1.5; }\n\n.sam-panel .section-label {\n      display: flex;\n      align-items: center;\n      gap: 6px;\n      margin: 0 0 6px;\n      color: var(--sam-label);\n      font-size: 12px;\n      font-weight: 650;\n      letter-spacing: .04em;\n    }\n\n.sam-panel .section-label .number {\n      color: var(--sam-faint);\n      font-family: \"SFMono-Regular\", \"SF Mono\", ui-monospace, Menlo, Consolas, monospace;\n      font-size: 11px;\n      font-weight: 400;\n      letter-spacing: 0;\n    }\n\n.sam-panel .timeline {\n      margin: 0;\n      padding: 0;\n      list-style: none;\n      display: flex;\n      flex-direction: column;\n      gap: 5px;\n    }\n\n.sam-panel .timeline li {\n      display: grid;\n      grid-template-columns: 6px 42px minmax(0, 1fr);\n      align-items: baseline;\n      gap: 8px;\n      color: var(--sam-body-2);\n      font-size: 13px;\n      line-height: 1.55;\n    }\n\n.sam-panel .timeline li::before {\n      content: \"\";\n      width: 5px;\n      height: 5px;\n      border-radius: 50%;\n      background: var(--sam-dot);\n    }\n\n.sam-panel .timeline li:first-child::before { background: var(--sam-accent-bright); }\n.sam-panel .timeline time { color: var(--sam-muted-2); font-family: \"SFMono-Regular\", \"SF Mono\", ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; }\n\n.sam-panel .checks {\n      display: flex;\n      flex-wrap: wrap;\n      gap: 4px 14px;\n      margin: 8px 0 0;\n      padding: 0;\n      list-style: none;\n      color: var(--sam-success);\n      font-size: 12px;\n    }\n\n.sam-panel .checks li::before { content: \"✓\"; margin-right: 4px; color: var(--sam-success-mark); }\n\n.sam-panel .limitation {\n      margin: 7px 0 0;\n      color: var(--sam-note);\n      font-size: 12px;\n      line-height: 1.5;\n    }\n\n.sam-panel .artifacts {\n      display: flex;\n      flex-direction: column;\n      gap: 1px;\n      margin: 0 -8px;\n    }\n\n.sam-panel .artifact {\n      display: flex;\n      align-items: center;\n      gap: 10px;\n      width: 100%;\n      padding: 6px 8px;\n      border: 0;\n      border-radius: 8px;\n      background: transparent;\n      text-align: left;\n      cursor: pointer;\n    }\n\n.sam-panel .artifact:hover { background: var(--sam-hover-strong); }\n\n.sam-panel .file-icon {\n      width: 28px;\n      height: 28px;\n      flex: 0 0 28px;\n      display: grid;\n      place-items: center;\n      border: 1px solid var(--sam-file-border);\n      border-radius: 7px;\n      background: var(--sam-file-bg);\n      color: var(--sam-file-ink);\n      font-family: \"SFMono-Regular\", \"SF Mono\", ui-monospace, Menlo, Consolas, monospace;\n      font-size: 8.5px;\n      letter-spacing: -.02em;\n    }\n\n.sam-panel .artifact-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }\n.sam-panel .artifact-name { color: var(--sam-ink); font-size: 13.5px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.sam-panel .artifact-meta { color: var(--sam-muted-2); font-size: 11.5px; }\n.sam-panel .artifact-open { color: var(--sam-link); font-size: 11.5px; white-space: nowrap; }\n.sam-panel .artifact-open::after { content: \" ↗\"; }\n\n.sam-panel .empty {\n      padding: 7px 0 1px;\n      color: var(--sam-empty);\n      font-size: 12.5px;\n    }\n\n.sam-panel .decision {\n      min-height: 134px;\n      padding: 1px 0 0 22px;\n      border-left: 1px solid var(--sam-border-strong);\n    }\n\n.sam-panel .eyebrow {\n      margin: 0 0 5px;\n      color: var(--sam-eyebrow);\n      font-size: 11.5px;\n      font-weight: 650;\n      letter-spacing: .06em;\n    }\n\n.sam-panel .decision h3 {\n      margin: 0 0 5px;\n      color: var(--sam-ink-strong);\n      font-size: 14px;\n      font-weight: 650;\n      line-height: 1.45;\n    }\n\n.sam-panel .decision p:not(.eyebrow) {\n      margin: 0 0 12px;\n      color: var(--sam-note-strong);\n      font-size: 12.5px;\n      line-height: 1.55;\n    }\n\n.sam-panel .decision .primary {\n      min-height: 34px;\n      width: 100%;\n      padding: 0 12px;\n      border: 1px solid var(--sam-primary);\n      border-radius: 8px;\n      background: var(--sam-primary);\n      color: var(--sam-on-primary);\n      font-size: 13px;\n      font-weight: 600;\n      cursor: pointer;\n    }\n\n.sam-panel .decision .primary:hover { background: var(--sam-primary-hover); }\n\n.sam-panel .review-form { margin-top: 1px; }\n\n.sam-panel .review-form label {\n      display: block;\n      margin: 0 0 5px;\n      color: var(--sam-label-strong);\n      font-size: 12px;\n      font-weight: 600;\n    }\n\n.sam-panel .review-form label .optional { margin-left: 4px; color: var(--sam-hint); font-weight: 500; }\n\n.sam-panel .review-form textarea {\n      width: 100%;\n      min-height: 72px;\n      resize: vertical;\n      padding: 8px 9px;\n      border: 1px solid var(--sam-input-border);\n      border-radius: 8px;\n      background: var(--sam-input-bg);\n      color: var(--sam-input-ink);\n      font-size: 13px;\n      line-height: 1.55;\n    }\n\n.sam-panel .review-form textarea::placeholder { color: var(--sam-placeholder); }\n\n.sam-panel .form-hint { margin: 5px 0 8px; color: var(--sam-hint); font-size: 11.5px; line-height: 1.45; }\n\n.sam-panel .form-actions { display: flex; align-items: center; gap: 6px; }\n\n.sam-panel .btn-accept, .sam-panel .btn-reject, .sam-panel .btn-ghost {\n      min-height: 32px;\n      padding: 0 10px;\n      border-radius: 7px;\n      font-size: 12px;\n      cursor: pointer;\n    }\n\n.sam-panel .btn-accept { flex: 1; border: 1px solid var(--sam-accept); background: var(--sam-accept); color: var(--sam-on-accept); font-weight: 600; }\n.sam-panel .btn-accept:hover { background: var(--sam-accept-hover); }\n.sam-panel .btn-reject { border: 1px solid var(--sam-button-border); background: transparent; color: var(--sam-button-ink); }\n.sam-panel .btn-reject:hover { background: var(--sam-hover-strong); }\n.sam-panel .btn-ghost { border: 0; background: transparent; color: var(--sam-ghost); padding: 0 4px; }\n\n.sam-panel .decision-result {\n      display: flex;\n      align-items: flex-start;\n      gap: 9px;\n      padding-top: 2px;\n    }\n\n.sam-panel .decision-result .result-mark {\n      width: 23px;\n      height: 23px;\n      flex: 0 0 23px;\n      display: grid;\n      place-items: center;\n      border: 1px solid currentColor;\n      border-radius: 50%;\n      font-size: 13px;\n      line-height: 1;\n    }\n\n.sam-panel .decision-result.accepted { color: var(--sam-result-strong); }\n.sam-panel .decision-result.rejected { color: var(--sam-danger); }\n.sam-panel .decision-result strong { display: block; margin: 1px 0 4px; font-size: 13.5px; font-weight: 650; }\n.sam-panel .decision-result p { margin: 0 0 8px !important; color: var(--sam-note-strong) !important; font-size: 12.5px !important; }\n\n.sam-panel .audit {\n      margin-top: 13px;\n      border-top: 1px solid var(--sam-border-soft);\n      color: var(--sam-muted-2);\n      font-size: 11.5px;\n    }\n\n.sam-panel .audit > summary {\n      width: fit-content;\n      padding: 10px 3px 1px 0;\n      cursor: pointer;\n      list-style: none;\n      color: var(--sam-muted-2);\n      font-size: 11.5px;\n      user-select: none;\n    }\n\n.sam-panel .audit > summary::-webkit-details-marker { display: none; }\n.sam-panel .audit > summary::before { content: \"＋\"; display: inline-block; width: 17px; color: var(--sam-faint); }\n.sam-panel .audit[open] > summary::before { content: \"－\"; }\n.sam-panel .audit-body {\n      display: grid;\n      grid-template-columns: repeat(4, minmax(0, 1fr));\n      gap: 8px 20px;\n      padding: 9px 0 2px;\n      line-height: 1.45;\n    }\n\n.sam-panel .audit-body dt { margin: 0; color: var(--sam-faint); font-size: 10.5px; }\n.sam-panel .audit-body dd { margin: 1px 0 0; color: var(--sam-body-2); font-family: \"SFMono-Regular\", \"SF Mono\", ui-monospace, Menlo, Consolas, monospace; font-size: 11px; overflow-wrap: anywhere; }\n\n.sam-panel .archive {\n      flex: 0 0 auto;\n      border-top: 1px solid var(--sam-border-soft);\n      background: var(--sam-archive-bg);\n    }\n\n.sam-panel .archive > summary {\n      display: flex;\n      align-items: center;\n      width: 100%;\n      padding: 10px 16px;\n      cursor: pointer;\n      list-style: none;\n      color: var(--sam-muted-2);\n      font-size: 12px;\n      user-select: none;\n    }\n\n.sam-panel .archive > summary::-webkit-details-marker { display: none; }\n.sam-panel .archive > summary::before { content: \"›\"; margin-right: 7px; font-size: 15px; line-height: 1; transform: translateY(-1px); }\n.sam-panel .archive[open] > summary::before { transform: rotate(90deg) translateX(1px); }\n.sam-panel .archive-count { margin-left: 4px; color: var(--sam-faint); }\n\n.sam-panel .archived-list { padding: 0 16px 9px; }\n\n.sam-panel .archived-row {\n      display: flex;\n      align-items: flex-start;\n      gap: 8px;\n      padding: 6px 0;\n      color: var(--sam-note);\n      font-size: 12.5px;\n      line-height: 1.4;\n    }\n\n.sam-panel .archived-row + .archived-row { border-top: 1px solid var(--sam-border-soft); }\n.sam-panel .archived-row .tick { color: var(--sam-tick); font-family: \"SFMono-Regular\", \"SF Mono\", ui-monospace, Menlo, Consolas, monospace; font-size: 13px; line-height: 1.15; }\n.sam-panel .archived-row small { display: block; color: var(--sam-icon-muted); font-size: 11px; line-height: 1.45; }\n.sam-panel .archived-empty { padding: 2px 0 6px; color: var(--sam-faint); font-size: 12px; }\n\n    .sam-panel .detail { animation: sam-detail-in 180ms ease-out; }\n\n    .sam-panel .sam-feedback {\n      flex: 0 0 auto;\n      margin: 7px 16px 0;\n      padding: 7px 10px;\n      border: 1px solid var(--sam-ok-border);\n      border-radius: 8px;\n      background: var(--sam-ok-bg);\n      color: var(--sam-ok-ink);\n      font-size: 12px;\n      line-height: 1.45;\n      overflow-wrap: anywhere;\n    }\n    .sam-panel .sam-feedback.error { border-color: var(--sam-err-border); background: var(--sam-err-bg); color: var(--sam-err-ink); }\n    .sam-panel .review-bound { margin: 6px 0 0 !important; color: var(--sam-hint) !important; font-size: 11px !important; }\n    .sam-panel .checks li.is-fail { color: var(--sam-danger); }\n    .sam-panel .checks li.is-fail::before { content: \"×\"; color: var(--sam-danger); }\n    .sam-panel .row-note.is-stale { color: var(--sam-danger); }\n    .sam-panel .sam-count.failed { color: var(--sam-danger); }\n    .sam-panel .sam-count.legacy { color: var(--sam-hint); }\n    .sam-panel .sam-count.accepted { color: var(--sam-success-strong); }\n    .sam-panel .status-failed .row-status { color: var(--sam-danger); }\n    .sam-panel .status-cancelled .row-status { color: var(--sam-muted-2); }\n    .sam-panel .status-cancelled .status-mark { color: var(--sam-muted-2); }\n    .sam-panel .sam-count.cancelled { color: var(--sam-muted-2); }\n    .sam-panel .btn-end { width: 100%; min-height: 34px; }\n    .sam-panel .status-legacy .row-status { color: var(--sam-hint); }\n    .sam-panel .archived-row .archived-copy { min-width: 0; flex: 1; }\n    .sam-panel .archived-row .archived-title { display: block; }\n    .sam-panel .artifact:disabled { opacity: .55; cursor: default; }\n    .sam-panel button:focus-visible { outline: 2px solid var(--sam-focus); outline-offset: 2px; }\n    .sam-panel .sam-feedback:focus { outline: none; }\n    .sam-panel .empty { margin: 0; }\n\n        @keyframes sam-detail-in {\n      from { opacity: 0; transform: translateY(-4px); }\n      to { opacity: 1; transform: translateY(0); }\n    }\n\n\n\n    @keyframes sam-status-spin {\n      to { transform: rotate(360deg); }\n    }\n\n\n\n    /* ------------ one-line surface; keeps the expanded bottom edge instead of covering the composer ------------ */\n    .sam-panel .sam-collapse {\n      flex: 0 0 28px;\n      width: 28px;\n      height: 28px;\n      display: inline-flex;\n      align-items: center;\n      justify-content: center;\n      padding: 0;\n      border: 1px solid transparent;\n      border-radius: 8px;\n      background: transparent;\n      color: var(--sam-icon-muted);\n      cursor: pointer;\n      transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;\n    }\n\n    .sam-panel .sam-collapse:hover {\n      border-color: var(--sam-border-soft);\n      background: var(--sam-hover-strong);\n      color: var(--sam-ink);\n    }\n\n    .sam-panel .sam-collapse:active { transform: translateY(1px); }\n    .sam-panel .sam-collapse svg { display: block; width: 16px; height: 16px; }\n\n    .sam-panel .sam-title-copy {\n      min-width: 0;\n      overflow: hidden;\n      text-overflow: ellipsis;\n      white-space: nowrap;\n    }\n\n    .sam-panel.is-collapsed {\n      height: var(--sam-collapsed-height) !important;\n      max-height: var(--sam-collapsed-height) !important;\n      /* No negative offset: the bottom-anchored composer seat absorbs the missing height as extra space above it, so the header moves down while the bottom edge stays exactly where the expanded panel's bottom edge was. */\n      margin-bottom: 0;\n      border-radius: 14px;\n      position: relative;\n      z-index: 5;\n      box-shadow: var(--sam-collapsed-shadow);\n    }\n\n    .sam-panel.is-collapsed .sam-resizer,\n    .sam-panel.is-collapsed .sam-body,\n    .sam-panel.is-collapsed .sam-feedback { display: none; }\n\n    .sam-panel.is-collapsed .sam-head {\n      height: 100%;\n      min-height: 0;\n      flex-wrap: nowrap;\n      align-items: center;\n      gap: 8px;\n      padding: 6px 8px 6px 14px;\n      border-bottom: 0;\n    }\n\n    .sam-panel.is-collapsed .sam-title {\n      order: 1;\n      flex: 1 1 auto;\n      min-width: 0;\n      gap: 7px;\n    }\n\n    .sam-panel.is-collapsed .sam-title .scope { display: none; }\n\n    .sam-panel.is-collapsed .sam-counts {\n      order: 2;\n      flex: 0 1 auto;\n      min-width: 0;\n      width: auto;\n      margin-left: 0;\n      flex-wrap: nowrap;\n      justify-content: flex-end;\n      gap: 4px 12px;\n      overflow: hidden;\n      font-size: 11.5px;\n    }\n\n    .sam-panel.is-collapsed .sam-collapse {\n      order: 3;\n      margin-left: 0;\n    }\n\n    @media (max-width: 760px) {\n      .sam-panel { max-height: var(--sam-panel-cap, none); }\n      .sam-panel .sam-head { align-items: center; flex-wrap: wrap; gap: 5px 8px; padding: 8px 12px; }\n      .sam-panel .sam-collapse { order: 2; margin-left: auto; }\n      .sam-panel .sam-counts { order: 3; margin-left: 0; width: 100%; justify-content: flex-start; gap: 4px 12px; font-size: 11.5px; }\n      .sam-panel .workitem-head { padding-left: 12px; padding-right: 11px; grid-template-columns: 19px minmax(0, 1fr) auto 12px; column-gap: 8px; min-height: 56px; }\n      .sam-panel .row-title { font-size: 14px; }\n      .sam-panel .row-note { font-size: 12px; }\n      .sam-panel .row-status { font-size: 11.5px; }\n      .sam-panel .detail { padding: 0 12px 12px 39px; }\n      .sam-panel .detail-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }\n      .sam-panel .decision { min-height: 0; padding: 12px 0 0; border-left: 0; border-top: 1px solid var(--sam-border-strong); }\n      .sam-panel .audit-body { grid-template-columns: repeat(2, minmax(0, 1fr)); }\n      .sam-panel .archive > summary { padding-left: 12px; padding-right: 12px; }\n      .sam-panel .archived-list { padding-left: 12px; padding-right: 12px; }\n      .sam-panel .sam-feedback { margin-left: 12px; margin-right: 12px; }\n    }\n\n    @media (max-width: 620px) {\n      .sam-panel.is-collapsed .sam-counts { display: none; }\n      .sam-panel.is-collapsed .sam-head { padding-left: 12px; }\n    }\n\n    @media (prefers-reduced-motion: reduce) {\n      .sam-panel .status-working .status-mark svg { animation: none !important; }\n      .sam-panel *, .sam-panel *::before, .sam-panel *::after {\n        scroll-behavior: auto !important;\n        transition-duration: .01ms !important;\n        animation-duration: .01ms !important;\n        animation-iteration-count: 1 !important;\n      }\n    }\n";
+
+    // -----------------------------------------------------------------------
+    // Direction A: native inbox surface. Appended after STYLE_TEXT so these
+    // rules win the cascade without deleting the legacy prototype styles
+    // that the rest of the detail renderers still rely on.
+    // -----------------------------------------------------------------------
+    const INBOX_STYLE = `
+/* ---------- Direction A · native inbox ---------- */
+.sam-panel[data-view="detail"] {
+  height: var(--sam-panel-height, min(610px, 70vh));
+  max-height: min(610px, 70vh);
+}
+.sam-panel[data-view="detail"] .sam-resizer { display: none; }
+.sam-panel.is-collapsed .samx-list,
+.sam-panel.is-collapsed .samx-detail,
+.sam-panel.is-collapsed .samx-feedback { display: none; }
+
+/* header */
+.sam-panel .samx-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0 10px;
+  min-height: 50px;
+  padding: 0 10px 0 16px;
+  border-bottom: 1px solid var(--sam-border-soft);
+  background: var(--sam-bg);
+}
+.sam-panel .samx-head-list { flex-wrap: wrap; }
+.sam-panel .samx-brand {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+  flex: 0 1 auto; height: 46px;
+}
+.sam-panel .samx-mark {
+  flex: 0 0 26px; width: 26px; height: 26px; display: grid; place-items: center;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--sam-accent) 13%, var(--sam-bg));
+  color: var(--sam-accent);
+}
+.sam-panel .samx-mark .sam-icon { width: 15px; height: 15px; color: inherit; display: block; }
+.sam-panel .samx-title {
+  margin: 0; color: var(--sam-ink-strong);
+  font-size: 13.5px; font-weight: 650; letter-spacing: .005em; white-space: nowrap;
+}
+.sam-panel .samx-scope { color: var(--sam-hint); font-size: 12px; white-space: nowrap; }
+.sam-panel .samx-tabs {
+  display: flex; align-self: stretch; gap: 2px; margin-left: auto; min-width: 0;
+}
+.sam-panel .samx-tab {
+  appearance: none; position: relative;
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 49px; padding: 0 9px; border: 0; background: transparent;
+  color: var(--sam-body-2); font-family: inherit; font-size: 12.5px; font-weight: 550;
+  white-space: nowrap; cursor: pointer; border-radius: 7px 7px 0 0;
+}
+.sam-panel .samx-tab:hover { color: var(--sam-ink); background: var(--sam-hover); }
+.sam-panel .samx-tab[aria-selected="true"] { color: var(--sam-ink-strong); font-weight: 650; }
+.sam-panel .samx-tab[aria-selected="true"]::after {
+  content: ""; position: absolute; left: 9px; right: 9px; bottom: 0; height: 2px;
+  border-radius: 2px 2px 0 0; background: var(--sam-accent);
+}
+.sam-panel .samx-tab:focus-visible { outline: 2px solid var(--sam-focus); outline-offset: -2px; }
+.sam-panel .samx-tab-n {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+  background: var(--sam-surface); color: var(--sam-body-2);
+  font-size: 12px; font-variant-numeric: tabular-nums; line-height: 1;
+}
+.sam-panel .samx-tab[aria-selected="true"] .samx-tab-n {
+  background: color-mix(in srgb, var(--sam-accent) 15%, var(--sam-bg));
+  color: var(--sam-accent);
+}
+.sam-panel .samx-collapse {
+  appearance: none; flex: 0 0 32px; width: 32px; height: 32px;
+  display: inline-flex; align-items: center; justify-content: center; padding: 0;
+  border: 1px solid transparent; border-radius: 8px;
+  background: transparent; color: var(--sam-icon-muted); cursor: pointer;
+}
+.sam-panel .samx-collapse:hover { background: var(--sam-hover-strong); border-color: var(--sam-border-soft); color: var(--sam-ink); }
+.sam-panel .samx-collapse:focus-visible { outline: 2px solid var(--sam-focus); outline-offset: 1px; }
+.sam-panel .samx-collapse svg { display: block; width: 15px; height: 15px; }
+
+/* detail header */
+.sam-panel .samx-head-detail { min-height: 48px; padding: 0 10px 0 6px; }
+.sam-panel .samx-back {
+  appearance: none; display: inline-flex; align-items: center; gap: 4px;
+  height: 34px; padding: 0 9px 0 6px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--sam-body-2);
+  font-family: inherit; font-size: 12.5px; font-weight: 550; cursor: pointer;
+}
+.sam-panel .samx-back:hover { background: var(--sam-hover); color: var(--sam-ink); }
+.sam-panel .samx-back:focus-visible { outline: 2px solid var(--sam-focus); outline-offset: 1px; }
+.sam-panel .samx-back svg { width: 14px; height: 14px; }
+.sam-panel .samx-position { margin-left: auto; color: var(--sam-hint); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* collapsed bar */
+.sam-panel.is-collapsed .samx-head {
+  flex-wrap: nowrap; height: 100%; min-height: 0; gap: 8px;
+  padding: 0 8px 0 14px; border-bottom: 0;
+}
+.sam-panel.is-collapsed .samx-brand { order: 1; flex: 1 1 auto; height: auto; }
+.sam-panel.is-collapsed .samx-scope { display: none; }
+.sam-panel.is-collapsed .samx-collapsed-counts {
+  order: 2; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  color: var(--sam-hint); font-size: 11.5px; font-variant-numeric: tabular-nums;
+}
+.sam-panel.is-collapsed .samx-collapse { order: 3; }
+.sam-panel .samx-collapsed-counts { display: none; }
+.sam-panel.is-collapsed .samx-collapsed-counts { display: inline; }
+
+/* feedback */
+.sam-panel .samx-feedback {
+  flex: 0 0 auto; margin: 8px 14px 0; padding: 8px 10px;
+  border: 1px solid var(--sam-ok-border); border-radius: 8px;
+  background: var(--sam-ok-bg); color: var(--sam-ok-ink);
+  font-size: 12px; line-height: 1.45; overflow-wrap: anywhere;
+}
+.sam-panel .samx-feedback.error { border-color: var(--sam-err-border); background: var(--sam-err-bg); color: var(--sam-err-ink); }
+
+/* list */
+.sam-panel .samx-list {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding: 3px 8px 9px; scrollbar-width: thin; scrollbar-color: var(--sam-scroll-thumb) transparent;
+}
+.sam-panel .samx-list::-webkit-scrollbar,
+.sam-panel .samx-detail-scroll::-webkit-scrollbar { width: 9px; }
+.sam-panel .samx-list::-webkit-scrollbar-thumb,
+.sam-panel .samx-detail-scroll::-webkit-scrollbar-thumb {
+  background: var(--sam-scroll-thumb); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box;
+}
+.sam-panel .samx-banner {
+  display: flex; align-items: flex-start; gap: 8px;
+  margin: 6px 6px 7px; padding: 9px 11px; border: 1px solid var(--sam-border-soft); border-radius: 9px;
+  background: var(--sam-surface); color: var(--sam-body-2); font-size: 12px; line-height: 1.55;
+}
+.sam-panel .samx-banner svg { flex: 0 0 14px; width: 14px; height: 14px; margin-top: 2px; color: var(--sam-hint); }
+.sam-panel .samx-row {
+  appearance: none; width: 100%; display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto 14px; align-items: center;
+  gap: 0 11px; min-height: 58px; padding: 8px 10px 8px 11px;
+  border: 0; border-radius: 8px; background: transparent; color: inherit;
+  font-family: inherit; text-align: left; cursor: pointer;
+}
+.sam-panel .samx-row + .samx-row { box-shadow: inset 0 1px 0 var(--sam-border-soft); border-top-left-radius: 0; border-top-right-radius: 0; }
+.sam-panel .samx-row:hover { background: var(--sam-hover); }
+.sam-panel .samx-row:focus-visible { outline: 2px solid var(--sam-focus); outline-offset: -2px; }
+.sam-panel .samx-status {
+  width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%;
+  background: color-mix(in srgb, var(--sam-accent) 12%, var(--sam-bg)); color: var(--sam-accent);
+}
+.sam-panel .samx-status .status-mark { width: 18px; height: 18px; }
+.sam-panel .samx-status .status-mark svg { width: 18px; height: 18px; }
+.sam-panel .samx-status.ok { background: var(--sam-ok-bg); color: var(--sam-ok-ink); }
+.sam-panel .samx-status.danger { background: var(--sam-err-bg); color: var(--sam-danger); }
+.sam-panel .samx-status.muted { background: var(--sam-surface); color: var(--sam-muted); }
+.sam-panel .samx-row-main { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sam-panel .samx-row-title {
+  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--sam-ink); font-size: 14px; font-weight: 600; line-height: 1.4; letter-spacing: .002em;
+}
+.sam-panel .samx-row-meta {
+  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--sam-hint); font-size: 12px; line-height: 1.45; font-variant-numeric: tabular-nums;
+}
+.sam-panel .samx-pill, .sam-panel .samx-badge {
+  display: inline-flex; align-items: center; white-space: nowrap;
+  height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 1;
+}
+.sam-panel .samx-pill.review, .sam-panel .samx-badge.review {
+  color: var(--sam-review); background: color-mix(in srgb, var(--sam-accent) 13%, var(--sam-bg));
+}
+.sam-panel .samx-pill.ok, .sam-panel .samx-badge.ok { color: var(--sam-ok-ink); background: var(--sam-ok-bg); }
+.sam-panel .samx-pill.danger, .sam-panel .samx-badge.danger { color: var(--sam-err-ink); background: var(--sam-err-bg); }
+.sam-panel .samx-pill.muted, .sam-panel .samx-badge.muted { color: var(--sam-muted); background: var(--sam-surface); }
+.sam-panel .samx-chev { display: grid; place-items: center; color: var(--sam-icon-muted); }
+.sam-panel .samx-chev svg { display: block; width: 14px; height: 14px; }
+.sam-panel .samx-row:hover .samx-chev { color: var(--sam-accent); }
+.sam-panel .samx-empty { padding: 38px 22px 34px; text-align: center; }
+.sam-panel .samx-empty-icon {
+  width: 40px; height: 40px; margin: 0 auto 11px; display: grid; place-items: center;
+  border-radius: 50%; background: var(--sam-ok-bg); color: var(--sam-ok-ink);
+}
+.sam-panel .samx-empty-icon .status-mark { width: 20px; height: 20px; }
+.sam-panel .samx-empty-icon .status-mark svg { width: 20px; height: 20px; }
+.sam-panel .samx-empty h3 { margin: 0 0 4px; color: var(--sam-ink); font-size: 14.5px; font-weight: 600; line-height: 1.45; }
+.sam-panel .samx-empty p { margin: 0; color: var(--sam-hint); font-size: 12.5px; line-height: 1.55; }
+
+/* detail reading surface */
+.sam-panel .samx-detail { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.sam-panel .samx-detail-scroll {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: var(--sam-scroll-thumb) transparent;
+}
+.sam-panel .samx-detail-inner { width: 100%; max-width: 760px; margin: 0 auto; padding: 19px 24px 26px; }
+.sam-panel .samx-kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; margin: 0 0 7px; }
+.sam-panel .samx-id {
+  color: var(--sam-hint); font-family: "SFMono-Regular", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12px; letter-spacing: .01em; white-space: nowrap;
+}
+.sam-panel .samx-dot { color: var(--sam-faint); }
+.sam-panel .samx-updated { color: var(--sam-hint); font-size: 12px; font-variant-numeric: tabular-nums; }
+.sam-panel .samx-detail-title {
+  margin: 0 0 5px; color: var(--sam-ink-strong);
+  font-size: 20px; line-height: 1.38; font-weight: 650; letter-spacing: -.012em; text-wrap: pretty;
+}
+.sam-panel .samx-detail-meta { margin: 0; color: var(--sam-hint); font-size: 12px; line-height: 1.5; }
+.sam-panel .samx-record {
+  margin: 13px 0 0; padding: 9px 11px; border-radius: 9px;
+  border: 1px solid var(--sam-ok-border); background: var(--sam-ok-bg); color: var(--sam-ok-ink);
+}
+.sam-panel .samx-record.danger { border-color: var(--sam-err-border); background: var(--sam-err-bg); color: var(--sam-err-ink); }
+.sam-panel .samx-record.muted { border-color: var(--sam-border-soft); background: var(--sam-surface); color: var(--sam-body-2); }
+.sam-panel .samx-record .decision-result { padding-top: 0; gap: 7px; }
+.sam-panel .samx-record .decision-result .result-mark { width: 19px; height: 19px; flex-basis: 19px; font-size: 11px; }
+.sam-panel .samx-record .decision-result strong { margin: 1px 0 2px; font-size: 12.5px; }
+.sam-panel .samx-record .decision-result p { margin: 0 !important; font-size: 11.5px !important; line-height: 1.5 !important; }
+.sam-panel .samx-detail-tabs {
+  position: sticky; top: 0; z-index: 2;
+  display: flex; gap: 2px; margin: 15px 0 14px;
+  border-bottom: 1px solid var(--sam-border-soft);
+  background: var(--sam-bg);
+}
+.sam-panel .samx-detail-tab {
+  appearance: none; position: relative; height: 36px; padding: 0 11px;
+  border: 0; border-radius: 7px 7px 0 0; background: transparent;
+  color: var(--sam-body-2); font-family: inherit; font-size: 12.5px; font-weight: 550;
+  white-space: nowrap; cursor: pointer;
+}
+.sam-panel .samx-detail-tab:hover { color: var(--sam-ink); background: var(--sam-hover); }
+.sam-panel .samx-detail-tab[aria-selected="true"] { color: var(--sam-ink-strong); font-weight: 650; }
+.sam-panel .samx-detail-tab[aria-selected="true"]::after {
+  content: ""; position: absolute; left: 11px; right: 11px; bottom: 0; height: 2px;
+  border-radius: 2px 2px 0 0; background: var(--sam-accent);
+}
+.sam-panel .samx-detail-tab:focus-visible { outline: 2px solid var(--sam-focus); outline-offset: -2px; }
+.sam-panel .samx-tabpanel { padding-bottom: 6px; }
+.sam-panel .samx-tabpanel > .detail-section:first-child { margin-top: 0; }
+.sam-panel .samx-tabpanel .summary-copy { margin-top: 0; font-size: 15px; line-height: 1.7; }
+.sam-panel .samx-tabpanel > .empty.samx-note { padding: 8px 0; color: var(--sam-note); font-size: 12.5px; line-height: 1.65; }
+.sam-panel .samx-tabpanel .audit { margin-top: 16px; }
+
+/* fixed decision bar */
+.sam-panel .samx-foot {
+  flex: 0 0 auto; position: relative; z-index: 1;
+  padding: 11px 18px 12px; border-top: 1px solid var(--sam-border);
+  background: var(--sam-bg);
+  box-shadow: 0 -12px 26px -22px var(--sam-shadow);
+}
+.sam-panel .samx-foot-inner { display: flex; align-items: center; gap: 12px; }
+.sam-panel .samx-foot-info { flex: 1 1 auto; min-width: 0; }
+.sam-panel .samx-eyebrow {
+  margin: 0 0 2px; color: var(--sam-eyebrow); font-size: 12px; font-weight: 650; letter-spacing: .055em;
+}
+.sam-panel .samx-foot-title { margin: 0; color: var(--sam-ink-strong); font-size: 13.5px; font-weight: 650; line-height: 1.4; }
+.sam-panel .samx-foot-help { margin: 2px 0 0; color: var(--sam-note-strong); font-size: 12px; line-height: 1.45; }
+.sam-panel .samx-foot-reason { margin: 3px 0 0; color: var(--sam-body-2); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.sam-panel .samx-foot-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 7px; }
+.sam-panel .samx-btn {
+  appearance: none; display: inline-flex; align-items: center; justify-content: center;
+  min-height: 34px; padding: 0 13px; border: 1px solid var(--sam-button-border); border-radius: 8px;
+  background: transparent; color: var(--sam-button-ink);
+  font-family: inherit; font-size: 12.5px; font-weight: 550; white-space: nowrap; cursor: pointer;
+}
+.sam-panel .samx-btn:hover:not(:disabled) { background: var(--sam-hover-strong); }
+.sam-panel .samx-btn:focus-visible { outline: 2px solid var(--sam-focus); outline-offset: 1px; }
+.sam-panel .samx-btn:disabled { opacity: .55; cursor: default; }
+.sam-panel .samx-btn-primary { border-color: var(--sam-primary); background: var(--sam-primary); color: var(--sam-on-primary); font-weight: 600; }
+.sam-panel .samx-btn-primary:hover:not(:disabled) { background: var(--sam-primary-hover); }
+.sam-panel .samx-btn-end { border-color: var(--sam-err-border); color: var(--sam-err-ink); }
+.sam-panel .samx-btn-end:hover:not(:disabled) { background: var(--sam-err-bg); }
+.sam-panel .samx-foot-result { margin-top: 6px; }
+.sam-panel .samx-foot-result .decision-result { padding-top: 0; gap: 7px; }
+.sam-panel .samx-foot-result .decision-result .result-mark { width: 19px; height: 19px; flex-basis: 19px; font-size: 11px; }
+.sam-panel .samx-foot-result .decision-result strong { margin: 1px 0 2px; font-size: 12px; }
+.sam-panel .samx-foot-result .decision-result p { margin: 0 !important; font-size: 11px !important; line-height: 1.45 !important; }
+.sam-panel .samx-foot .samx-foot-form { display: flex; flex-direction: column; }
+.sam-panel .samx-foot-review { padding: 9px 16px 8px; }
+.sam-panel .samx-foot .review-form { margin: 0; }
+.sam-panel .samx-foot .samx-review-form {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "context note actions" "meta meta meta";
+  align-items: center;
+  gap: 5px 10px;
+}
+.sam-panel .samx-review-context { grid-area: context; min-width: 0; }
+.sam-panel .samx-review-context .samx-eyebrow { margin: 0 0 1px; }
+.sam-panel .samx-foot .samx-review-context label { display: block; margin: 0; font-size: 12px; line-height: 1.4; white-space: nowrap; }
+.sam-panel .samx-review-context-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sam-panel .samx-note-toggle {
+  appearance: none; display: inline-flex; align-items: center; justify-content: center;
+  min-height: 32px; margin: 0; padding: 0 6px; border: 0; border-radius: 7px;
+  background: transparent; color: var(--sam-link); font-family: inherit; font-size: 12px;
+  font-weight: 600; white-space: nowrap; cursor: pointer;
+}
+.sam-panel .samx-note-toggle:hover { background: var(--sam-hover); }
+.sam-panel .samx-note-toggle:focus-visible { outline: 2px solid var(--sam-focus); outline-offset: 1px; }
+.sam-panel .samx-review-form[data-note-open="false"] {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "context meta actions";
+  align-items: center; gap: 0 10px;
+}
+.sam-panel .samx-review-form[data-note-open="false"] textarea,
+.sam-panel .samx-review-form[data-note-open="false"] .form-hint { display: none; }
+.sam-panel .samx-foot .samx-review-form textarea { grid-area: note; min-height: 54px; max-height: 132px; font-size: 12.5px; line-height: 1.5; }
+.sam-panel .samx-foot .samx-review-form .form-actions { grid-area: actions; justify-content: flex-end; gap: 7px; }
+.sam-panel .samx-foot .samx-review-form .review-bound,
+.sam-panel .samx-foot .samx-review-form .form-hint { margin: 0; font-size: 12px; line-height: 1.5; color: var(--sam-hint); }
+
+/* Metadata and labels stay at 12px or above at every breakpoint. */
+.sam-panel .artifact-meta, .sam-panel .artifact-open { font-size: 12px; }
+.sam-panel .artifact-name { font-size: 14px; }
+.sam-panel .section-label .number { font-size: 12px; }
+.sam-panel .samx-review-meta .review-bound { font-size: 12px !important; }
+.sam-panel .file-icon { font-size: 12px; }
+.sam-panel .samx-review-meta {
+  grid-area: meta; display: flex; flex-wrap: wrap; gap: 0 12px;
+  min-width: 0; margin: 0; font-size: 12px; line-height: 1.5; color: var(--sam-hint);
+}
+.sam-panel .samx-foot .review-form .btn-accept,
+.sam-panel .samx-foot .review-form .btn-reject {
+  flex: 0 0 auto; min-height: 34px; padding: 0 13px; border-radius: 8px;
+  font-family: inherit; font-size: 12.5px; font-weight: 550; white-space: nowrap;
+}
+.sam-panel .samx-foot .review-form .btn-accept { border-color: var(--sam-accept); background: var(--sam-accept); color: var(--sam-on-accept); font-weight: 600; }
+.sam-panel .samx-foot .review-form .btn-accept:hover:not(:disabled) { background: var(--sam-accept-hover); }
+.sam-panel .samx-foot .review-form .btn-reject { border-color: var(--sam-button-border); background: transparent; color: var(--sam-button-ink); }
+.sam-panel .samx-foot .review-form .btn-reject:hover:not(:disabled) { background: var(--sam-hover-strong); }
+.sam-panel .samx-foot .review-form .btn-accept:focus-visible,
+.sam-panel .samx-foot .review-form .btn-reject:focus-visible { outline: 2px solid var(--sam-focus); outline-offset: 1px; }
+.sam-panel .samx-foot .review-form textarea:focus-visible { outline: 2px solid var(--sam-focus); outline-offset: 1px; }
+
+/* narrow widths */
+@media (max-width: 700px) {
+  .sam-panel .samx-collapse { flex-basis: 44px; width: 44px; height: 44px; }
+  .sam-panel .samx-back { height: 44px; }
+  .sam-panel .samx-detail-tab { height: 44px; }
+  .sam-panel .artifact { min-height: 44px; }
+  .sam-panel .samx-head-list { padding: 0 8px 0 12px; gap: 0 7px; }
+  .sam-panel .samx-brand { gap: 7px; height: 44px; }
+  .sam-panel .samx-mark { flex-basis: 24px; width: 24px; height: 24px; }
+  .sam-panel .samx-tab { padding: 0 7px; height: 44px; gap: 4px; font-size: 12px; }
+  .sam-panel .samx-tab[aria-selected="true"]::after { left: 7px; right: 7px; }
+  .sam-panel .samx-detail-inner { padding: 16px 16px 22px; }
+  .sam-panel .samx-detail-title { font-size: 18px; }
+  .sam-panel .samx-foot-review { padding: 8px 12px 7px; }
+  .sam-panel .samx-foot .samx-review-form {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "context" "note" "actions" "meta";
+    gap: 6px 8px;
+  }
+  .sam-panel .samx-review-form[data-note-open="false"] {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "context actions";
+    gap: 0 8px;
+  }
+  .sam-panel .samx-review-form[data-note-open="false"] .samx-review-context { display: flex; align-items: center; }
+  .sam-panel .samx-review-form[data-note-open="false"] .samx-review-context .samx-eyebrow,
+  .sam-panel .samx-review-form[data-note-open="false"] .samx-review-meta { display: none; }
+  .sam-panel .samx-note-toggle { min-height: 44px; font-size: 13px; }
+  .sam-panel .samx-review-context { display: flex; align-items: baseline; gap: 8px; }
+  .sam-panel .samx-review-context .samx-eyebrow { margin: 0; white-space: nowrap; }
+  .sam-panel .samx-foot .samx-review-form .form-actions { justify-content: stretch; }
+  .sam-panel .samx-foot .samx-review-form .btn-accept,
+  .sam-panel .samx-foot .samx-review-form .btn-reject { flex: 1 1 0; min-height: 44px; }
+  .sam-panel[data-view="detail"] {
+    height: var(--sam-panel-height, min(620px, 76vh));
+    max-height: min(620px, 76vh);
+  }
+}
+@media (max-width: 500px) {
+  .sam-panel .samx-scope { display: none; }
+  .sam-panel .samx-head-list { padding: 4px 8px 0 10px; row-gap: 0; }
+  .sam-panel .samx-head-list .samx-brand { flex: 1 1 auto; height: 38px; }
+  .sam-panel .samx-head-list .samx-collapse { order: 2; }
+  .sam-panel .samx-tabs { order: 3; flex: 1 1 100%; height: 44px; margin-left: -2px; }
+  .sam-panel .samx-tab { height: 44px; }
+  .sam-panel .samx-detail-inner { padding: 14px 12px 20px; }
+  .sam-panel .samx-detail-title { font-size: 17px; }
+  .sam-panel .samx-row { grid-template-columns: 28px minmax(0, 1fr) auto 12px; gap: 0 8px; padding: 8px 7px 8px 8px; min-height: 56px; }
+  .sam-panel .samx-status { width: 24px; height: 24px; }
+  .sam-panel .samx-pill, .sam-panel .samx-badge { padding: 0 7px; font-size: 12px; }
+  .sam-panel .samx-row-title { font-size: 14px; }
+  .sam-panel .samx-foot { padding: 10px 12px 12px; }
+  .sam-panel .samx-foot-review { padding: 8px 12px 7px; }
+  .sam-panel .samx-foot-inner { flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+  .sam-panel .samx-foot-actions { width: 100%; }
+  .sam-panel .samx-foot-actions .samx-btn { flex: 1 1 0; min-height: 44px; }
+  .sam-panel .samx-foot .review-form .form-actions { width: 100%; }
+  .sam-panel .samx-foot .review-form .btn-accept,
+  .sam-panel .samx-foot .review-form .btn-reject { flex: 1 1 0; min-height: 44px; }
+  .sam-panel.is-collapsed .samx-collapsed-counts { display: none; }
+  .sam-panel.is-collapsed .samx-head { padding-left: 12px; }
+}
+@media (max-width: 360px) {
+  .sam-panel .samx-tab { padding: 0 5px; font-size: 12px; gap: 3px; }
+  .sam-panel .samx-tab-n { min-width: 16px; padding: 0 4px; font-size: 12px; }
+  .sam-panel .samx-row { grid-template-columns: 26px minmax(0, 1fr) auto 10px; gap: 0 6px; }
+  .sam-panel .samx-row-title { font-size: 14px; }
+  .sam-panel .samx-pill { padding: 0 6px; font-size: 12px; }
+  .sam-panel .samx-detail-inner { padding-left: 10px; padding-right: 10px; }
+}
+`;
 
     const BUCKETS = ["review", "rejected", "blocked", "failed", "cancelled", "working", "legacy", "accepted"];
     const ARTIFACT_ERROR_KEYS = [
@@ -1112,45 +1595,60 @@ window.__ModuleLoader__.load({
     function renderReviewForm(item, view) {
       const t = view.t;
       const busy = view.busyId === item.id;
+      const unavailable = busy || !view.canSubmit;
       const raw = view.drafts[item.id] === undefined || view.drafts[item.id] === null
         ? ""
         : String(view.drafts[item.id]);
       const trimmed = raw.trim();
+      const noteOpen = view.noteOpenId === item.id || trimmed.length > 0;
       const id = "sam-review-note-" + safeDomId(item.id);
       return h("form", {
-        className: "review-form" + (busy ? " is-busy" : ""),
+        className: "review-form samx-review-form" + (busy ? " is-busy" : "") + (noteOpen ? " is-note-open" : ""),
         "data-sam-review-form": item.id,
+        "data-note-open": noteOpen ? "true" : "false",
         onSubmit: (event) => {
           if (event && typeof event.preventDefault === "function") event.preventDefault();
         },
       },
-      h("label", { htmlFor: id }, t("accept.noteLabel")),
+      h("div", { className: "samx-review-context" },
+        h("p", { className: "samx-eyebrow" }, t("review.eyebrow")),
+        h("div", { className: "samx-review-context-line" },
+          noteOpen ? h("label", { htmlFor: id }, t("accept.noteLabel")) : null,
+          h("button", {
+            type: "button",
+            className: "samx-note-toggle",
+            "data-sam-note-toggle": item.id,
+            "aria-expanded": noteOpen ? "true" : "false",
+            "aria-controls": id,
+            onClick: () => view.setNoteOpenId(noteOpen ? null : item.id),
+          }, noteOpen ? t("accept.noteHide") : t("accept.noteToggle")))),
       h("textarea", {
         id,
-        rows: 3,
+        rows: 2,
         value: trimmed,
         placeholder: t("accept.notePlaceholder"),
-        disabled: busy,
+        disabled: unavailable,
         "data-sam-review-note": item.id,
         onChange: (event) => view.setDraft(item.id, event && event.target ? event.target.value : ""),
       }, trimmed),
-      h("p", { className: "review-bound" }, t("accept.boundTo", { revision: String(item.revision) })),
-      h("p", { className: "form-hint" }, t("accept.help")),
       h("div", { className: "form-actions" },
-        h("button", {
-          type: "button",
-          className: "btn-accept",
-          "data-sam-review-verdict": "accepted",
-          disabled: busy,
-          onClick: () => view.submitReview(item, "accepted"),
-        }, busy ? t("review.submitting") : t("review.accept")),
         h("button", {
           type: "button",
           className: "btn-reject",
           "data-sam-review-verdict": "rejected",
-          disabled: busy,
+          disabled: unavailable,
           onClick: () => view.submitReview(item, "rejected"),
-        }, busy ? t("review.submitting") : t("review.reject"))));
+        }, busy ? t("review.submitting") : t("review.reject")),
+        h("button", {
+          type: "button",
+          className: "btn-accept",
+          "data-sam-review-verdict": "accepted",
+          disabled: unavailable,
+          onClick: () => view.submitReview(item, "accepted"),
+        }, busy ? t("review.submitting") : t("review.accept"))),
+      h("p", { className: "samx-review-meta" },
+        h("span", { className: "review-bound" }, t("accept.boundTo", { revision: String(item.revision) })),
+        h("span", { className: "form-hint" }, t("accept.help"))));
     }
 
     function renderDecision(item, bucket, view) {
@@ -1499,9 +1997,29 @@ window.__ModuleLoader__.load({
           }
         }
 
+        function isDetailView() {
+          return Boolean(panel.classList && typeof panel.classList.contains === "function"
+            && panel.classList.contains("is-detail"));
+        }
+
+        // Direction A reading height. The list keeps whatever manual height the
+        // user pinned (or auto height); opening a detail temporarily takes
+        // min(610px, 70vh) — 76vh / 620px on narrow screens, matching the
+        // approved prototype — and ignores the list's 50% drag cap. Removing
+        // the `is-detail` class lets the MutationObserver restore the list
+        // height without ever clearing the stored manual preference.
+        function detailHeight() {
+          const narrow = win.innerWidth > 0 && win.innerWidth <= 700;
+          const maxHeight = narrow ? 620 : 610;
+          const ratio = narrow ? 0.76 : 0.7;
+          const viewport = win.innerHeight > 0 ? Math.round(win.innerHeight * ratio) : maxHeight;
+          return Math.max(minHeight(), Math.min(maxHeight, viewport));
+        }
+
         function applyHeight() {
           let value = null;
-          if (manual !== null) value = Math.round(manual) + "px";
+          if (isDetailView()) value = detailHeight() + "px";
+          else if (manual !== null) value = Math.round(manual) + "px";
           else if (pinned && frozen !== null) value = Math.round(frozen) + "px";
           setPanelVar("--sam-panel-height", value);
           updateHandle();
@@ -1518,6 +2036,7 @@ window.__ModuleLoader__.load({
             cap = Number.isFinite(cssMax) && cssMax > 0 ? Math.floor(cssMax) : floorHalf(win.innerHeight);
           }
           updateHandle();
+          if (isDetailView()) applyHeight();
         }
 
         function syncScroller() {
@@ -1592,6 +2111,7 @@ window.__ModuleLoader__.load({
             }
           }
           syncScroller();
+          applyHeight();
         }
 
         function pinCurrentHeight() {
@@ -1819,6 +2339,108 @@ window.__ModuleLoader__.load({
     // so the dependency-free hooks runtime and the real host both agree.
     // -----------------------------------------------------------------------
 
+    // -----------------------------------------------------------------------
+    // Direction A · native inbox helpers.
+    // -----------------------------------------------------------------------
+    function inboxTone(bucket, stale) {
+      if (bucket === "accepted") return "ok";
+      if (bucket === "rejected" || bucket === "blocked" || bucket === "failed") return "danger";
+      if (bucket === "working" || bucket === "legacy" || bucket === "cancelled") return "muted";
+      return "review";
+    }
+
+    function inboxBackIcon() {
+      return h("svg", { className: "sam-icon", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", focusable: "false" },
+        h("path", { d: "M9.8 3.4L5.2 8l4.6 4.6", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round", strokeLinejoin: "round" }));
+    }
+
+    function inboxChevronRight() {
+      return h("svg", { className: "sam-icon", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", focusable: "false" },
+        h("path", { d: "M6.2 3.4L10.8 8l-4.6 4.6", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round", strokeLinejoin: "round" }));
+    }
+
+    function inboxChevronDown() {
+      return h("svg", { className: "sam-icon", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", focusable: "false" },
+        h("path", { d: "M3.4 6.2L8 10.8l4.6-4.6", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round", strokeLinejoin: "round" }));
+    }
+
+    function inboxChevronUp() {
+      return h("svg", { className: "sam-icon", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", focusable: "false" },
+        h("path", { d: "M3.4 9.8L8 5.2l4.6 4.6", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round", strokeLinejoin: "round" }));
+    }
+
+    function inboxInfoIcon() {
+      return h("svg", { className: "sam-icon", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", focusable: "false" },
+        h("circle", { cx: 8, cy: 8, r: 6.1, stroke: "currentColor", strokeWidth: 1.35 }),
+        h("path", { d: "M8 7.3v3.4M8 5.1v.15", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round" }));
+    }
+
+    function inboxBucketKey(bucket) {
+      if (bucket === "legacy") return "legacy";
+      if (bucket === "accepted") return "accepted";
+      return "active";
+    }
+
+    function inboxDetailHelp(item, bucket, t) {
+      const stale = Boolean(item && item.verification && item.verification.state === "stale-acceptance");
+      if (stale) return t("accept.stale");
+      if (bucket === "review") return t("review.ready");
+      if (bucket === "rejected") return t("review.rejectedHelp");
+      if (bucket === "blocked" && item.blockedReason) return t("blocked.label", { reason: String(item.blockedReason) });
+      if (bucket === "failed" && item.reason) return t("failed.label", { reason: String(item.reason) });
+      if (bucket === "cancelled") {
+        const reason = item.reason ? t("cancelled.label", { reason: String(item.reason) }) + " · " : "";
+        return reason + t("end.endedTitle") + " · " + t("end.endedHelp");
+      }
+      if (bucket === "accepted") return t("accept.disclaimer");
+      if (bucket === "legacy") return t("legacy.note");
+      return t("review.notReadyHelp");
+    }
+
+    // One scan-friendly "why is this here" line under the title. Review rows
+    // lead with what is being handed to the human (submitted time, artifacts,
+    // checks); archived rows lead with the verdict note or why they are read-only.
+    function inboxRowMeta(item, bucket, t) {
+      const pieces = [String(item.id)];
+      const result = item && item.result && typeof item.result === "object" ? item.result : null;
+      const acceptance = item && item.acceptance && typeof item.acceptance === "object" ? item.acceptance : null;
+      const artifacts = result && Array.isArray(result.artifacts) ? result.artifacts.length : 0;
+      const checks = result && Array.isArray(result.checks) ? result.checks.length : 0;
+      const updated = item && item.updatedAt !== undefined && item.updatedAt !== null && item.updatedAt !== ""
+        ? timeText(item.updatedAt)
+        : "";
+      if (bucket === "review") {
+        if (updated) pieces.push(t("inbox.submitted", { time: updated }));
+        if (result) {
+          pieces.push(t("inbox.artifactCount", { count: String(artifacts) }));
+          pieces.push(t("inbox.checkCount", { count: String(checks) }));
+        }
+        return pieces.join(" · ");
+      }
+      if (bucket === "accepted") {
+        const at = acceptance && acceptance.at ? timeText(acceptance.at) : updated;
+        if (at) pieces.push(t("inbox.acceptedAt", { time: at }));
+        pieces.push(acceptance && acceptance.note ? String(acceptance.note) : t("inbox.noteEmpty"));
+        return pieces.join(" · ");
+      }
+      if (bucket === "rejected") {
+        pieces.push(t("inbox.whyRejected"));
+        pieces.push(t("inbox.artifactCount", { count: String(artifacts) }));
+        return pieces.join(" · ");
+      }
+      if (bucket === "legacy") {
+        if (updated) pieces.push(t("inbox.updated", { time: updated }));
+        pieces.push(t("inbox.whyLegacy"));
+        return pieces.join(" · ");
+      }
+      if (updated) pieces.push(t("inbox.updated", { time: updated }));
+      if (bucket === "blocked") pieces.push(t("inbox.whyBlocked"));
+      else if (bucket === "failed") pieces.push(t("inbox.whyFailed"));
+      else if (bucket === "cancelled") pieces.push(t("inbox.whyCancelled"));
+      else pieces.push(t("inbox.whyWorking"));
+      return pieces.join(" · ");
+    }
+
     function SamWorkitemDock(props) {
       const input = props && typeof props === "object" ? props : {};
       const t = asTranslator(input.t);
@@ -1827,29 +2449,29 @@ window.__ModuleLoader__.load({
       const submitEnd = input.submitEnd;
       const openArtifact = input.openArtifact;
 
-      const [expanded, setExpanded] = React.useState({});
-      const [legacyOpen, setLegacyOpen] = React.useState(false);
-      const [acceptedOpen, setAcceptedOpen] = React.useState(false);
+      const [filter, setFilter] = React.useState("active");
+      const [openId, setOpenId] = React.useState(null);
+      const [detailTab, setDetailTab] = React.useState("summary");
       const [decisions, setDecisions] = React.useState({});
       const [ended, setEnded] = React.useState({});
-      const [reviewId, setReviewId] = React.useState(null);
       const [drafts, setDrafts] = React.useState({});
       const [busyId, setBusyId] = React.useState(null);
       const [feedback, setFeedback] = React.useState(null);
+      const [noteOpenId, setNoteOpenId] = React.useState(null);
       const [collapsed, setCollapsed] = React.useState(() => (
         readPanelCollapsedPreference(typeof window !== "undefined" ? window : null)
       ));
       const [panelRef] = React.useState(() => ({ current: null }));
-      // A ref callback runs before the panel node can be read by a child's
-      // layout effect (the host section's ref is committed after its child
-      // layout effects). Keep the committed node in state so geometry mounts
-      // on the next render with a real, stable panel element.
+      // A ref callback runs before a child layout effect can read the node.
+      // Mirror the committed panel into state so geometry mounts on the next
+      // render with a stable, real element.
       const [panelNode, setPanelNode] = React.useState(null);
       const [attachPanel] = React.useState(() => (node) => {
         panelRef.current = node;
         setPanelNode((current) => (current === node ? current : node));
       });
       const [geometryApi] = React.useState(() => ({ pinCurrentHeight() {}, queueAutoRelease() {}, releaseAutoHeight() {} }));
+      const [scrollMemory] = React.useState(() => ({ listTop: 0, detailTop: 0 }));
       const geometryEnabled = typeof window !== "undefined" && typeof document !== "undefined"
         && (typeof React.useLayoutEffect === "function" || typeof React.useEffect === "function");
 
@@ -1863,38 +2485,184 @@ window.__ModuleLoader__.load({
       // re-renders the full panel through the same hook order.
       if (displayItems.length === 0) return null;
 
-      const buckets = { active: [], legacy: [], accepted: [] };
-      const counts = {};
-      BUCKETS.forEach((bucket) => { counts[bucket] = 0; });
+      const buckets = { active: [], accepted: [], legacy: [] };
       displayItems.forEach((item) => {
-        const bucket = workitemBucket(item);
-        counts[bucket] = (counts[bucket] || 0) + 1;
-        if (bucket === "legacy") buckets.legacy.push(item);
-        else if (bucket === "accepted") buckets.accepted.push(item);
-        else buckets.active.push(item);
+        const bucket = inboxBucketKey(workitemBucket(item));
+        buckets[bucket].push(item);
       });
-
+      // "Open" keeps the updatedAt order inside a status, but what is waiting
+      // on the human (fresh review or a stale accepted record) comes first.
+      // Other active states follow so blocked/working/failed items never push
+      // an actionable review below the fold.
+      const activeWeight = { review: 0, rejected: 1, working: 2, blocked: 3, failed: 4, cancelled: 5 };
+      buckets.active.sort((left, right) => (
+        (activeWeight[workitemBucket(left)] ?? 9) - (activeWeight[workitemBucket(right)] ?? 9)
+      ));
+      const counts = { active: buckets.active.length, accepted: buckets.accepted.length, legacy: buckets.legacy.length };
       const canSubmit = typeof submitAcceptance === "function";
       const canEnd = typeof submitEnd === "function";
       const canOpenArtifacts = typeof openArtifact === "function";
+      const tabKeys = ["active", "accepted", "legacy"];
+      const detailKeys = ["summary", "evidence", "records"];
+      const safeFilter = tabKeys.indexOf(filter) !== -1 ? filter : "active";
+      const openItem = openId === null || openId === undefined
+        ? null
+        : (displayItems.find((item) => item.id === openId) || null);
+      const viewMode = openItem ? "detail" : "list";
+      const detailBucket = openItem ? workitemBucket(openItem) : null;
+      const detailStale = Boolean(openItem && openItem.verification && openItem.verification.state === "stale-acceptance");
+      const detailList = openItem ? (buckets[inboxBucketKey(detailBucket)] || []) : [];
+      const detailIndex = openItem ? detailList.findIndex((item) => item.id === openItem.id) : -1;
 
-      function toggleItem(id) {
-        if (expanded[id]) geometryApi.queueAutoRelease();
-        else geometryApi.pinCurrentHeight();
-        setExpanded((previous) => ({ ...previous, [id]: !previous[id] }));
+      function afterRender(work) {
+        if (typeof window === "undefined" || typeof document === "undefined" || !panelNode) return;
+        const win = window;
+        const run = () => {
+          if (!panelNode || (typeof panelNode.isConnected === "boolean" && !panelNode.isConnected)) return;
+          try { work(panelNode); } catch (error) { /* focus helpers are best effort */ }
+        };
+        if (typeof win.requestAnimationFrame === "function") {
+          win.requestAnimationFrame(() => win.requestAnimationFrame(run));
+        } else if (typeof win.setTimeout === "function") {
+          win.setTimeout(run, 0);
+        }
+      }
+
+      function findRow(root, id) {
+        const rows = root.querySelectorAll("[data-sam-open]");
+        for (let index = 0; index < rows.length; index += 1) {
+          if (String(rows[index].getAttribute("data-sam-open")) === String(id)) return rows[index];
+        }
+        return null;
+      }
+
+      function findTab(root, key, detail) {
+        const selector = detail
+          ? '[data-sam-detail-tab="' + key + '"]'
+          : '[data-sam-tab="' + key + '"]';
+        return root.querySelector(selector);
+      }
+
+      function focusListTarget(root, preferredId, scrollTop) {
+        const scroller = root.querySelector("[data-sam-list-scroll]");
+        if (scroller) scroller.scrollTop = scrollTop;
+        let target = preferredId !== null && preferredId !== undefined ? findRow(root, preferredId) : null;
+        if (!target) target = root.querySelector("[data-sam-open]");
+        if (!target) target = findTab(root, filter, false);
+        if (target && typeof target.focus === "function") target.focus({ preventScroll: true });
+      }
+
+      function openItemDetail(id) {
+        const root = panelRef.current || panelNode;
+        if (root) {
+          const scroller = root.querySelector("[data-sam-list-scroll]");
+          if (scroller) scrollMemory.listTop = scroller.scrollTop;
+        }
+        setFeedback(null);
+        setNoteOpenId(null);
+        setOpenId(id);
+        setDetailTab("summary");
+        scrollMemory.detailTop = 0;
+        afterRender((node) => {
+          const back = node.querySelector("[data-sam-back]");
+          if (back && typeof back.focus === "function") back.focus({ preventScroll: true });
+        });
+      }
+
+      function closeDetail() {
+        const lastId = openId;
+        const restoreTop = scrollMemory.listTop;
+        setFeedback(null);
+        setNoteOpenId(null);
+        setOpenId(null);
+        setDetailTab("summary");
+        scrollMemory.detailTop = 0;
+        afterRender((node) => focusListTarget(node, lastId, restoreTop));
+      }
+
+      function selectFilter(next) {
+        if (next === filter || tabKeys.indexOf(next) === -1) return;
+        scrollMemory.listTop = 0;
+        scrollMemory.detailTop = 0;
+        setFeedback(null);
+        setFilter(next);
+        afterRender((node) => {
+          const scroller = node.querySelector("[data-sam-list-scroll]");
+          if (scroller) scroller.scrollTop = 0;
+        });
+      }
+
+      function selectDetailTab(next) {
+        if (next === detailTab || detailKeys.indexOf(next) === -1) return;
+        scrollMemory.detailTop = 0;
+        setDetailTab(next);
+        afterRender((node) => {
+          const scroller = node.querySelector("[data-sam-detail-scroll]");
+          const tabs = node.querySelector(".samx-detail-tabs");
+          // The short detail viewport has to spend its pixels on the report,
+          // not on a repeated title block. Align the sticky tab strip with the
+          // top of the scroller so the chosen section starts in view.
+          if (scroller && tabs && typeof tabs.getBoundingClientRect === "function"
+            && typeof scroller.getBoundingClientRect === "function") {
+            const delta = tabs.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+            const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+            // Only park the tabs at the top when the chosen tab actually has
+            // enough content to scroll there. Otherwise a clamped scroll would
+            // leave a half-sliced title peeking above an almost-empty tab.
+            scroller.scrollTop = maxScroll >= delta + 1
+              ? Math.max(0, Math.round(scroller.scrollTop + delta))
+              : 0;
+          } else if (scroller) {
+            scroller.scrollTop = 0;
+          }
+          const tab = findTab(node, next, true);
+          if (tab && typeof tab.focus === "function") tab.focus({ preventScroll: true });
+        });
+      }
+
+      function moveTabFocus(event, keys, current, activate, detail) {
+        if (!event || !event.key) return;
+        const index = keys.indexOf(current);
+        if (index < 0) return;
+        let nextIndex = index;
+        if (event.key === "ArrowRight") nextIndex = (index + 1) % keys.length;
+        else if (event.key === "ArrowLeft") nextIndex = (index - 1 + keys.length) % keys.length;
+        else if (event.key === "Home") nextIndex = 0;
+        else if (event.key === "End") nextIndex = keys.length - 1;
+        else return;
+        if (typeof event.preventDefault === "function") event.preventDefault();
+        const next = keys[nextIndex];
+        activate(next);
+        afterRender((node) => {
+          const tab = findTab(node, next, detail);
+          if (tab && typeof tab.focus === "function") tab.focus({ preventScroll: true });
+        });
       }
 
       function toggleCollapsed() {
         const next = !collapsed;
+        if (!collapsed) {
+          const root = panelRef.current || panelNode;
+          if (root) {
+            const listScroller = root.querySelector("[data-sam-list-scroll]");
+            if (listScroller) scrollMemory.listTop = listScroller.scrollTop;
+            const detailScroller = root.querySelector("[data-sam-detail-scroll]");
+            if (detailScroller) scrollMemory.detailTop = detailScroller.scrollTop;
+          }
+        }
+        const expanding = collapsed;
         setCollapsed(next);
         writePanelCollapsedPreference(typeof window !== "undefined" ? window : null, next);
-      }
-
-      function startReview(id) {
-        if (!canSubmit) return;
-        setFeedback(null);
-        setDrafts((previous) => ({ ...previous, [id]: "" }));
-        setReviewId(id);
+        afterRender((node) => {
+          if (expanding) {
+            const listScroller = node.querySelector("[data-sam-list-scroll]");
+            if (listScroller) listScroller.scrollTop = scrollMemory.listTop;
+            const detailScroller = node.querySelector("[data-sam-detail-scroll]");
+            if (detailScroller) detailScroller.scrollTop = scrollMemory.detailTop;
+          }
+          const button = node.querySelector("[data-sam-panel-collapse]");
+          if (button && typeof button.focus === "function") button.focus({ preventScroll: true });
+        });
       }
 
       function setDraft(id, value) {
@@ -1948,34 +2716,29 @@ window.__ModuleLoader__.load({
             commandId: typeof result.commandId === "string" ? result.commandId : undefined,
           };
           setDecisions((previous) => ({ ...previous, [item.id]: { revision: item.revision, verdict, acceptance } }));
-          setReviewId((current) => (current === item.id ? null : current));
           setDrafts((previous) => {
             if (!(item.id in previous)) return previous;
             const next = { ...previous };
             delete next[item.id];
             return next;
           });
-          if (verdict === "accepted") {
-            geometryApi.releaseAutoHeight();
-            setExpanded((previous) => {
-              if (!(item.id in previous)) return previous;
-              const next = { ...previous };
-              delete next[item.id];
-              return next;
-            });
-            setAcceptedOpen(true);
-          }
+          // Both verdicts return to the list. Accept resets the list to the
+          // top (the item moves to the accepted tab); reject restores the
+          // list position the reviewer came from.
+          const restoreTop = verdict === "accepted" ? 0 : scrollMemory.listTop;
+          scrollMemory.listTop = restoreTop;
           setFeedback({
             ok: true,
             text: typeof result.text === "string" && result.text ? result.text : t("accept.recorded"),
           });
+          setOpenId(null);
+          setDetailTab("summary");
+          afterRender((node) => focusListTarget(node, verdict === "accepted" ? null : item.id, restoreTop));
         } else {
           let message = t("accept.unknownError");
-          if (result && typeof result === "object") {
-            if (typeof result.error === "string" && result.error) message = result.error;
-            else if (typeof result.message === "string" && result.message) message = result.message;
-          }
-          setFeedback({ ok: false, text: t("review.failed", { error: message }) });
+          if (result && typeof result.error === "string" && result.error) message = result.error;
+          else if (result && result.errorKey) message = t(result.errorKey);
+          setFeedback({ ok: false, text: t("accept.failed", { error: message }) });
         }
         setBusyId(null);
         return result;
@@ -1986,160 +2749,316 @@ window.__ModuleLoader__.load({
           setFeedback({ ok: false, text: t("end.noHost") });
           return { ok: false, error: "No host end seam is available." };
         }
-        const reason = t("end.defaultReason");
         setBusyId(item.id);
         setFeedback(null);
         let result;
         try {
-          result = await submitEnd({ id: item.id, reason });
+          result = await submitEnd({ id: item.id, reason: t("end.defaultReason") });
         } catch (error) {
           result = { ok: false, error: error && error.message ? String(error.message) : String(error) };
         }
         if (result && result.ok === true) {
-          // The host write is authoritative; mirror it locally so the row moves
-          // to the cancelled bucket immediately while the projection catches up.
-          setEnded((previous) => ({ ...previous, [item.id]: { revision: item.revision, reason } }));
-          setReviewId((current) => (current === item.id ? null : current));
-          setDrafts((previous) => {
-            if (!(item.id in previous)) return previous;
-            const next = { ...previous };
-            delete next[item.id];
-            return next;
-          });
+          setEnded((previous) => ({
+            ...previous,
+            [item.id]: { revision: item.revision, reason: t("end.defaultReason") },
+          }));
           setFeedback({
             ok: true,
             text: typeof result.text === "string" && result.text ? result.text : t("end.recorded"),
           });
+          afterRender((node) => {
+            const back = node.querySelector("[data-sam-back]");
+            if (back && typeof back.focus === "function") back.focus({ preventScroll: true });
+          });
         } else {
-          let message = t("end.noHost");
-          if (result && typeof result === "object") {
-            if (typeof result.error === "string" && result.error) message = result.error;
-            else if (typeof result.message === "string" && result.message) message = result.message;
-          }
+          let message = t("accept.unknownError");
+          if (result && typeof result.error === "string" && result.error) message = result.error;
+          else if (result && result.errorKey) message = t(result.errorKey);
+          else if (!canEnd) message = t("end.noHost");
           setFeedback({ ok: false, text: t("end.failed", { error: message }) });
         }
         setBusyId(null);
         return result;
       }
 
+      function handleKeyDown(event) {
+        if (!event || event.key !== "Escape") return;
+        if (viewMode !== "detail" || collapsed) return;
+        if (event.defaultPrevented) return;
+        if (typeof event.preventDefault === "function") event.preventDefault();
+        closeDetail();
+      }
+
+      // The translator/view object is shared with the existing self-report,
+      // evidence and audit renderers so their markup stays byte-for-byte the
+      // same after moving under the new tabs.
       const view = {
-        t, state, expanded, reviewId, drafts, busyId, canSubmit, canEnd, canOpenArtifacts,
-        toggleItem, startReview, setDraft, submitReview, endWorkitem,
+        t,
+        state,
+        drafts,
+        busyId,
+        noteOpenId,
+        setNoteOpenId,
+        canSubmit,
+        canEnd,
+        canOpenArtifacts,
+        startReview: () => {},
+        setDraft,
+        submitReview,
+        endWorkitem,
         openArtifact: handleDiagnosticOpen,
       };
 
-      const activeGroup = h("div", { className: "sam-list", "data-sam-group": "active" },
-        buckets.active.length > 0
-          ? buckets.active.map((item) => renderWorkitem(item, workitemBucket(item), view))
-          : h("div", { className: "empty" }, t("panel.empty")));
+      const collapseButton = h("button", {
+        type: "button",
+        className: "samx-collapse",
+        "data-sam-panel-collapse": "",
+        "aria-controls": "sam-panel-body",
+        "aria-expanded": collapsed ? "false" : "true",
+        "aria-label": t(collapsed ? "panel.expand" : "panel.collapse"),
+        title: t(collapsed ? "panel.expandHint" : "panel.collapseHint"),
+        onClick: toggleCollapsed,
+      }, collapsed ? inboxChevronDown() : inboxChevronUp());
 
-      const legacyGroup = buckets.legacy.length > 0
-        ? h("details", {
-          className: "archive",
-          "data-sam-group": "legacy",
-          open: legacyOpen,
-          onClick: (event) => {
-            if (event && event.target && typeof event.target.closest === "function"
-              && !event.target.closest("summary")) return;
-            if (event && typeof event.preventDefault === "function") event.preventDefault();
-            if (legacyOpen) geometryApi.queueAutoRelease();
-            else geometryApi.pinCurrentHeight();
-            setLegacyOpen((open) => !open);
-          },
-        },
-        h("summary", null,
-          h("span", null, t("group.legacy")),
-          h("span", { className: "archive-count" }, String(buckets.legacy.length))),
-        h("div", { className: "archived-list" },
-          buckets.legacy.map((item) => renderWorkitem(item, "legacy", view))))
+      const brand = h("div", { className: "samx-brand" },
+        h("span", { className: "samx-mark", "aria-hidden": "true" }, samIcon()),
+        h("h2", { className: "samx-title" }, t("panel.title")));
+
+      const collapsedHeader = collapsed
+        ? h("header", { className: "samx-head samx-head-collapsed" },
+          brand,
+          h("span", { className: "samx-collapsed-counts" },
+            t("inbox.collapsedSummary", { active: String(counts.active), accepted: String(counts.accepted) })),
+          collapseButton)
         : null;
 
-      const acceptedGroup = buckets.accepted.length > 0
-        ? h("details", {
-          className: "archive",
-          "data-sam-group": "accepted",
-          open: acceptedOpen,
-          onClick: (event) => {
-            if (event && event.target && typeof event.target.closest === "function"
-              && !event.target.closest("summary")) return;
-            if (event && typeof event.preventDefault === "function") event.preventDefault();
-            if (acceptedOpen) geometryApi.queueAutoRelease();
-            else geometryApi.pinCurrentHeight();
-            setAcceptedOpen((open) => !open);
+      if (viewMode === "list") {
+        const listHeader = h("header", { className: "samx-head samx-head-list" },
+          brand,
+          h("div", {
+            className: "samx-tabs",
+            role: "tablist",
+            "aria-label": t("inbox.tabsLabel"),
+            onKeyDown: (event) => moveTabFocus(event, tabKeys, safeFilter, selectFilter, false),
+          }, tabKeys.map((key) => {
+            const selected = safeFilter === key;
+            return h("button", {
+              key,
+              type: "button",
+              role: "tab",
+              id: "sam-inbox-tab-" + key,
+              className: "samx-tab",
+              "data-sam-tab": key,
+              "aria-selected": selected ? "true" : "false",
+              "aria-controls": "sam-panel-body",
+              tabIndex: selected ? 0 : -1,
+              onClick: () => { if (!selected) selectFilter(key); },
+            },
+            h("span", null, t("inbox.tab." + key)),
+            h("span", { className: "samx-tab-n" }, String(counts[key] || 0)));
+          })),
+          collapseButton);
+
+        const currentList = buckets[safeFilter] || [];
+        const rows = currentList.map((item) => {
+          const bucket = workitemBucket(item);
+          const stale = Boolean(item && item.verification && item.verification.state === "stale-acceptance");
+          const tone = inboxTone(bucket, stale);
+          return h("button", {
+            key: item.id,
+            type: "button",
+            className: "samx-row status-" + bucket + (stale ? " is-stale" : ""),
+            "data-sam-workitem": item.id,
+            "data-sam-open": item.id,
+            onClick: () => openItemDetail(item.id),
           },
+          h("span", { className: "samx-status " + tone }, statusMark(bucket)),
+          h("span", { className: "samx-row-main" },
+            h("span", { className: "samx-row-title" }, item.title ? String(item.title) : String(item.id)),
+            h("span", { className: "samx-row-meta" }, inboxRowMeta(item, bucket, t))),
+          h("span", { className: "samx-pill " + tone }, rowStatusLabel(item, bucket, t)),
+          h("span", { className: "samx-chev", "aria-hidden": "true" }, inboxChevronRight()));
+        });
+
+        let empty = null;
+        if (currentList.length === 0) {
+          empty = h("div", { className: "samx-empty", role: "status" },
+            h("span", { className: "samx-empty-icon" }, statusMark(safeFilter === "legacy" ? "legacy" : "accepted")),
+            h("h3", null, t("inbox.empty." + safeFilter)),
+            h("p", null, t("inbox.emptyHint")));
+        }
+
+        return h("section", {
+          ref: attachPanel,
+          className: "sam-panel is-list" + (collapsed ? " is-collapsed" : ""),
+          "data-sam-panel": "",
+          "data-view": "list",
+          "data-sam-collapsed": collapsed ? "true" : "false",
+          role: "region",
+          "aria-label": t("panel.title"),
+          onKeyDown: handleKeyDown,
         },
-        h("summary", null,
-          h("span", null, t("group.accepted")),
-          h("span", { className: "archive-count" }, String(buckets.accepted.length))),
-        h("div", { className: "archived-list" }, buckets.accepted.map((item) => renderWorkitem(item, "accepted", view))))
+        h("div", {
+          className: "sam-resizer",
+          "data-sam-resizer": "",
+          "data-sam-panel-resize": "",
+          role: "separator",
+          "aria-orientation": "horizontal",
+        }),
+        collapsed ? collapsedHeader : listHeader,
+        feedback ? h("div", {
+          className: "samx-feedback" + (feedback.ok ? "" : " error"),
+          role: feedback.ok ? "status" : "alert",
+          "aria-live": feedback.ok ? "polite" : "assertive",
+          "data-sam-feedback": "",
+        }, feedback.text) : null,
+        h("div", {
+          className: "samx-list",
+          id: "sam-panel-body",
+          "data-sam-list-scroll": "",
+          role: "tabpanel",
+          "aria-labelledby": "sam-inbox-tab-" + safeFilter,
+        },
+        safeFilter === "legacy" && currentList.length > 0
+          ? h("div", { className: "samx-banner", role: "note" }, inboxInfoIcon(), h("span", null, t("inbox.legacyBanner")))
+          : null,
+        rows.length > 0 ? rows : empty),
+        geometryEnabled && panelNode
+          ? h(SamPanelGeometry, { node: panelNode, panelRef, t, api: geometryApi })
+          : null);
+      }
+
+      // ----- detail view -----
+      const branchKey = inboxBucketKey(detailBucket);
+      const acceptance = openItem.acceptance && typeof openItem.acceptance === "object" ? openItem.acceptance : null;
+      const recordBanner = acceptance
+        ? h("div", {
+          className: "samx-record " + (detailBucket === "accepted" ? "" : detailBucket === "rejected" || detailStale ? "danger" : "muted"),
+          "data-sam-acceptance-record": detailBucket === "accepted" ? "accepted" : String(acceptance.verdict || ""),
+        }, renderDecisionResult(acceptance, t))
         : null;
 
-      const countNodes = BUCKETS
-        .filter((bucket) => counts[bucket] > 0)
-        .map((bucket) => h("span", {
-          key: bucket,
-          className: "sam-count " + bucket,
-          "data-sam-count": bucket,
-        }, t("count." + bucket, { count: String(counts[bucket]) })));
+      const detailHeader = h("header", { className: "samx-head samx-head-detail" },
+        h("button", { type: "button", className: "samx-back", "data-sam-back": "", onClick: closeDetail },
+          inboxBackIcon(), h("span", null, t("inbox.back"))),
+        h("span", { className: "samx-position" },
+          detailIndex >= 0
+            ? t("inbox.position", { index: String(detailIndex + 1), total: String(detailList.length) })
+            : t("inbox.tab." + branchKey)),
+        collapseButton);
+
+      const detailTabs = h("nav", {
+        className: "samx-detail-tabs",
+        role: "tablist",
+        "aria-label": t("inbox.detailTabsLabel"),
+        onKeyDown: (event) => moveTabFocus(event, detailKeys, detailTab, selectDetailTab, true),
+      },
+        detailKeys.map((key) => {
+          const selected = detailTab === key;
+          return h("button", {
+            key,
+            type: "button",
+            role: "tab",
+            id: "sam-inbox-dtab-" + key,
+            className: "samx-detail-tab",
+            "data-sam-detail-tab": key,
+            "aria-selected": selected ? "true" : "false",
+            "aria-controls": "sam-inbox-detail-panel",
+            tabIndex: selected ? 0 : -1,
+            onClick: () => { if (!selected) selectDetailTab(key); },
+          }, t("inbox.detail." + key));
+        }));
+
+      let panelContent;
+      if (detailTab === "evidence") {
+        const evidence = renderEvidenceSection(openItem, view, 1);
+        panelContent = evidence || h("p", { className: "empty samx-note" }, t("inbox.evidencePending"));
+      } else if (detailTab === "records") {
+        const progress = renderProgressSection(openItem, view, 1);
+        panelContent = h(React.Fragment, null, progress, renderAudit(openItem, view));
+      } else {
+        panelContent = renderSelfReport(openItem, view, 1);
+      }
+
+      const detailScroller = h("div", { className: "samx-detail-scroll", "data-sam-detail-scroll": "" },
+        h("article", { className: "samx-detail-inner" },
+          h("header", { className: "samx-detail-heading" },
+            h("div", { className: "samx-kicker" },
+              h("span", { className: "samx-badge " + inboxTone(detailBucket, detailStale) }, rowStatusLabel(openItem, detailBucket, t)),
+              h("span", { className: "samx-id" }, String(openItem.id)),
+              openItem.updatedAt
+                ? h(React.Fragment, null,
+                  h("span", { className: "samx-dot", "aria-hidden": "true" }, "·"),
+                  h("span", { className: "samx-updated" }, t("inbox.updated", { time: timeText(openItem.updatedAt) })))
+                : null),
+            h("h2", { className: "samx-detail-title", id: "sam-inbox-detail-title" }, openItem.title ? String(openItem.title) : String(openItem.id)),
+            h("p", { className: "samx-detail-meta" }, inboxDetailHelp(openItem, detailBucket, t))),
+          recordBanner,
+          detailTabs,
+          h("div", {
+            className: "samx-tabpanel",
+            id: "sam-inbox-detail-panel",
+            role: "tabpanel",
+            "aria-labelledby": "sam-inbox-dtab-" + detailTab,
+            "data-sam-detail-panel": detailTab,
+          }, panelContent))
+
+      );
+
+      function renderEndBar() {
+        const activeBucket = detailBucket === "working" || detailBucket === "blocked";
+        if (!activeBucket) return null;
+        return h("footer", { className: "samx-foot", "data-sam-decision": "end" },
+          h("div", { className: "samx-foot-inner" },
+            h("div", { className: "samx-foot-info" },
+              h("p", { className: "samx-eyebrow" }, t("end.eyebrow")),
+              h("p", { className: "samx-foot-title" }, t("end.title")),
+              h("p", { className: "samx-foot-help" }, t("end.help")),
+              detailBucket === "blocked" && openItem.blockedReason
+                ? h("p", { className: "samx-foot-reason" }, t("blocked.label", { reason: String(openItem.blockedReason) }))
+                : null,
+              !canEnd ? h("p", { className: "samx-foot-help" }, t("end.noHost")) : null),
+            h("div", { className: "samx-foot-actions" },
+              h("button", {
+                type: "button",
+                className: "samx-btn samx-btn-end",
+                "data-sam-end": openItem.id,
+                disabled: !canEnd || Boolean(busyId),
+                onClick: () => endWorkitem(openItem),
+              }, busyId === openItem.id ? t("end.ending") : t("end.button")))));
+      }
+
+      function renderReviewBar() {
+        if (detailBucket !== "review" && detailBucket !== "rejected") return null;
+        return h("footer", { className: "samx-foot samx-foot-review", "data-sam-decision": "review" },
+          renderReviewForm(openItem, view));
+      }
+
+      const footer = renderReviewBar() || renderEndBar();
 
       return h("section", {
-        className: "sam-panel" + (collapsed ? " is-collapsed" : ""),
+        ref: attachPanel,
+        className: "sam-panel is-detail status-" + detailBucket + (detailStale ? " is-stale" : "")
+          + (collapsed ? " is-collapsed" : ""),
         "data-sam-panel": "",
+        "data-view": "detail",
         "data-sam-collapsed": collapsed ? "true" : "false",
+        "data-sam-detail": openItem.id,
         role: "region",
         "aria-label": t("panel.title"),
-        ref: attachPanel,
+        onKeyDown: handleKeyDown,
       },
-      geometryEnabled && panelNode ? h(SamPanelGeometry, { key: "geometry", panelRef, node: panelNode, api: geometryApi }) : null,
-      h("div", {
-        className: "sam-resizer",
-        "data-sam-panel-resize": "",
-        role: "separator",
-        tabIndex: 0,
-        "aria-label": t("resize.label"),
-        "aria-orientation": "horizontal",
-        title: t("resize.hint"),
-      }),
-      h("header", { className: "sam-head" },
-        h("span", { className: "sam-title" },
-          samIcon(),
-          h("span", { className: "sam-title-copy" }, t("panel.title")),
-          h("span", { className: "scope" }, t("footer.readOnly"))),
-        h("span", { className: "sam-counts" }, countNodes),
-        h("button", {
-          type: "button",
-          className: "sam-collapse",
-          "data-sam-panel-collapse": "",
-          "aria-controls": "sam-panel-body",
-          "aria-expanded": collapsed ? "false" : "true",
-          "aria-label": t(collapsed ? "panel.expand" : "panel.collapse"),
-          title: t(collapsed ? "panel.expandHint" : "panel.collapseHint"),
-          onClick: toggleCollapsed,
-        }, h("svg", {
-          viewBox: "0 0 16 16",
-          width: "16",
-          height: "16",
-          "aria-hidden": "true",
-          focusable: "false",
-        }, h("path", {
-          d: collapsed ? "M4 9.5l4-4 4 4" : "M4 6.5l4 4 4-4",
-          fill: "none",
-          stroke: "currentColor",
-          strokeWidth: "1.7",
-          strokeLinecap: "round",
-          strokeLinejoin: "round",
-        })))),
-      feedback
-        ? h("div", {
-          className: "sam-feedback " + (feedback.ok ? "ok" : "error"),
-          role: "status",
-          "aria-live": "polite",
-        }, feedback.text)
-        : null,
-      h("div", { className: "sam-body", "data-sam-scroll": "", id: "sam-panel-body" },
-        activeGroup,
-        legacyGroup,
-        acceptedGroup));
+      feedback ? h("div", {
+        className: "samx-feedback" + (feedback.ok ? "" : " error"),
+        role: feedback.ok ? "status" : "alert",
+        "aria-live": feedback.ok ? "polite" : "assertive",
+        "data-sam-feedback": "",
+      }, feedback.text) : null,
+      collapsed ? collapsedHeader : detailHeader,
+      h("div", { className: "samx-detail", id: "sam-panel-body" }, detailScroller, footer),
+      geometryEnabled && panelNode
+        ? h(SamPanelGeometry, { node: panelNode, panelRef, t, api: geometryApi })
+        : null);
     }
 
     function SamWorkitemDetails(props) {
@@ -2181,7 +3100,7 @@ window.__ModuleLoader__.load({
       ctx.effect(() => {
         if (typeof document === "undefined" || !document || !document.head) return () => {};
         const style = document.createElement("style");
-        style.textContent = STYLE_TEXT;
+        style.textContent = STYLE_TEXT + "\n" + INBOX_STYLE;
         document.head.appendChild(style);
         return () => {
           if (style && typeof style.remove === "function") style.remove();
@@ -2221,6 +3140,7 @@ window.__ModuleLoader__.load({
       MESSAGES,
       PROJECTION_KEY,
       STYLE_TEXT,
+      INBOX_STYLE,
       workitemBucket,
       sortedWorkitems,
       dockSummary,

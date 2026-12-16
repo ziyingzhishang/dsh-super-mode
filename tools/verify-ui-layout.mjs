@@ -1,34 +1,27 @@
 #!/usr/bin/env node
-// Dynamic layout audit for the SAM work-item dock.
+// Dynamic layout and accessibility audit for the Direction-A work-item dock.
 //
 // Usage: node tools/verify-ui-layout.mjs [--report docs/ui-layout-report.json]
 //
-// The audit drives the real client.js in chrome-headless-shell over CDP at
-// several viewport widths, expands the pending item, opens its review form,
-// types a note, and measures grid geometry / overflow from the live DOM.
+// Drives the real client.js in the synthetic host (a composer card below the
+// dock, real conversation scroller) through CDP at five viewports. Every
+// assertion is measured from the live DOM; no screenshot coordinates are used.
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  EXPECTED_ACCEPTED_COUNT,
-  EXPECTED_ROW_COUNT,
-  PENDING_ID,
-  REVIEW_NOTE_FOR,
-  REPO_ROOT,
-  collectLayoutFacts,
-  launchChrome,
-  openHarnessPage,
-  startHarnessServer,
-} from "./ui-cdp.mjs";
+import { REPO_ROOT, launchChrome, openHarnessPage, startHarnessServer } from "./ui-cdp.mjs";
 
 const VIEWPORTS = [
   { name: "desktop", width: 1440, height: 900, stack: false },
   { name: "laptop", width: 1024, height: 768, stack: false },
-  { name: "breakpoint", width: 760, height: 900, stack: true },
-  { name: "phone", width: 390, height: 844, stack: true },
+  { name: "breakpoint", width: 760, height: 900, stack: false },
+  { name: "phone", width: 375, height: 812, stack: true },
   { name: "narrow", width: 320, height: 720, stack: true },
 ];
+const HOST_PATH = "/harness?lang=zh&variant=host";
+const MIN_TARGET = (viewport) => (viewport.width <= 700 ? 44 : 32);
+const NOTE_TOGGLE_TEXT = "添加意见（选填）";
 
 function parseArgs(argv) {
   let report = path.join(REPO_ROOT, "docs", "ui-layout-report.json");
@@ -38,220 +31,207 @@ function parseArgs(argv) {
   return { report };
 }
 
-function cleanErrors(page, facts) {
-  return [...new Set([...page.errors, ...((facts && facts.harnessErrors) || [])])];
-}
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function numbersWithinRect(rect, container, tolerance = 1.5) {
-  return (
-    Boolean(rect && container) &&
-    rect.width > 0 &&
-    rect.height > 0 &&
-    rect.x >= container.x - tolerance &&
-    rect.right <= container.right + tolerance &&
-    rect.y >= container.y - tolerance &&
-    rect.bottom <= container.bottom + tolerance
-  );
-}
+const FACTS = `(() => {
+  const round = (value) => Math.round(value * 100) / 100;
+  const rect = (element) => {
+    if (!element) return null;
+    const r = element.getBoundingClientRect();
+    return { x: round(r.x), y: round(r.y), width: round(r.width), height: round(r.height), right: round(r.right), bottom: round(r.bottom) };
+  };
+  const panel = document.querySelector("[data-sam-panel]");
+  if (!panel) return { missing: true };
+  const card = document.querySelector("[data-composer-card]");
+  const style = getComputedStyle(panel);
+  const visible = (element) => {
+    const r = element.getBoundingClientRect();
+    const cs = getComputedStyle(element);
+    return r.width > 1 && r.height > 1 && cs.display !== "none" && cs.visibility !== "hidden";
+  };
+  const controls = Array.from(panel.querySelectorAll("button, [role=tab], a, summary"))
+    .filter(visible)
+    .filter((element) => !element.matches("[data-sam-resizer]"))
+    .map((element) => ({
+      text: (element.innerText || element.getAttribute("aria-label") || "").trim().replace(/\\s+/g, " ").slice(0, 28),
+      className: String(element.className).split(" ")[0],
+      ...rect(element),
+    }));
+  const textElements = Array.from(panel.querySelectorAll("*"))
+    .filter(visible)
+    .filter((element) => Array.from(element.childNodes).some((node) => node.nodeType === 3 && node.textContent.trim()));
+  const fonts = textElements.map((element) => ({
+    text: element.textContent.trim().replace(/\\s+/g, " ").slice(0, 28),
+    className: String(element.className).split(" ")[0],
+    size: parseFloat(getComputedStyle(element).fontSize),
+  }));
+  const bodyClasses = ["summary-copy", "samx-detail-title", "samx-row-title", "artifact-name"];
+  const panelRect = panel.getBoundingClientRect();
+  const cardRect = card ? card.getBoundingClientRect() : null;
+  const overflowing = Array.from(panel.querySelectorAll("*"))
+    .filter(visible)
+    .filter((element) => {
+      const r = element.getBoundingClientRect();
+      return r.right > panelRect.right + 1 || r.left < panelRect.left - 1;
+    })
+    .slice(0, 10)
+    .map((element) => ({ className: String(element.className).slice(0, 80), ...rect(element) }));
+  const detailScroll = panel.querySelector("[data-sam-detail-scroll]");
+  const form = panel.querySelector(".samx-review-form");
+  const toggle = panel.querySelector(".samx-note-toggle");
+  return {
+    view: panel.getAttribute("data-view"),
+    collapsed: panel.getAttribute("data-sam-collapsed"),
+    panel: { ...rect(panel), maxHeight: parseFloat(style.maxHeight), cap: style.getPropertyValue("--sam-panel-cap").trim() },
+    card: rect(card),
+    gapToComposer: cardRect ? round(cardRect.top - panelRect.bottom) : null,
+    centerDelta: cardRect ? round((panelRect.left + panelRect.right - cardRect.left - cardRect.right) / 2) : null,
+    docOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    panelOverflow: panel.scrollWidth - panel.clientWidth,
+    overflowing,
+    rows: panel.querySelectorAll("[data-sam-open]").length,
+    tabs: panel.querySelectorAll("[role=tab]").length,
+    detailTabs: panel.querySelectorAll("[data-sam-detail-tab]").length,
+    controls,
+    smallTargets: controls.filter((control) => control.height < (innerWidth <= 700 ? 44 : 32) - 0.5 || control.width < (innerWidth <= 700 ? 44 : 32) - 0.5),
+    fonts: { small: fonts.filter((font) => font.size < 12), bodySmall: fonts.filter((font) => bodyClasses.includes(font.className) && font.size < 14) },
+    detailScroll: detailScroll ? { ...rect(detailScroll), scrollTop: Math.round(detailScroll.scrollTop * 100) / 100, scrollHeight: detailScroll.scrollHeight, clientHeight: detailScroll.clientHeight } : null,
+    foot: rect(panel.querySelector(".samx-foot")),
+    detail: rect(panel.querySelector(".samx-detail")),
+    noteOpen: form ? form.getAttribute("data-note-open") : null,
+    toggle: toggle ? { ...rect(toggle), text: toggle.innerText.trim(), expanded: toggle.getAttribute("aria-expanded") } : null,
+    activeElement: document.activeElement ? { className: String(document.activeElement.className || "").split(" ")[0], tag: document.activeElement.tagName } : null,
+    textareas: Array.from(panel.querySelectorAll("textarea")).map((element) => ({ visible: visible(element), ...rect(element) })),
+    feedbackCount: panel.querySelectorAll("[data-sam-feedback]").length,
+    styleLoaded: Boolean(document.querySelector("#sam-client-style") && document.querySelector("#sam-client-style").textContent.length > 1000),
+    harnessErrors: (window.__samHarness && window.__samHarness.errors) || [],
+  };
+})()`;
 
-function horizontallyWithinRect(rect, container, tolerance = 1.5) {
-  return (
-    Boolean(rect && container) &&
-    rect.width > 0 &&
-    rect.x >= container.x - tolerance &&
-    rect.right <= container.right + tolerance
-  );
-}
-
-async function auditViewport(page, baseUrl, viewport) {
+function createChecks() {
   const checks = [];
   const check = (id, label, ok, evidence) => {
-    checks.push({ id, label, ok: Boolean(ok), evidence });
+    const value = typeof evidence === "function" ? evidence() : evidence;
+    checks.push({ id, label, ok: Boolean(ok), evidence: value === undefined ? null : value });
+    return Boolean(ok);
   };
-  let facts;
-  let fullFacts;
+  return { checks, check };
+}
 
-  try {
-    await page.setViewport(viewport.width, viewport.height);
-    await page.goto(`${baseUrl}/harness?lang=zh&variant=verify`);
-    facts = await collectLayoutFacts(page);
-    if (facts.missingPanel) {
-      check("mounted", "panel renders", false, facts);
-      return { ...viewport, passed: false, checks };
+function parseArgsReport() {
+  return parseArgs(process.argv.slice(2));
+}
+
+async function facts(page) {
+  return page.evaluate(FACTS);
+}
+
+async function runViewport(page, viewport) {
+  const { checks, check } = createChecks();
+  const { name, width, height, stack } = viewport;
+  const minTarget = MIN_TARGET(viewport);
+  await page.setViewport(width, height);
+  await page.goto(`${serverBase}${HOST_PATH}`);
+  await page.waitFor("document.querySelector('[data-sam-panel]') !== null", { label: `${name} panel mounted` });
+  const list = await facts(page);
+
+  check("mounted", "three active rows, three inbox tabs and the real client stylesheet render", list.rows === 3 && list.tabs === 3 && list.styleLoaded, { rows: list.rows, tabs: list.tabs, styleLoaded: list.styleLoaded });
+  check("errors.list", "no console or harness error after mounting", list.harnessErrors.length === 0 && page.errors.length === 0, { harness: list.harnessErrors, page: page.errors.slice(0, 5) });
+  check("list.align", "list dock shares the composer card width and centre", Math.abs(list.centerDelta) <= 1 && Math.abs(list.panel.width - list.card.width) <= 1, { panelWidth: list.panel.width, cardWidth: list.card.width, centerDelta: list.centerDelta });
+  check("list.gap", "the list dock sits above the composer without overlap or a layout hole", list.gapToComposer >= 0 && list.gapToComposer <= 12, { gap: list.gapToComposer });
+  check("list.overflow", "no document, panel or child horizontal overflow in the list", list.docOverflow <= 1 && list.panelOverflow <= 1 && list.overflowing.length === 0, { docOverflow: list.docOverflow, panelOverflow: list.panelOverflow, overflowing: list.overflowing });
+  check("list.targets", `every visible control is at least ${minTarget}px in each direction`, list.smallTargets.length === 0, list.smallTargets);
+  check("list.fonts", "labels stay at >=12px and primary copy at >=14px in the list", list.fonts.small.length === 0 && list.fonts.bodySmall.length === 0, list.fonts);
+
+  await page.evaluate("document.querySelector('[data-sam-open]').click()");
+  await page.waitFor("document.querySelector('[data-sam-panel]').getAttribute('data-view') === 'detail'", { label: `${name} detail open` });
+  await sleep(300);
+  const detail = await facts(page);
+  const heightLimit = (stack || width <= 700 ? 0.76 : 0.7) * height + 1;
+  const listCap = parseFloat(list.panel.cap);
+
+  check("detail.open", "a list row opens the detail view with three content tabs and a review form", detail.view === "detail" && detail.detailTabs === 3 && detail.noteOpen === "false", { view: detail.view, detailTabs: detail.detailTabs, noteOpen: detail.noteOpen });
+  check("detail.height", "detail height exceeds the 50% list cap and stays within the 70vh/76vh reading budget", detail.panel.height > listCap + 1 && detail.panel.height <= heightLimit, { height: detail.panel.height, listCap, heightLimit: Math.round(heightLimit * 100) / 100 });
+  check("detail.footer", "the closed decision bar is under 80px so most of the detail viewport stays readable", detail.foot && detail.foot.height < 80, { footerHeight: detail.foot && detail.foot.height, panelHeight: detail.panel.height, scrollHeight: detail.detailScroll && detail.detailScroll.clientHeight });
+  check("detail.scroll", "the detail body has its own scrollport and a usable reading area", Boolean(detail.detailScroll) && detail.detailScroll.clientHeight >= 350 && detail.detailScroll.scrollHeight > detail.detailScroll.clientHeight, detail.detailScroll);
+  check("detail.gap", "the detail dock keeps its bottom edge above the composer", detail.gapToComposer >= 0 && detail.gapToComposer <= 12 && Math.abs(detail.centerDelta) <= 1, { gap: detail.gapToComposer, centerDelta: detail.centerDelta });
+  check("detail.targets", `every visible detail control is at least ${minTarget}px in each direction`, detail.smallTargets.length === 0, detail.smallTargets);
+  check("detail.fonts", "labels stay at >=12px and primary copy at >=14px in the detail", detail.fonts.small.length === 0 && detail.fonts.bodySmall.length === 0, detail.fonts);
+  check("detail.overflow", "no document, panel or child horizontal overflow in the detail", detail.docOverflow <= 1 && detail.panelOverflow <= 1 && detail.overflowing.length === 0, { docOverflow: detail.docOverflow, panelOverflow: detail.panelOverflow, overflowing: detail.overflowing });
+
+  await page.evaluate("(() => { const scroller = document.querySelector('[data-sam-detail-scroll]'); scroller.scrollTop = scroller.scrollHeight; })()");
+  await sleep(120);
+  const scrolled = await facts(page);
+  const footBeforeBottom = detail.foot.y + detail.foot.height;
+  const footAfterBottom = scrolled.foot.y + scrolled.foot.height;
+  check("detail.footerWhileScrolled", "the decision bar stays at the same viewport position after the detail scrolls to its end", Boolean(scrolled.detailScroll) && scrolled.detailScroll.scrollTop > 0 && Math.abs(scrolled.foot.y - detail.foot.y) <= 1 && Math.abs(footAfterBottom - footBeforeBottom) <= 1 && footAfterBottom <= height && scrolled.foot.y >= 0, { scrollTop: scrolled.detailScroll && scrolled.detailScroll.scrollTop, maxScroll: scrolled.detailScroll ? scrolled.detailScroll.scrollHeight - scrolled.detailScroll.clientHeight : null, footerBefore: detail.foot, footerAfter: scrolled.foot, viewportHeight: height });
+
+  await page.evaluate("document.querySelector('.samx-note-toggle').click()");
+  await page.waitFor("document.querySelector('.samx-review-form').getAttribute('data-note-open') === 'true'", { label: `${name} optional note opened` });
+  await sleep(180);
+  const openNote = await facts(page);
+  const visibleTextarea = openNote.textareas.find((field) => field.visible);
+  check("note.toggle", "the optional-note toggle exposes the textarea and reports aria-expanded", openNote.noteOpen === "true" && openNote.toggle && openNote.toggle.expanded === "true" && Boolean(visibleTextarea), { noteOpen: openNote.noteOpen, toggle: openNote.toggle, textarea: visibleTextarea || null });
+  check("note.overflow", "opening the optional note never introduces overflow or undersized controls", openNote.docOverflow <= 1 && openNote.panelOverflow <= 1 && openNote.overflowing.length === 0 && openNote.smallTargets.length === 0, { docOverflow: openNote.docOverflow, panelOverflow: openNote.panelOverflow, smallTargets: openNote.smallTargets });
+  check("note.errors", "no console or harness error through the detail and optional-note path", openNote.harnessErrors.length === 0 && page.errors.length === 0, { harness: openNote.harnessErrors, page: page.errors.slice(0, 5) });
+
+  await page.evaluate("document.querySelector('.samx-note-toggle').click()");
+  await page.waitFor("document.querySelector('.samx-review-form').getAttribute('data-note-open') === 'false'", { label: `${name} optional note closed` });
+  await page.evaluate("document.querySelector('[data-sam-detail-tab=\"evidence\"]').click()");
+  await page.waitFor("document.querySelector('[data-sam-detail-panel=\"evidence\"]') !== null", { label: `${name} evidence tab` });
+  const evidence = await page.evaluate("(() => ({ view: document.querySelector('[data-sam-panel]').getAttribute('data-view'), text: document.querySelector('[data-sam-detail-panel]').innerText.slice(0, 160) }))()");
+  check("tabs.evidence", "the evidence tab switches content without leaving the detail view", evidence.view === "detail" && evidence.text.length > 0, evidence);
+  await page.evaluate("document.querySelector('[data-sam-detail-tab=\"records\"]').click()");
+  await page.waitFor("document.querySelector('[data-sam-detail-panel=\"records\"]') !== null", { label: `${name} records tab` });
+  const records = await page.evaluate("(() => ({ view: document.querySelector('[data-sam-panel]').getAttribute('data-view'), text: document.querySelector('[data-sam-detail-panel]').innerText.slice(0, 160) }))()");
+  check("tabs.records", "the records tab switches content without leaving the detail view", records.view === "detail" && records.text.length > 0, records);
+
+  await page.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+  await page.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+  await sleep(200);
+  const afterEscape = await page.evaluate("(() => ({ view: document.querySelector('[data-sam-panel]').getAttribute('data-view'), rows: document.querySelectorAll('[data-sam-open]').length, active: String(document.activeElement && document.activeElement.className || '') }))()");
+  check("keyboard.escape", "Escape returns from detail to the list", afterEscape.view === "list" && afterEscape.rows === 3, afterEscape);
+
+  return {
+    name, width, height, stack,
+    passed: checks.every((item) => item.ok),
+    checks,
+  };
+}
+
+let serverBase = "";
+const args = parseArgsReport();
+const chrome = await launchChrome();
+const server = await startHarnessServer();
+serverBase = server.baseUrl;
+const page = await openHarnessPage(chrome, server.baseUrl);
+const report = { generatedAt: new Date().toISOString(), harness: "chrome-headless-shell over CDP (dynamic DOM measurement; no screenshot-coordinate assertions)", source: "client.js (served unchanged; React 18.3.1 UMD vendored in tools/vendor/react)", viewports: [] };
+let failed = 0;
+try {
+  for (const viewport of VIEWPORTS) {
+    let result;
+    try {
+      result = await runViewport(page, viewport);
+    } catch (error) {
+      result = { name: viewport.name, width: viewport.width, height: viewport.height, stack: viewport.stack, passed: false, checks: [{ id: "runtime", label: "layout audit completed without a harness exception", ok: false, evidence: String(error && error.stack ? error.stack : error) }] };
     }
-
-    check("mounted", "three active rows and one archived row render", facts.rows.active === EXPECTED_ROW_COUNT && facts.rows.accepted === EXPECTED_ACCEPTED_COUNT, facts.rows);
-    check("style", "real client stylesheet is loaded", facts.clientStyleLoaded === true, { clientStyleLoaded: facts.clientStyleLoaded });
-    check("collapsed", "the accepted archive starts collapsed and no detail is open", facts.details.count === 0 && facts.acceptedOpen === false && facts.acceptedRowVisible === false, {
-      details: facts.details.count,
-      acceptedOpen: facts.acceptedOpen,
-      acceptedRowVisible: facts.acceptedRowVisible,
-    });
-    check("baseline.document", "no document-level horizontal overflow", facts.horizontal.documentOverflow <= 1, facts.horizontal.documentOverflow);
-    check("baseline.panel", "no horizontal overflow inside the panel", facts.horizontal.panelOverflow <= 1, facts.horizontal.panelOverflow);
-    check("baseline.children", "no child protrudes beyond the panel", facts.horizontal.overflowingChildren.length === 0, facts.horizontal.overflowingChildren);
-    check("baseline.errors", "no console or harness errors after mount", cleanErrors(page, facts).length === 0, cleanErrors(page, facts));
-
-    const toggleClicked = await page.evaluate(`(() => {
-      const button = document.querySelector('[data-sam-toggle="${PENDING_ID}"]');
-      if (!button) return false;
-      button.click();
-      return true;
-    })()`);
-    check("toggle.click", "the pending row can be expanded", toggleClicked === true, toggleClicked);
-    await page.waitFor(`Boolean(document.querySelector('[data-sam-panel] .detail'))`, { label: "expanded detail" });
-    const ariaExpanded = await page.evaluate(`document.querySelector('[data-sam-toggle="${PENDING_ID}"]').getAttribute('aria-expanded')`);
-    facts = await collectLayoutFacts(page);
-
-    check("expanded.count", "exactly one item is expanded", facts.details.count === 1, facts.details.count);
-    check("expanded.aria", "aria-expanded follows the open row", ariaExpanded === "true", ariaExpanded);
-    check("expanded.sections", "self-report and progress sections all render", facts.details.sectionLabels.length >= 5, facts.details.sectionLabels);
-    check("expanded.form", "the review form is not rendered before review starts", facts.details.formRect === null, facts.details.formRect);
-    check("expanded.grid", "detail-main and decision are laid out side by side above the breakpoint", viewport.stack ? facts.details.gridColumns.split(/\s+/).length === 1 : facts.details.gridColumns.split(/\s+/).length === 2, facts.details.gridColumns);
-    if (viewport.stack) {
-      check("expanded.decision", "decision stacks below the evidence at narrow widths", facts.details.decisionRect.y >= facts.details.mainRect.bottom - 1, {
-        mainBottom: facts.details.mainRect.bottom,
-        decisionTop: facts.details.decisionRect.y,
-      });
-    } else {
-      check("expanded.decision", "decision sits to the right of the evidence with a gutter", facts.details.decisionRect.x > facts.details.mainRect.right, {
-        mainRight: facts.details.mainRect.right,
-        decisionLeft: facts.details.decisionRect.x,
-      });
+    report.viewports.push(result);
+    const passed = result.checks.filter((item) => item.ok).length;
+    console.log(`${result.passed ? "PASS" : "FAIL"}  ${String(viewport.width + "x" + viewport.height).padEnd(10)} ${viewport.name.padEnd(11)} ${passed}/${result.checks.length} checks`);
+    for (const item of result.checks.filter((entry) => !entry.ok)) {
+      console.log(`      ✗ ${item.id}: ${item.label}`);
+      console.log(`        ${JSON.stringify(item.evidence)}`);
+      failed += 1;
     }
-    check("expanded.document", "no document-level horizontal overflow after expanding", facts.horizontal.documentOverflow <= 1, facts.horizontal.documentOverflow);
-    check("expanded.panel", "no horizontal overflow inside the panel after expanding", facts.horizontal.panelOverflow <= 1, facts.horizontal.panelOverflow);
-    check("expanded.children", "expanded content stays within the panel bounds", facts.horizontal.overflowingChildren.length === 0, facts.horizontal.overflowingChildren);
-    check("expanded.errors", "no console or harness errors after expanding", cleanErrors(page, facts).length === 0, cleanErrors(page, facts));
-
-    const reviewClicked = await page.evaluate(`(() => {
-      const button = document.querySelector('[data-sam-review-start="${PENDING_ID}"]');
-      if (!button) return false;
-      button.click();
-      return true;
-    })()`);
-    check("review.click", "the review action is present and clickable", reviewClicked === true, reviewClicked);
-    await page.waitFor(`Boolean(document.querySelector('[data-sam-review-form="${PENDING_ID}"]'))`, { label: "review form" });
-
-    const note = REVIEW_NOTE_FOR.zh;
-    const focused = await page.evaluate(`(() => {
-      const textarea = document.querySelector('[data-sam-review-note="${PENDING_ID}"]');
-      if (!textarea) return false;
-      textarea.focus();
-      return document.activeElement === textarea;
-    })()`);
-    check("review.focus", "the acceptance note can be focused", focused === true, focused);
-    await page.send("Input.insertText", { text: note });
-    await page.waitFor(
-      `Boolean(document.querySelector('[data-sam-review-note="${PENDING_ID}"]')) && document.querySelector('[data-sam-review-note="${PENDING_ID}"]').value === ${JSON.stringify(note)}`,
-      { label: "textarea value after typing", timeoutMs: 3000 },
-    );
-    facts = await collectLayoutFacts(page);
-    fullFacts = facts;
-
-    check("review.form", "the form is visible inside the decision column", Boolean(facts.details.formRect && facts.details.formRect.width > 100 && facts.details.formRect.height > 80), facts.details.formRect);
-    check("review.note", "typing reaches the controlled textarea", facts.details.textareaValue === note, { expectedLength: note.length, actualLength: facts.details.textareaValue?.length });
-    check("review.placeholder", "the optional-note placeholder is present", Boolean(facts.details.textareaPlaceholder), facts.details.textareaPlaceholder);
-    check("review.textarea.size", "the textarea remains large enough at this width", facts.details.textareaRect.width >= 150 && facts.details.textareaRect.height >= 70, facts.details.textareaRect);
-    check("review.textarea.bounds", "the textarea stays inside the decision column", numbersWithinRect(facts.details.textareaRect, facts.details.decisionRect), {
-      textarea: facts.details.textareaRect,
-      decision: facts.details.decisionRect,
-    });
-    const verdicts = facts.details.verdictButtons;
-    check("review.verdict.count", "accept and return buttons both render", verdicts.length === 2 && verdicts.every((button) => !button.disabled), verdicts.map((button) => ({ verdict: button.verdict, disabled: button.disabled })));
-    check("review.verdict.size", "both verdict buttons meet the 32px control height", verdicts.length === 2 && verdicts.every((button) => button.rect.height >= 30 && button.rect.width >= 30), verdicts.map((button) => ({ verdict: button.verdict, rect: button.rect })));
-    check("review.verdict.bounds", "both verdict buttons stay inside the decision column", verdicts.length === 2 && verdicts.every((button) => numbersWithinRect(button.rect, facts.details.decisionRect)), verdicts.map((button) => ({ verdict: button.verdict, rect: button.rect })));
-    check("review.buttons.inside", "all visible buttons stay horizontally within the panel", facts.details.buttonRects.every((button) => horizontallyWithinRect(button.rect, facts.panel.rect)), facts.details.buttonRects.filter((button) => !horizontallyWithinRect(button.rect, facts.panel.rect)));
-    check("review.document", "no document-level horizontal overflow with the form open", facts.horizontal.documentOverflow <= 1, facts.horizontal.documentOverflow);
-    check("review.panel", "no horizontal overflow inside the panel with the form open", facts.horizontal.panelOverflow <= 1, facts.horizontal.panelOverflow);
-    check("review.children", "form content stays within the panel bounds", facts.horizontal.overflowingChildren.length === 0, facts.horizontal.overflowingChildren);
-    check("review.errors", "no console or harness errors after opening and typing in the form", cleanErrors(page, facts).length === 0, cleanErrors(page, facts));
-
-    const archiveClicked = await page.evaluate(`(() => {
-      const summary = document.querySelector('[data-sam-group="accepted"] > summary');
-      if (!summary) return false;
-      summary.click();
-      return true;
-    })()`);
-    await page.waitFor(`document.querySelector('[data-sam-group="accepted"]').hasAttribute('open')`, { label: "accepted archive open" });
-    const openFacts = await collectLayoutFacts(page);
-    check("archive.click", "the accepted archive can be expanded", archiveClicked === true, archiveClicked);
-    check("archive.visible", "the archived row is laid out and visible after opening", openFacts.acceptedOpen === true && openFacts.acceptedRowVisible === true && openFacts.acceptedRowRect.height > 0 && openFacts.acceptedRowRect.width > 0, {
-      rect: openFacts.acceptedRowRect,
-      visible: openFacts.acceptedRowVisible,
-    });
-    check("archive.overflow", "the open archive creates no horizontal overflow", openFacts.horizontal.documentOverflow <= 1 && openFacts.horizontal.panelOverflow <= 1 && openFacts.horizontal.overflowingChildren.length === 0, openFacts.horizontal);
-    check("archive.errors", "no console or harness errors after opening the archive", cleanErrors(page, openFacts).length === 0, cleanErrors(page, openFacts));
-
-    return {
-      ...viewport,
-      passed: checks.every((entry) => entry.ok),
-      checks,
-      measurements: {
-        baseline: null,
-        expanded: null,
-        final: {
-          document: fullFacts.document,
-          panel: fullFacts.panel,
-          rows: fullFacts.rows,
-          details: fullFacts.details,
-          horizontal: fullFacts.horizontal,
-          acceptedOpen: openFacts.acceptedOpen,
-          acceptedRowRect: openFacts.acceptedRowRect,
-        },
-      },
-    };
-  } catch (error) {
-    check("runtime", "layout audit completed without a harness exception", false, error && error.stack ? error.stack : String(error));
-    return { ...viewport, passed: false, checks, measurements: fullFacts || facts || null };
   }
+} finally {
+  await page.close();
+  await server.close();
+  await chrome.close();
 }
-
-async function main() {
-  const { report } = parseArgs(process.argv.slice(2));
-  const chrome = await launchChrome();
-  const server = await startHarnessServer();
-  const page = await openHarnessPage(chrome, server.baseUrl);
-  const startedAt = new Date().toISOString();
-  try {
-    const version = await page.cdp.send("Browser.getVersion");
-    const viewports = [];
-    for (const viewport of VIEWPORTS) {
-      const result = await auditViewport(page, server.baseUrl, viewport);
-      viewports.push(result);
-      const seconds = (result.checks || []).filter((entry) => entry.ok).length;
-      console.log(`${result.passed ? "PASS" : "FAIL"}  ${String(result.width).padStart(4)}x${String(result.height).padEnd(4)} ${result.name.padEnd(10)}  ${seconds}/${result.checks.length} checks`);
-      for (const failed of result.checks.filter((entry) => !entry.ok)) {
-        console.log(`      ✗ ${failed.id}: ${failed.label}`);
-        if (failed.evidence !== undefined) console.log(`        ${JSON.stringify(failed.evidence).slice(0, 700)}`);
-      }
-    }
-
-    const reportBody = {
-      generatedAt: startedAt,
-      harness: "chrome-headless-shell over CDP (dynamic DOM measurement; no screenshot-coordinate assertions)",
-      node: process.version,
-      browser: version.product,
-      protocol: version.protocolVersion,
-      source: "client.js (served unchanged; React 18.3.1 UMD vendored in tools/vendor/react)",
-      viewports,
-      passed: viewports.every((viewport) => viewport.passed),
-    };
-
-    fs.mkdirSync(path.dirname(report), { recursive: true });
-    fs.writeFileSync(report, `${JSON.stringify(reportBody, null, 2)}\n`);
-    console.log(`\n${reportBody.passed ? "PASS" : "FAIL"}  ${viewports.length} viewports · report: ${path.relative(REPO_ROOT, report)}`);
-    if (!reportBody.passed) process.exitCode = 1;
-  } finally {
-    await page.closeTarget();
-    await server.close();
-    await chrome.close();
-  }
-}
-
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main().catch((error) => {
-    console.error(error && error.stack ? error.stack : error);
-    process.exitCode = 1;
-  });
-}
+report.passed = failed === 0;
+report.summary = { viewports: report.viewports.length, checks: report.viewports.reduce((sum, item) => sum + item.checks.length, 0), failures: failed };
+fs.mkdirSync(path.dirname(args.report), { recursive: true });
+fs.writeFileSync(args.report, JSON.stringify(report, null, 2) + "\n");
+console.log(`${failed === 0 ? "PASS" : "FAIL"}  ${VIEWPORTS.length} viewports · report: ${path.relative(REPO_ROOT, args.report)}`);
+process.exitCode = failed === 0 ? 0 : 1;
