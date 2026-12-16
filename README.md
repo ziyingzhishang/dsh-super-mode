@@ -26,7 +26,7 @@
 
 ![Super Agent Mode component architecture: DSH host presets, the core child plugin with four governance tools, the local ledger, and the interactive SAM work-item dock](docs/architecture.svg)
 
-The bundle inserts two presets. `superagent-mode` is the manual mode; `superagent-worker` is its delegate executor. Both mount the same `superagent-mode-core` child plugin, which registers four governance tools and injects the field manual. Neither preset mounts `dsh-tool-todo`. The patch also activates the package root as an intentionally no-op Host plugin: DSH scans `dsh.client` metadata only on active package-root Loader entries, and this entry lets the Web client load `client.js`. The ledger is local JSON files; the Web client adds one dock whose review actions call the host `/sam-review` command. The package registers no HTTP route. Host tools such as `bash`, `read` / `write`, and `subagent` remain a separate tool surface. The optional `@resido/dsh` peer is not part of this loop.
+The bundle inserts two presets. `superagent-mode` is the manual mode; `superagent-worker` is its delegate executor. Both mount the same `superagent-mode-core` child plugin, which registers four governance tools and injects the field manual, and both mount `@deepseek-ai/dsh-tool-todo` so the native task list can plan the current turn alongside the durable `workitem` ledger, with `reminder: { enabled: true, intervalSteps: 8 }` enabled so a stale list gets a `todo-reminder` before the next step. The patch also activates the package root as an intentionally no-op Host plugin: DSH scans `dsh.client` metadata only on active package-root Loader entries, and this entry lets the Web client load `client.js`. The ledger is local JSON files; the Web client adds one dock whose review actions call the host `/sam-review` command. The package registers no HTTP route. Host tools such as `bash`, `read` / `write`, and `subagent` remain a separate tool surface. The optional `@resido/dsh` peer is not part of this loop.
 
 ## One loop, five moves
 
@@ -46,17 +46,21 @@ The arrows show a common path, not an enforced sequence. `mode_status` and `rule
 
 ## SAM work items are the task surface
 
-Both superagent presets omit `@deepseek-ai/dsh-tool-todo`. There is no parallel `todo_write` checklist: `workitem` is the task object, and its session projection replaces the native Todo card in these presets. The host feature itself remains available to presets that mount it; this bundle does not remove it host-wide.
+Both superagent presets mount `@deepseek-ai/dsh-tool-todo`, so the native Todo and `workitem` coexist. They serve different layers: the todo list plans the current turn, while work items are the session's durable delivery surface. Both presets enable the native reminder with `reminder.enabled: true` and `intervalSteps: 8` (`maxReminderChars` keeps the host default of 16384). While the latest list still has unfinished items, after 8 assistant steps without a Todo write or a delivered reminder, one `todo-reminder` is injected before the next step; any Todo write or delivered reminder resets the count, and an empty or fully completed list disarms it. The reminder is advisory: rule 8 of the field manual asks multi-step work to rewrite the whole list right after every milestone and, on a reminder, reconcile it with actual progress (use `todos: []` when the list no longer helps) without repeating the reminder text to the user. A checklist item is not mirrored as a work item, and marking a todo complete is never evidence for `workitem done` or acceptance.
 
 The dock renders the current session's `samWorkitems` projection. Its input is the session event log, not `workitems.json`: matching `workitem` tool calls/results feed same-session work, and a successful cross-session mutation is appended to the owner's session as the host plugin record `plugin:super-mode/sam-workitem`. Only items whose `sessionId` matches the owner session are shown. Pending calls stay internal and never reach the view.
 
-Open a work item to see progress, the evidence snapshot, independent acceptance (if present), and the model's structured self-report. Those layers remain separate: host-observed evidence proves only what the host checked (for example file existence or a SHA-256 match), and `workitem done` still means submitted and `unverified` until a person reviews it.
+Open a work item to see progress, the evidence snapshot, independent acceptance (if present), and the model's structured self-report. Those layers remain separate: host-observed evidence proves only what the host checked (for example file existence or a SHA-256 match), and `workitem done` still means submitted and `unverified` until a person reviews it. The evidence badge names the observed state: **Evidence checked · N** for a checked snapshot, **No evidence snapshot** when the host left none, or **Legacy record · not verifiable** for an old record the host cannot check. None of these badges is acceptance; a submitted item remains **Awaiting human review** until an independent verdict is recorded. The explanatory note appears only for a checked snapshot.
 
 For an eligible `done` item, expand it, optionally enter an acceptance note, and choose **Accept** or **Reject**. The note is optional: leaving it empty still records the verdict, and the archived view shows that no note was provided. The dock calls `remote.commands.execute(sessionId, '/sam-review <id> <verdict> <revision> [note]')`. The command creates an acceptance record with `by:"local-user"` and the host-provided `commandId`, then refreshes the session projection. A missing command ID or a rejected command leaves the record unchanged and the dock shows the error inline. The verdict stays bound to the revision; later changes make it `stale-acceptance`. This is the human host path, not an agent tool. The ledger remains authoritative after a reload and is read through the tools.
 
+## Automatic-accept shadow review (Phase 1, experimental, off by default)
+
+Phase 1 is shadow-only: after a root session explicitly binds `autoAccept:{policyId}` on `workitem open`, `done` gathers host-selected material, runs mechanical checks, and starts a tool-less `superagent-reviewer` for a structured review. Results go only to separate 0600 logs under `${stateDir}/auto-accept-shadow/`; it **never writes human acceptance, `reviews`, projections, or UI**, and `done` remains **Awaiting human review**. The default `policies:{}` enables nothing; use it only in trusted repositories. See the [technical reference](docs/reference.md#automatic-accept-shadow-review-phase-1-experiment-off-by-default) for the policy file, binding rules, fail-closed paths, and upgrade checks.
+
 ## See it
 
-These are **synthetic, illustrative renderings**, not screenshots of a real account. The first shows `mode_status` in English; the same view is also [available in 简体中文](docs/effect-mode-status.zh-CN.png).
+These are **synthetic, illustrative renderings**, not screenshots of a real account. The first shows `mode_status` in English; the same view is also [available in 简体中文](docs/effect-mode-status.zh-CN.png). Both mode_status images render text produced by the real `renderSnapshot()` and are reproducible with `node tools/render-mode-status.mjs`; page height comes from the live DOM's `scrollHeight` measured over CDP.
 
 ![A mode_status health summary in English](docs/effect-mode-status.en.png)
 
@@ -66,11 +70,13 @@ These are **synthetic, illustrative renderings**, not screenshots of a real acco
 
 The dock is fed by the session projection, not `workitems.json`. Its expanded view keeps host-observed evidence, agent self-report, and independent acceptance separate, and shows the acceptance form for an eligible `done` item. Synthetic data: [English](docs/effect-workitem-dock.en.png) · [简体中文](docs/effect-workitem-dock.zh-CN.png).
 
-The dock matches the composer card's width and centre. Its top handle resizes the height by drag (arrow keys also work; double-click returns to content-fitted auto), and the chosen height survives a reload up to half the conversation scroller. Expanding a record pins the panel's top edge and puts new content in the dock's own scroll area; collapsing the last record releases the pin and restores the effective height from before expansion (content-fitted auto when no manual height was chosen). Accepted and legacy records are grouped as 34px compact rows, and a legacy record's not-acceptable explanation appears only when expanded. The working status icon spins by default and stops under `prefers-reduced-motion`.
+The dock matches the composer card's width and centre. Its top handle resizes the height by drag (arrow keys also work; double-click returns to content-fitted auto), and the chosen height survives a reload up to half the conversation scroller. Expanding a record pins the panel's top edge and puts new content in the dock's own scroll area; collapsing the last record releases the pin and restores the effective height from before expansion (content-fitted auto when no manual height was chosen). Accepted and legacy records are grouped as 34px compact rows. A legacy row always carries its not-acceptable badge, while its explanation and empty evidence snapshot appear only when expanded. The working status icon spins by default and stops under `prefers-reduced-motion`.
+
+An **in progress** or **blocked** item also offers **End task** in its expanded view. It submits `/sam-end <workitem id> [reason]` through the host command service and records a terminal `cancelled` state with `endedBy: "local-user"` and the host command ID. Unlike `done`, this needs no revision from the agent and never creates an acceptance or counts as completed. The action takes effect immediately, and the dock says so if the session projection could not be refreshed; the ledger remains authoritative. A repeated request for an already-terminal item is a no-op. The width observer lives above the composer's approval fallback wrapper, so hiding that wrapper for a pending approval no longer leaves the dock stuck at its old width.
 
 The dock follows the host theme: its light palette is the default, and `body[data-ds-dark-theme]` switches the panel, expanded detail, acceptance form and collapsed header to the matching dark palette. The header's collapse button turns the dock into a single 42px row that keeps the title, counts where width allows and the expand control. Its bottom edge stays exactly where the expanded panel's bottom edge was: the row moves down as the bottom-anchored composer absorbs the change, so it never covers the composer. It hides its body, resizer and feedback. The `superagent-mode:sam-panel-collapsed.v1` preference survives reload. Collapsing and reopening in the same mount also keeps the open row and pinned height, while reopening after a reload clears the preference and returns to automatic height. Counts are hidden in the collapsed row at 620px and below.
 
-The synthetic-data CDP audit keeps the 64 dynamic checks, including both computed palettes, contrast, collapsed bottom-edge geometry at six widths and persisted state, in [ui-workitem-dock-report.json](docs/ui-workitem-dock-report.json).
+The synthetic-data CDP audit keeps 80 dynamic checks, including both computed palettes, contrast, collapsed bottom-edge geometry at six widths, persisted state, the cold-boot settling-phase realignment, the approval-takeover hide/restore/reconnect sequence, and the three evidence badge states with their conditional note, in [ui-workitem-dock-report.json](docs/ui-workitem-dock-report.json).
 
 ![The SAM work-item dock, expanded to show evidence, self-report, and the acceptance form](docs/effect-workitem-dock.en.png)
 
@@ -78,14 +84,14 @@ Diagrams (SVG): [architecture](docs/architecture.svg) · [workflow](docs/flow.sv
 
 ## Install
 
-Install `@ziyingzhishang/dsh-super-mode@1.0.2` from npm into the desktop profile.
+Install `@ziyingzhishang/dsh-super-mode@1.1.0` from npm into the desktop profile.
 
 1. In `~/.dsh/profiles/desktop/package.json`, add the dependency and register the bundle. Keep the profile's existing keys:
 
    ```jsonc
    {
      "dependencies": {
-       "@ziyingzhishang/dsh-super-mode": "^1.0.2"
+       "@ziyingzhishang/dsh-super-mode": "^1.1.0"
      },
      "dsh": {
        "profile": {
@@ -126,7 +132,7 @@ This localizes the agent-facing prose. Stored JSON keys, tool names, and status 
 - The review baseline is **1 user, 2 working directories, ~14.6 days, 92 of 291 work items retained, and done:failed = 87:0.** This is not large-sample evidence of effectiveness.
 - It is for multi-step work with dependencies and an acceptance edge that resumes across turns. For short, read-only, or one-shot tasks it is pure overhead; do not use it just to use it.
 - `attention` means **human-action attention**, a different object from Resido's context "attention budget".
-- The SAM work ledger does not absorb DSH todos, team tasks, or board tasks. v1.0.2 does not provide a unified ledger or automatic mirroring.
+- The SAM work ledger does not absorb DSH todos, team tasks, or board tasks. v1.1.0 does not provide a unified ledger or automatic mirroring.
 - Do not describe this as broadly applicable, multi-user, a team-permission system, a compliance audit, or tamper-proof. `verified:false` means no host proof was obtained locally.
 
 ## Verify and develop

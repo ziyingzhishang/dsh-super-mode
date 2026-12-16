@@ -1,5 +1,39 @@
 # Changelog
 
+## 1.1.0 — 2026-12-16
+
+Native Todo reminders, evidence/status consistency fixes, a collapsible/theme-aware work-item dock, manual end-task, and the experimental Phase 1 shadow auto-review pilot.
+
+### Phase15 — Todo 刷新提醒：8 步兜底 + 手册里程碑对账
+- `cordis.patch.yml` 两个 preset 的 `@deepseek-ai/dsh-tool-todo` 启用 `reminder: { enabled: true, intervalSteps: 8 }`（`maxReminderChars` 沿用宿主默认 16384）：最新清单仍有未完成项、且自上次 Todo 写入或提醒送达起经过 8 个助手步时，下一步开始前注入一条 `todo-reminder`；写入或送达提醒会重置计数，空清单/全部完成自动停发。修改仅落在本包，不改 DSH 代码。
+- `core/prompt.js` / `core/i18n.js` 第 8 条改为「多步骤先建 todo，每个里程碑后立即整表刷新」，并补充收到 `todo-reminder` 先对账、`todos: []` 清空、不复述提醒原文；保留「Todo 完成不是 workitem 证据」的边界。
+- README 双语与 `docs/reference` 同步提醒配置与触发语义；`test/smoke.mjs` 断言两个 preset 的 reminder 配置及中英文手册的新条款。
+
+### Phase14 — 自动验收 Phase 1：无工具影子复核（默认关闭，不写验收）
+- 新增 `core/auto-accept/`（策略校验、Git 快照/材料、宿主 checks、reviewer 合同与输出校验、0600 影子日志、root 协调器）与 `cordis.patch.yml` 的 `superagent-reviewer` 无工具 preset（仅 persona，不挂 fs/search/bash/skill/subagent/workitem/web/MCP）。
+- `workitem open` 支持实验性 `autoAccept:{policyId}`：只允许 root 会话、须为干净 Git 基线，校验 `${stateDir}/auto-accept.json` 的 0600 策略与 digest。`done` 后按 `(itemId, revision)` 单次 claim，异步启动无工具 reviewer，只写 `auto-accept-shadow/`；不写 `acceptance`/`reviews`/投影/UI，不改 `done` 状态，重启不重跑并把孤立 pending 记为 `host_interrupted`。
+- 所有失败关闭路径（策略/路径/材料超限、空变更、checks 非零/超时/写文件、reviewer 超时或非法输出、快照/策略漂移、root 消失/取消）均只落影子结果，永不进入 pass。策略文件默认不存在即关闭。
+- 新增 `test/auto-accept.mjs`（临时 git 仓库 + journal + 门禁 + checks + 注入/非法输出/漂移/超时回归，含“reviewer 只能是无工具 preset”断言）并挂入 `npm test`；`smoke` 的 i18n 工具说明计数由 38 更新为 40。README 双语、技术参考与 CHANGELOG 同步说明这是实验、默认关闭、仅可信仓库，Phase 2 写入/UI 尚未批准。
+- **重启后实测**：DSH 重启后在隔离 headless runtime 用真实无工具 reviewer 模型完成一轮影子复核（`outcome=pass`，7/7 检查；工单仍 `done`、无 acceptance/reviews）。首轮发现 reviewer 完成后子会话即被移除导致 usage 丢失，已改为运行中提前捕获 session 并补回归测试；证据见 `docs/plans/2026-12-16-shadow-pilot-live-run.md`，可复跑脚本 `test/pilot/shadow-live-plugin.mjs`。
+
+### Phase13 — P0 原生任务并存 + P2 状态口径与证据徽章
+- **P0 原生任务与工作项并存**：`cordis.patch.yml` 的两个 superagent preset 重新挂载 `@deepseek-ai/dsh-tool-todo`；`core/prompt.js` / `core/i18n.js` 的手册新增第 8 条，明确 `todo_write` 只规划本轮步骤，`workitem` 负责跨轮交付、证据与验收，两者各管一层、不自动镜像、互不替代，Todo 完成状态不能充当工作项证据。面板、投影与账本均不读取或镜像 Todo。
+- **P2 状态与数字口径**：`lib/store.js` 的 `quality` 新增 `pendingReviewDone`（保留 `unverifiedDone` 兼容值）；`mode_status`、面板行状态、计数徽章与归档分组把「待人工验收」「验收通过」「已退回」「待复验」「旧记录不可验收」分开呈现，不再把旧记录算作待人工验收。英文对应 `Legacy record · not verifiable`、`Awaiting human review`、`Accepted`。
+- **P2 证据徽章与验收徽章分离**：`client.js` 的证据区在三种观测状态下都显示专用 `data-sam-evidence` 徽章与文案（`证据已核对 N 项` / `尚无证据快照` / `旧记录不可验收`）；只有存在已核对快照时才渲染 `data-sam-evidence-note` 的「自动取证结果不是验收结论」注释，空快照与旧记录不再显示该注释。证据 section 编号仍按实际渲染的自报与进度 section 顺延。
+- **测试与文档**：`test/client.mjs` 扩展旧记录、空快照、未核对/已核对与动态编号断言；`tools/verify-workitem-dock.mjs` 新增 `evidence.checked.badge`、`evidence.checked.rows`、`evidence.numbering.dynamic`、`accepted.evidence.empty.expanded`，并在旧记录检查中断言无注释节点；交互审计 80/80。README 双语与技术参考同步原生 Todo 并存、状态/徽章语义、验收按钮文案与 80 项审计计数，并按新徽章重出双语 dock 效果图。双语 `mode_status` 图改由真实 `renderSnapshot()` 输出渲染，并新增 `tools/render-mode-status.mjs` 复现脚本，图片高度取 CDP 实测 DOM `scrollHeight`。
+
+### Phase12 — 零项空态不渲染，首个工作项在 hero 恢复完整 42px 折叠条
+- `client.js`：所有 hook 保持无条件调用后，`displayItems.length === 0` 直接返回 `null`。工作项为零（包括只有 pending 调用）时不再渲染面板骨架、不再占用 composer 上方的 `gap`；同一已挂载实例收到第一条投影后恢复完整面板（0 → 1 不破坏 hook 顺序）。
+- `.sam-panel` 增加 `flex: 0 0 auto`：宿主 hero 的 flex column 不能再把面板压缩；折叠态保持 42px，底边与展开态对齐，和 composer 之间保留 8px 间距且不重叠。
+- `tools/verify-workitem-dock.mjs` 新增 hero 空态与 0→1 的 CDP 动态回归（`empty.hero.noDock`、`empty.hero.firstItem.restores`、`empty.hero.collapsed42`、`empty.hero.collapsedPref.restores42`、`empty.hero.reopen`）：测量空态无面板/零占位、首项恢复、折叠 42px、持久化折叠偏好下首项仍为 42px、再次展开恢复自动高度；当前交互审计 76/76。
+- `test/client.mjs` 的 hook 运行时增加 hook 调用次数一致性断言，并补零项→首项→零项→首项的契约回归；`npm test` 与 `npm run verify:ui` 全绿。
+
+### Phase11 — 审批接管后的宽度重对齐与人工结束工单
+- `client.js` 的宽度对齐观察根从 composer fallback 内的 `.composerStack` 提升到包住整个审批插槽的 `[data-composer-seat]`（缺失时回退到 `[data-chain-overlay-fallback]`，再回退 `.composerStack`）：宿主在审批等待期间把整段 fallback 设为 `display:none` 时，面板随之为 0 宽并释放卡片观察；归还为 `display:contents` 时仍能收到变更、重新找到卡片、建立 `ResizeObserver` 并对齐宽度，之后卡片自身的宽度变化继续被跟踪。
+- 新增宿主人工 `/sam-end <工单 id> [原因]` 斜杠命令、`store.endWorkitem()` 与面板「手动结束」入口：只对 `working` / `blocked` 记录显示，直接写入终态 `cancelled`（`endedBy:"local-user"`、宿主 `commandId`、可选原因），不依赖 agent 的 revision，不计完成、不生成验收；已终态工单重复结束不改数据。成功时面板先把该行移入已结束分组并保留进度；命令会报告投影刷新失败但保留账本写入。`/sam-end` 与 `/sam-review` 一样由 `superagent-mode-core` 在宿主提供 `commands` 服务时注册。
+- `tools/ui-cdp.mjs` 的 host variant 补上 composer 审批接管结构（`[data-composer-seat]` → `[data-chain-overlay-fallback]` → `.composerStack`，以及独立审批提示）。`tools/verify-workitem-dock.mjs` 新增 `takeover.hidden`、`takeover.restored.width`、`takeover.restored.observer`、`takeover.final.width` 四项动态断言：在 `display:none` 期间触发旧作用域内的 class 变更再归还，验证重连后不仅能回到 720px，也能继续跟随 560px 的卡片宽度变化。另加 `settling.hides-card`、`settling.restored.width`、`settling.restored.observer` 三项冷启动断言：祖先 `data-phase="settling"` 隐藏整个 seat 时，仅切回 `active` 也必须重新找到卡片、对齐并继续跟随后续宽度变化。回退旧观察根时负对照为 65/68，其中 takeover 三项失败；当前为 71/71，六视口布局审计仍为 5 × 37/37。
+- 新增 `test/end.mjs`，并扩展 store、command、client 与 acceptance 测试覆盖人工结束的解析、终态、不改已完成工单、`endedBy` / 原因 / 命令 ID、无 `commandId` 拒绝、失败回滚与面板即时迁移；`npm test` 全绿。`npm run verify:ui` 重新生成 `docs/ui-workitem-dock-report.json`（71 项）。
+
 ## 1.0.2 — 2026-12-15
 
 ### Phase10 — 工作项 dock 的亮/暗主题与单行悬浮折叠态

@@ -4,7 +4,9 @@ import { registerTools } from "./tools.js";
 import { registerPrompt } from "./prompt.js";
 import { resolveLocale } from "./i18n.js";
 import { createAcceptanceCommand } from "./acceptance-command.js";
+import { createEndCommand } from "./end-command.js";
 import { appendSamWorkitemEvent, installSamWorkitemsProjection } from "./projection.js";
+import { AutoAcceptCoordinator } from "./auto-accept/coordinator.js";
 export { SCHEMA_VERSION, getPublicSnapshot, SNAPSHOT_API_VERSION } from "./contract.js";
 export { resolveStateDir, defaultStateDir, stateDirWarnings } from "./paths.js";
 export { LOCALES, normalizeLocale, resolveLocale } from "./i18n.js";
@@ -17,6 +19,17 @@ export function apply(ctx, config) {
   // slash command. Creating two stores would give each its own writer lock;
   // createStore itself does no I/O, so lifting it out of the effect is safe.
   const store = createStore(config?.stateDir ?? defaultStateDir());
+  // Phase 1 shadow coordinator: root-only binding, no acceptance writes. The
+  // services are injected optionally so CLI hosts without them still load.
+  const autoAcceptCoordinator = new AutoAcceptCoordinator({ store, stateDir: config?.stateDir ?? defaultStateDir() });
+  for (const serviceName of ["subagents", "agents"]) {
+    ctx.inject([serviceName], (scope) => {
+      autoAcceptCoordinator[serviceName] = scope[serviceName];
+      scope.effect(() => () => {
+        if (autoAcceptCoordinator[serviceName] === scope[serviceName]) autoAcceptCoordinator[serviceName] = null;
+      }, `superagent-mode: autoAccept ${serviceName} bridge`);
+    });
+  }
   // Optional: the CLI host can load the core tools without a projection
   // service. Its inject callback then never runs and the tools behave as before.
   installSamWorkitemsProjection(ctx);
@@ -34,20 +47,32 @@ export function apply(ctx, config) {
   // only a person typing it in the composer can submit a verdict. Like the
   // projection, this service is optional on CLI hosts.
   ctx.inject(["commands"], (scope) => {
-    scope.effect(() => scope.commands.register(createAcceptanceCommand(store, {
-      locale,
-      publishItem: (item) => appendSamWorkitemEvent(sessions, item),
-    })), "superagent-mode: human acceptance command");
+    scope.effect(() => {
+      const disposeAcceptance = scope.commands.register(createAcceptanceCommand(store, {
+        locale,
+        publishItem: (item) => appendSamWorkitemEvent(sessions, item),
+      }));
+      const disposeEnd = scope.commands.register(createEndCommand(store, {
+        locale,
+        publishItem: (item) => appendSamWorkitemEvent(sessions, item),
+      }));
+      return () => {
+        if (typeof disposeAcceptance === "function") disposeAcceptance();
+        if (typeof disposeEnd === "function") disposeEnd();
+      };
+    }, "superagent-mode: human commands");
   });
   ctx.effect(() => {
     const disposeTools = registerTools(ctx, store, {
       locale,
       onProjectionItem: (item) => appendSamWorkitemEvent(sessions, item),
+      autoAcceptCoordinator,
     });
     const disposePrompt = registerPrompt(ctx, { locale });
     return () => {
       disposeTools();
       disposePrompt();
+      try { void autoAcceptCoordinator.dispose(); } catch { /* best effort */ }
     };
   }, "superagent-mode/core");
 }

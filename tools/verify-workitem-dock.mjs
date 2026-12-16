@@ -29,6 +29,8 @@ const COLLAPSED_KEY = "superagent-mode:sam-panel-collapsed.v1";
 const THEME_ATTR = "data-ds-dark-theme";
 const DARK_CLASS = "theme-with-dark-background";
 const HOST_PATH = "/harness?lang=zh&variant=host";
+const SETTLING_PATH = "/harness?lang=zh&variant=host-settling";
+const EMPTY_PATH = "/harness?lang=zh&variant=host-empty";
 const ALIGNMENT_VIEWPORTS = [
   { name: "desktop", width: 1440, height: 900 },
   { name: "laptop", width: 1100, height: 900 },
@@ -260,6 +262,46 @@ async function compactFacts(page) {
   })()`);
 }
 
+
+// WI-314 hero-phase geometry. The empty hero must not reserve the dock's slot;
+// the first item must restore the dock in place, including from the persisted
+// collapsed preference (the state in which the old empty panel was squeezed).
+function heroFacts(page) {
+  return page.evaluate(`(() => {
+    const q = (selector) => document.querySelector(selector);
+    const round = (value) => Math.round(value * 100) / 100;
+    const rect = (element) => {
+      if (!element) return null;
+      const box = element.getBoundingClientRect();
+      return { x: round(box.x), y: round(box.y), width: round(box.width), height: round(box.height), right: round(box.right), bottom: round(box.bottom) };
+    };
+    const root = q("#sam-root");
+    const card = q("[data-composer-card]");
+    const stack = q(".composer-stack");
+    const panel = q("[data-sam-panel]");
+    const body = panel && panel.querySelector(".sam-body");
+    return {
+      phase: q(".host-app") ? q(".host-app").getAttribute("data-phase") : null,
+      rootChildren: root ? root.childElementCount : null,
+      rootDisplay: root ? getComputedStyle(root).display : null,
+      root: rect(root),
+      stack: rect(stack),
+      card: rect(card),
+      panel: rect(panel),
+      panelCount: document.querySelectorAll("[data-sam-panel]").length,
+      panelClass: panel ? panel.className : null,
+      panelFlexShrink: panel ? getComputedStyle(panel).flexShrink : null,
+      panelFlex: panel ? getComputedStyle(panel).flex : null,
+      bodyDisplay: body ? getComputedStyle(body).display : null,
+      rows: document.querySelectorAll("[data-sam-workitem]").length,
+      gapToCard: panel && card ? round(card.getBoundingClientRect().top - panel.getBoundingClientRect().bottom) : null,
+      overlap: panel && card ? round(panel.getBoundingClientRect().bottom - card.getBoundingClientRect().top) : null,
+      storage: localStorage.getItem(${JSON.stringify(COLLAPSED_KEY)}),
+      errors: (window.__samHarness && window.__samHarness.errors) || [],
+    };
+  })()`);
+}
+
 async function pointers(page, type, x, y, buttons) {
   return page.send("Input.dispatchMouseEvent", {
     type, x, y, button: "left", buttons, clickCount: 1, pointerType: "mouse",
@@ -286,7 +328,7 @@ async function audit(page, baseUrl) {
   const check = (id, label, ok, evidence) => {
     checks.push({ id, label, ok: Boolean(ok), evidence });
   };
-  const record = { alignment: [], baseline: null, animation: null, expanded: null, drag: null, archive: null, theme: null, compact: [] };
+  const record = { alignment: [], takeover: null, settling: null, baseline: null, animation: null, expanded: null, drag: null, archive: null, theme: null, compact: [], emptyTransition: null };
   const url = `${baseUrl}${HOST_PATH}`;
 
   // -----------------------------------------------------------------------
@@ -332,6 +374,176 @@ async function audit(page, baseUrl) {
   await page.evaluate(`localStorage.removeItem(${JSON.stringify(STORAGE_KEY)})`);
   await page.goto(url);
   await raf2(page);
+
+  // -----------------------------------------------------------------------
+  // Composer takeover regression. The host keeps the fallback composer mounted
+  // but hides its whole chain wrapper with inline display:none while an
+  // approval prompt is waiting; the fallback card becomes invisible and the
+  // geometry observer drops its reference. When the prompt resolves, the
+  // wrapper's style is the only mutation outside the old .composerStack
+  // scope. The panel must reacquire the card, reconnect its ResizeObserver
+  // and keep tracking later card width changes.
+  // -----------------------------------------------------------------------
+  const takeover = await page.evaluate(`(async () => {
+    const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))));
+    const q = (selector) => document.querySelector(selector);
+    const box = (element) => {
+      const rect = element.getBoundingClientRect();
+      return { x: rect.x, width: rect.width, center: rect.x + rect.width / 2 };
+    };
+    const facts = () => ({
+      panel: box(q("[data-sam-panel]")),
+      card: box(q("[data-composer-card]")),
+      fallbackDisplay: q("[data-chain-overlay-fallback]").style.display,
+      overlayHidden: q("[data-host-approval]").hidden,
+    });
+    const before = facts();
+    const wrapper = q("[data-chain-overlay-fallback]");
+    const overlay = q("[data-host-approval]");
+    wrapper.style.display = "none";
+    overlay.hidden = false;
+    await frame();
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    await frame();
+    // The host re-renders the disabled input bar while an approval is pending.
+    // A class mutation inside the old .composerStack scope makes the previous
+    // implementation drop its card observer while the fallback is hidden.
+    q(".host-input").classList.add("host-input-pending");
+    await frame();
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    await frame();
+    const during = facts();
+    overlay.hidden = true;
+    wrapper.style.display = "contents";
+    await frame();
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    await frame();
+    const restored = facts();
+    document.body.style.setProperty("--host-composer-width", "560px");
+    await frame();
+    await new Promise((resolve) => setTimeout(resolve, 140));
+    await frame();
+    const resized = facts();
+    document.body.style.removeProperty("--host-composer-width");
+    await frame();
+    await new Promise((resolve) => setTimeout(resolve, 140));
+    await frame();
+    const final = facts();
+    return { before, during, restored, resized, final };
+  })()`);
+  record.takeover = takeover;
+  check(
+    "takeover.hidden",
+    "taking over the composer hides the fallback and its dock",
+    takeover.during.fallbackDisplay === "none" && takeover.during.overlayHidden === false && takeover.during.panel.width === 0,
+    takeover.during,
+  );
+  check(
+    "takeover.restored.width",
+    "after the approval prompt releases the composer the dock realigns to the card",
+    takeover.restored.fallbackDisplay === "contents"
+      && Math.abs(takeover.restored.panel.width - takeover.restored.card.width) <= 0.5
+      && Math.abs(takeover.restored.panel.center - takeover.restored.card.center) <= 0.5,
+    { before: takeover.before, restored: takeover.restored },
+  );
+  check(
+    "takeover.restored.observer",
+    "the reconnected card observer still tracks a later composer width change",
+    Math.abs(takeover.resized.panel.width - 560) <= 0.5
+      && Math.abs(takeover.resized.panel.center - takeover.resized.card.center) <= 0.5,
+    takeover.resized,
+  );
+  check(
+    "takeover.final.width",
+    "removing the test width restores the dock to the baseline card width",
+    Math.abs(takeover.final.panel.width - takeover.final.card.width) <= 0.5
+      && Math.abs(takeover.final.panel.center - takeover.final.card.center) <= 0.5,
+    takeover.final,
+  );
+
+  // -----------------------------------------------------------------------
+  // Cold-boot settling regression. The host hides the whole composer seat
+  // with an ancestor data-phase while the shell is still settling. The card
+  // is present but not visible, so the first alignment pass cannot bind to
+  // it. When the ancestor flips to active, only that ancestor attribute
+  // changes; the seat subtree observer would not notice and the dock would
+  // remain at its unaligned fallback width until some unrelated mutation.
+  // -----------------------------------------------------------------------
+  await page.goto(`${baseUrl}${SETTLING_PATH}`);
+  const settling = await page.evaluate(`(async () => {
+    const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))));
+    const q = (selector) => document.querySelector(selector);
+    const box = (element) => {
+      if (!element) return null;
+      const rect = element.getBoundingClientRect();
+      return { x: rect.x, width: rect.width, center: rect.x + rect.width / 2 };
+    };
+    const facts = () => {
+      const panel = q("[data-sam-panel]");
+      const card = q("[data-composer-card]");
+      const seat = q("[data-composer-seat]");
+      const host = q(".host-app");
+      return {
+        phase: host && host.getAttribute("data-phase"),
+        seatVisibility: seat ? getComputedStyle(seat).visibility : null,
+        cardVisibility: card ? getComputedStyle(card).visibility : null,
+        panelWidthStyle: panel ? panel.style.width : null,
+        panel: box(panel),
+        card: box(card),
+      };
+    };
+    for (let i = 0; i < 200 && !(window.__samHarness && window.__samHarness.ready); i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    await frame();
+    await new Promise((resolve) => setTimeout(resolve, 180));
+    await frame();
+    const during = facts();
+    for (let i = 0; i < 400; i += 1) {
+      if (q(".host-app").getAttribute("data-phase") === "active") break;
+      await new Promise((resolve) => setTimeout(resolve, 15));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 220));
+    await frame();
+    const restored = facts();
+    document.body.style.setProperty("--host-composer-width", "560px");
+    await new Promise((resolve) => setTimeout(resolve, 180));
+    await frame();
+    const resized = facts();
+    document.body.style.removeProperty("--host-composer-width");
+    return {
+      during,
+      restored,
+      resized,
+      errors: window.__samHarness.errors || [],
+    };
+  })()`);
+  record.settling = settling;
+  check(
+    "settling.hides-card",
+    "the cold-boot fixture really starts with the composer seat hidden in settling",
+    settling.during.phase === "settling"
+      && settling.during.seatVisibility === "hidden"
+      && settling.during.cardVisibility === "hidden"
+      && settling.during.panel && settling.during.card,
+    settling.during,
+  );
+  check(
+    "settling.restored.width",
+    "the dock aligns to the composer card when settling flips to active",
+    settling.restored.phase === "active"
+      && settling.restored.seatVisibility === "visible"
+      && Math.abs(settling.restored.panel.width - settling.restored.card.width) <= 0.5
+      && Math.abs(settling.restored.panel.center - settling.restored.card.center) <= 0.5,
+    { during: settling.during, restored: settling.restored },
+  );
+  check(
+    "settling.restored.observer",
+    "the dock keeps tracking composer width changes after the settling boot",
+    Math.abs(settling.resized.panel.width - 560) <= 0.5
+      && Math.abs(settling.resized.panel.center - settling.resized.card.center) <= 0.5,
+    settling.resized,
+  );
 
   // -----------------------------------------------------------------------
   // Baseline, mount completeness and height cap.
@@ -488,6 +700,48 @@ async function audit(page, baseUrl) {
     scrolled > 0 && Math.abs(afterScroll.panel.y - expandBefore.panel.y) <= 1 && afterScroll.bodyScroll.scrollTop > 0,
     { scrollTop: scrolled, bodyScrollTop: afterScroll.bodyScroll.scrollTop, top: afterScroll.panel.y, topBefore: expandBefore.panel.y },
   );
+  const evidenceSnapshot = await page.evaluate(`(() => {
+    const article = document.querySelector('[data-sam-workitem="${toggleId}"]');
+    const section = article.querySelector("[data-sam-evidence]");
+    const note = section ? section.querySelector("[data-sam-evidence-note]") : null;
+    return {
+      status: article.querySelector(".row-status") ? article.querySelector(".row-status").innerText.trim() : null,
+      number: section && section.querySelector(".section-label .number") ? section.querySelector(".section-label .number").textContent.trim() : null,
+      numbers: Array.from(article.querySelectorAll(".section-label .number")).map((node) => node.textContent.trim()),
+      state: section ? section.getAttribute("data-sam-evidence") : null,
+      badge: section && section.querySelector("[data-sam-evidence-badge]") ? section.querySelector("[data-sam-evidence-badge]").innerText.trim() : null,
+      note: note ? note.innerText.replace(/\\s+/g, " ").trim() : null,
+      rows: section ? Array.from(section.querySelectorAll(".evidence-row")).map((row) => row.innerText.replace(/\\s+/g, " ").trim()) : [],
+    };
+  })()`);
+  record.expandedEvidence = evidenceSnapshot;
+  check(
+    "evidence.checked.badge",
+    "a submitted item separates its awaiting-review status from a checked-evidence badge",
+    evidenceSnapshot.status === "待人工验收"
+      && evidenceSnapshot.state === "checked"
+      && evidenceSnapshot.badge === "证据已核对 2 项"
+      && evidenceSnapshot.note !== null
+      && evidenceSnapshot.note.includes("不是验收结论"),
+    { status: evidenceSnapshot.status, state: evidenceSnapshot.state, badge: evidenceSnapshot.badge, note: evidenceSnapshot.note },
+  );
+  check(
+    "evidence.checked.rows",
+    "the evidence snapshot renders each host-observed row and its file facts",
+    evidenceSnapshot.rows.length === 2
+      && evidenceSnapshot.rows[0].includes("docs/guide.md")
+      && evidenceSnapshot.rows[0].includes("存在")
+      && evidenceSnapshot.rows[0].includes("SHA-256 一致")
+      && evidenceSnapshot.rows[1].includes("https://example.com/export-guide"),
+    evidenceSnapshot.rows,
+  );
+  check(
+    "evidence.numbering.dynamic",
+    "the evidence section number follows the rendered self-report and progress sections",
+    evidenceSnapshot.numbers.join(",") === "01,02,03,04,05,06,07"
+      && evidenceSnapshot.number === "07",
+    { numbers: evidenceSnapshot.numbers, evidenceNumber: evidenceSnapshot.number },
+  );
 
   await page.evaluate(`document.querySelector('[data-sam-toggle="${toggleId}"]').click()`);
   await page.waitFor(
@@ -619,7 +873,8 @@ async function audit(page, baseUrl) {
   );
 
   // -----------------------------------------------------------------------
-  // 1. Archived rows are 34px; the legacy explanation exists only in detail.
+  // 1. Archived rows are 34px; the legacy badge is row-level and the evidence
+  //    section (including its no-snapshot state) exists only in detail.
   // -----------------------------------------------------------------------
   await page.evaluate(`document.querySelector('[data-sam-group="legacy"] > summary').click()`);
   await page.waitFor(`document.querySelector('[data-sam-group="legacy"]').hasAttribute("open")`, { label: "legacy archive open" });
@@ -645,6 +900,7 @@ async function audit(page, baseUrl) {
         compact: head.classList.contains("is-compact"),
         expanded: head.getAttribute("aria-expanded"),
         detail: Boolean(article.querySelector(".detail")),
+        hasEvidence: Boolean(article.querySelector("[data-sam-evidence]")),
         visible: article.checkVisibility(),
         text: article.innerText,
       };
@@ -663,10 +919,10 @@ async function audit(page, baseUrl) {
     );
   }
   check(
-    "legacy.note.collapsed",
-    "the legacy not-acceptable explanation is absent from the collapsed 34px row",
-    !archived.legacy.text.includes("旧记录不可验收"),
-    { rowText: archived.legacy.text },
+    "legacy.badge.collapsed",
+    "the collapsed legacy row carries the not-acceptable badge and no evidence section",
+    archived.legacy.text.includes("旧记录不可验收") && archived.legacy.hasEvidence === false,
+    { rowText: archived.legacy.text, hasEvidence: archived.legacy.hasEvidence },
   );
   check(
     "archive34.no.expanded.content",
@@ -691,6 +947,9 @@ async function audit(page, baseUrl) {
     return {
       expanded: article.querySelector("[data-sam-toggle]").getAttribute("aria-expanded"),
       hasNotice: article.innerText.includes("旧记录不可验收"),
+      hasEvidenceEmpty: Boolean(detail && detail.querySelector('[data-sam-evidence="empty"]')),
+      hasEvidenceNote: Boolean(detail && detail.querySelector("[data-sam-evidence-note]")),
+      hasEmptyBadge: Boolean(detail && detail.innerText.includes("尚无证据快照")),
       detailVisible: Boolean(detail && detail.getClientRects().length > 0),
       scrollHeight: document.querySelector(".sam-body").scrollHeight,
       clientHeight: document.querySelector(".sam-body").clientHeight,
@@ -699,9 +958,10 @@ async function audit(page, baseUrl) {
   })()`);
   record.archive.legacyExpanded = { measure: legacyExpanded, facts: legacyDetail };
   check(
-    "legacy.note.expanded",
-    "the legacy explanation appears only after the archived record is expanded",
-    legacyDetail.expanded === "true" && legacyDetail.hasNotice && legacyDetail.detailVisible,
+    "legacy.evidence.empty.expanded",
+    "the expanded legacy record has an explicit no-evidence-snapshot badge without impersonating acceptance",
+    legacyDetail.expanded === "true" && legacyDetail.hasNotice && legacyDetail.hasEvidenceEmpty
+      && !legacyDetail.hasEvidenceNote && legacyDetail.hasEmptyBadge && legacyDetail.detailVisible,
     legacyDetail,
   );
   check(
@@ -722,6 +982,34 @@ async function audit(page, baseUrl) {
     "the expanded legacy detail is reachable through the dock's own scroll area",
     legacyScrollTop > 0,
     { scrollTop: legacyScrollTop },
+  );
+
+  await page.evaluate(`document.querySelector('[data-sam-toggle="WI-20"]').click()`);
+  await page.waitFor(
+    `document.querySelector('[data-sam-toggle="WI-20"]').getAttribute("aria-expanded") === "true" && Boolean(document.querySelector('[data-sam-workitem="WI-20"] .detail'))`,
+    { label: "expanded accepted record" },
+  );
+  await sleep(260);
+  await raf2(page);
+  const acceptedEvidence = await page.evaluate(`(() => {
+    const article = document.querySelector('[data-sam-workitem="WI-20"]');
+    const section = article.querySelector("[data-sam-evidence]");
+    return {
+      state: section ? section.getAttribute("data-sam-evidence") : null,
+      badge: section && section.querySelector("[data-sam-evidence-badge]") ? section.querySelector("[data-sam-evidence-badge]").innerText.trim() : null,
+      emptyText: section ? section.innerText.replace(/\\s+/g, " ").trim() : null,
+      hasNote: Boolean(article.querySelector("[data-sam-evidence-note]")),
+      visible: Boolean(section && section.getClientRects().length > 0),
+    };
+  })()`);
+  record.archive.acceptedEvidence = acceptedEvidence;
+  check(
+    "accepted.evidence.empty.expanded",
+    "a submitted record with no snapshot says so explicitly and never claims evidence was checked",
+    acceptedEvidence.visible && acceptedEvidence.state === "empty" && acceptedEvidence.badge === "尚无证据快照"
+      && acceptedEvidence.emptyText.includes("宿主尚未留下可核对的证据快照")
+      && !acceptedEvidence.hasNote,
+    acceptedEvidence,
   );
 
   // -----------------------------------------------------------------------
@@ -1066,6 +1354,100 @@ async function audit(page, baseUrl) {
       height: afterReloadReopen.panel.height, freshHeight: freshAuto.panel.height,
     },
   );
+
+  // -----------------------------------------------------------------------
+  // WI-314: zero-record hero state and the 0 -> 1 transition. The synthetic
+  // host mirrors the real hero nesting; React stays mounted and only the
+  // projection changes, exactly like the host's live projection update.
+  // -----------------------------------------------------------------------
+  await page.setViewport(1280, 900);
+  const emptyUrl = `${baseUrl}${EMPTY_PATH}`;
+  await page.goto(emptyUrl);
+  await page.evaluate(`localStorage.removeItem(${JSON.stringify(STORAGE_KEY)}); localStorage.removeItem(${JSON.stringify(COLLAPSED_KEY)})`);
+  await page.goto(emptyUrl);
+  await raf2(page);
+  const heroEmpty = await heroFacts(page);
+  check(
+    "empty.hero.noDock",
+    "zero work items remove the whole dock in the hero phase and reserve no slot above the composer",
+    heroEmpty.phase === "hero" && heroEmpty.panelCount === 0 && heroEmpty.rows === 0
+      && heroEmpty.rootChildren === 0 && heroEmpty.rootDisplay === "none" && heroEmpty.root.height === 0
+      && Math.abs(heroEmpty.stack.height - heroEmpty.card.height) <= 0.5
+      && heroEmpty.errors.length === 0,
+    heroEmpty,
+  );
+
+  await page.evaluate("window.__samHarness.setItems([window.__samHarness.transitionItem])");
+  await page.waitFor("document.querySelectorAll('[data-sam-panel]').length === 1", { label: "panel after first item" });
+  await raf2(page);
+  const heroFirst = await heroFacts(page);
+  check(
+    "empty.hero.firstItem.restores",
+    "the first item restores the full dock without reloading the page or moving the composer",
+    heroFirst.panelCount === 1 && heroFirst.rows === 1 && heroFirst.rootChildren === 1
+      && heroFirst.panel && heroFirst.panel.height > 42 && heroFirst.bodyDisplay !== "none"
+      && Math.abs(heroFirst.card.y - heroEmpty.card.y) <= 0.5
+      && heroFirst.gapToCard !== null && heroFirst.gapToCard >= 7.5 && heroFirst.overlap <= 0
+      && heroFirst.errors.length === 0,
+    { emptyCardY: heroEmpty.card.y, ...heroFirst },
+  );
+
+  await page.evaluate(`document.querySelector('[data-sam-panel-collapse]').click()`);
+  await sleep(260);
+  await raf2(page);
+  const heroCollapsed = await heroFacts(page);
+  check(
+    "empty.hero.collapsed42",
+    "collapsing the hero dock is a full 42px pill at the expanded bottom edge and never covers the composer",
+    heroCollapsed.panelCount === 1 && Boolean(heroCollapsed.panelClass && heroCollapsed.panelClass.includes("is-collapsed"))
+      && heroCollapsed.panel && Math.abs(heroCollapsed.panel.height - 42) <= 0.5
+      && Math.abs(heroCollapsed.panel.bottom - heroFirst.panel.bottom) <= 0.5
+      && heroCollapsed.bodyDisplay === "none" && heroCollapsed.panelFlexShrink === "0"
+      && heroCollapsed.overlap <= 0 && heroCollapsed.gapToCard >= 7.5
+      && heroCollapsed.errors.length === 0,
+    { expandedBottom: heroFirst.panel.bottom, ...heroCollapsed },
+  );
+
+  // Re-enter the empty hero with the collapsed preference persisted, then
+  // deliver the first item. This is the path that used to show a 12px bar.
+  await page.evaluate(`localStorage.setItem(${JSON.stringify(COLLAPSED_KEY)}, "1")`);
+  await page.goto(emptyUrl);
+  await raf2(page);
+  const heroEmptyPref = await heroFacts(page);
+  await page.evaluate("window.__samHarness.setItems([window.__samHarness.transitionItem])");
+  await page.waitFor("document.querySelectorAll('[data-sam-panel]').length === 1", { label: "pref-collapsed panel after first item" });
+  await raf2(page);
+  const heroRestoredCollapsed = await heroFacts(page);
+  check(
+    "empty.hero.collapsedPref.restores42",
+    "a persisted collapsed preference still yields a full 42px pill when the first item arrives in the hero",
+    heroEmptyPref.phase === "hero" && heroEmptyPref.panelCount === 0 && heroEmptyPref.rootChildren === 0
+      && heroEmptyPref.rootDisplay === "none" && heroEmptyPref.root.height === 0
+      && Math.abs(heroEmptyPref.card.y - heroEmpty.card.y) <= 0.5
+      && heroRestoredCollapsed.panelCount === 1 && heroRestoredCollapsed.rows === 1
+      && Boolean(heroRestoredCollapsed.panelClass && heroRestoredCollapsed.panelClass.includes("is-collapsed"))
+      && heroRestoredCollapsed.panel && Math.abs(heroRestoredCollapsed.panel.height - 42) <= 0.5
+      && Math.abs(heroRestoredCollapsed.panel.bottom - heroFirst.panel.bottom) <= 0.5
+      && heroRestoredCollapsed.bodyDisplay === "none" && heroRestoredCollapsed.panelFlexShrink === "0"
+      && Math.abs(heroRestoredCollapsed.card.y - heroEmpty.card.y) <= 0.5
+      && heroRestoredCollapsed.overlap <= 0 && heroRestoredCollapsed.errors.length === 0,
+    { emptyPref: heroEmptyPref, firstCollapsed: heroRestoredCollapsed },
+  );
+
+  await page.evaluate(`document.querySelector('[data-sam-panel-collapse]').click()`);
+  await sleep(260);
+  await raf2(page);
+  const heroReopened = await heroFacts(page);
+  check(
+    "empty.hero.reopen",
+    "expanding after the persisted-collapse restore returns to the automatic full height",
+    heroReopened.panel && Math.abs(heroReopened.panel.height - heroFirst.panel.height) <= 1
+      && heroReopened.bodyDisplay !== "none" && heroReopened.storage === null
+      && heroReopened.overlap <= 0 && heroReopened.errors.length === 0,
+    { expectedHeight: heroFirst.panel.height, ...heroReopened },
+  );
+  record.emptyTransition = { heroEmpty, heroFirst, heroCollapsed, heroEmptyPref, heroRestoredCollapsed, heroReopened };
+  await page.evaluate("localStorage.removeItem('superagent-mode:sam-panel-collapsed.v1')");
 
   const final = await measure(page);
   check("errors.final", "no console or harness errors after all interactions", cleanErrors(page, final).length === 0, cleanErrors(page, final));

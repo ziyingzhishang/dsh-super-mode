@@ -26,7 +26,7 @@
 
 ![超级智能体模式组件架构图：DSH 宿主 preset、注册四个治理工具的 core 子插件、本地账本，以及可验收的 SAM 工作项面板](docs/architecture.zh-CN.svg)
 
-bundle 用 patch 插入两个 preset：`superagent-mode` 是手动选择的模式，`superagent-worker` 是它的派工执行器。两者都挂载同一个 `superagent-mode-core` 子插件；它注册四个治理工具并注入《工作手册》。两个 preset 都不再挂载 `dsh-tool-todo`。patch 还把包根激活为一个刻意无行为的 Host 插件：DSH 只扫描活动包根 Loader 条目的 `dsh.client` 元数据，这个条目让 Web 客户端能加载 `client.js`。账本是本地 JSON 文件；Web 客户端增加一个面板，验收动作调用宿主 `/sam-review` 命令。本包不注册 HTTP 路由。`bash`、`read` / `write`、`subagent` 等宿主工具仍是另一层工具面。可选 peer `@resido/dsh` 不属于这条循环。
+bundle 用 patch 插入两个 preset：`superagent-mode` 是手动选择的模式，`superagent-worker` 是它的派工执行器。两者都挂载同一个 `superagent-mode-core` 子插件；它注册四个治理工具并注入《工作手册》。两个 preset 也都挂载 `@deepseek-ai/dsh-tool-todo`，让原生任务清单规划本轮工作，并与持久的 `workitem` 账本并存；两者都为它开启 `reminder: { enabled: true, intervalSteps: 8 }`，清单连续 8 个助手步未刷新就会在下一步前收到 `todo-reminder`。patch 还把包根激活为一个刻意无行为的 Host 插件：DSH 只扫描活动包根 Loader 条目的 `dsh.client` 元数据，这个条目让 Web 客户端能加载 `client.js`。账本是本地 JSON 文件；Web 客户端增加一个面板，验收动作调用宿主 `/sam-review` 命令。本包不注册 HTTP 路由。`bash`、`read` / `write`、`subagent` 等宿主工具仍是另一层工具面。可选 peer `@resido/dsh` 不属于这条循环。
 
 ## 一个循环，五步
 
@@ -46,17 +46,21 @@ bundle 用 patch 插入两个 preset：`superagent-mode` 是手动选择的模�
 
 ## SAM 工作项是任务面
 
-两个 superagent preset 都已移除 `@deepseek-ai/dsh-tool-todo`。不再有并行的 `todo_write` 清单：任务对象是 `workitem`，它的会话投影替代这些 preset 里的原生 Todo 卡片。宿主功能仍留给挂载它的其他 preset；本包不会从宿主全局删除。
+两个 superagent preset 都挂载 `@deepseek-ai/dsh-tool-todo`，原生 Todo 与 `workitem` 并存。两者分层不同：Todo 清单规划当前这一轮，工作项是会话的持久交付面。两者均启用原生提醒（`reminder.enabled: true`、`intervalSteps: 8`，`maxReminderChars` 默认 16384）：最新清单仍有未完成项，且自上次 Todo 写入或提醒送达起已过 8 个助手步时，下一步开始前注入一条 `todo-reminder`；任意 Todo 写入或提醒送达重置计数，清空或全部完成即解除。手册第 8 条要求每个里程碑后立即整表刷新，收到提醒先对账，清单无用时以 `todos: []` 清空。清单条目不会被镜像为工单，勾选 Todo 完成也不构成 `workitem done` 或验收的证据。
 
 面板渲染当前会话的 `samWorkitems` 投影，输入是会话事件日志，不是直接读 `workitems.json`：匹配的 `workitem` 工具调用与结果提供本会话工单；跨会话的成功修改由宿主插件记录 `plugin:super-mode/sam-workitem` 追加进 owner 会话。只显示 `sessionId` 等于 owner 会话的工单；尚未完成的调用只留在内部状态，不会进入视图。
 
-展开工单可看进度、证据快照、独立验收（若有）和模型的结构化自报。这些层保持分离：宿主观测证据只证明它实际检查过的内容（例如文件存在性、SHA-256 是否匹配）；未经人复核，`workitem done` 仍只表示「交来待验收」且为 `unverified`。
+展开工单可看进度、证据快照、独立验收（若有）和模型的结构化自报。这些层保持分离：宿主观测证据只证明它实际检查过的内容（例如文件存在性、SHA-256 是否匹配）；未经人复核，`workitem done` 仍只表示「交来待验收」且为 `unverified`。证据徽章始终指明观测状态：有快照时为「证据已核对 N 项」，宿主未留下快照时为「尚无证据快照」，旧记录为「旧记录不可验收」。这些徽章都不是验收结论；已提交的工单在没有独立裁决前保持「待人工验收」。只有已有核对快照时才显示解释性注释。
 
-符合条件且为 `done` 的工单，展开后填写验收意见（选填）并选 **通过** 或 **不通过**。意见可以留空：直接提交仍会记录裁决，归档视图会显示未填写验收意见。面板调用 `remote.commands.execute(sessionId, '/sam-review <id> <verdict> <revision> [note]')`。宿主命令写入带 `by:"local-user"` 与宿主提供 `commandId` 的验收记录，再刷新会话投影。没有 commandId 或命令被拒时，记录不变，面板会在原处显示错误。裁决绑定 revision，之后若有变化就显示 `stale-acceptance`。这是人工宿主通路，不是 agent 工具。刷新或重开会话后账本仍是权威来源，仍需通过工具读取。
+符合条件且为 `done` 的工单，展开后填写验收意见（选填）并选 **接受** 或 **退回修改**。意见可以留空：直接提交仍会记录裁决，归档视图会显示未填写验收意见。面板调用 `remote.commands.execute(sessionId, '/sam-review <id> <verdict> <revision> [note]')`。宿主命令写入带 `by:"local-user"` 与宿主提供 `commandId` 的验收记录，再刷新会话投影。没有 commandId 或命令被拒时，记录不变，面板会在原处显示错误。裁决绑定 revision，之后若有变化就显示 `stale-acceptance`。这是人工宿主通路，不是 agent 工具。刷新或重开会话后账本仍是权威来源，仍需通过工具读取。
+
+## 自动验收影子复核（Phase 1，实验、默认关闭）
+
+Phase 1 只做影子观察：在 root 会话 `workitem open` 显式绑定 `autoAccept:{policyId}` 后，`done` 会按宿主策略采集只读材料、运行机械 checks，并异步启动无工具的 `superagent-reviewer` 做结构化复核。结果只写入 `${stateDir}/auto-accept-shadow/` 的 0600 独立日志，**从不写人工验收、`reviews`、投影或 UI**；`done` 仍是「待人工验收」。默认 `policies:{}` 什么都不启用，仅建议在可信仓库试用。策略文件、绑定条件、失败关闭路径与升级注意事项见[技术参考](docs/reference.zh-CN.md#自动验收影子复核phase-1-实验默认关闭)。
 
 ## 看一眼
 
-下面是**合成数据的示意渲染**，不是真实账号截图。`mode_status` 的中文效果如下；[英文版](docs/effect-mode-status.en.png)使用同一布局。
+下面是**合成数据的示意渲染**，不是真实账号截图。`mode_status` 的中文效果如下；[英文版](docs/effect-mode-status.en.png)使用同一布局。中英两图都直接渲染真实 `renderSnapshot()` 产生的文本，可用 `node tools/render-mode-status.mjs` 重建；图片高度由 CDP 实测 DOM 的 `scrollHeight` 决定。
 
 ![mode_status 中文健康度摘要](docs/effect-mode-status.zh-CN.png)
 
@@ -66,11 +70,13 @@ bundle 用 patch 插入两个 preset：`superagent-mode` 是手动选择的模�
 
 面板由会话投影驱动，不读 `workitems.json`。展开后把宿主观测证据、agent 自报与独立验收分开，并为符合条件的 `done` 工单显示验收表单。合成数据：[中文](docs/effect-workitem-dock.zh-CN.png) · [English](docs/effect-workitem-dock.en.png)。
 
-面板的宽度与中心跟随输入区 composer 卡片。顶部拖拽柄可调高度（也支持方向键；双击回到内容自适应），所选高度跨刷新保存，最大为会话滚动区高度的一半。展开记录会锁定面板顶边，把新增内容放进面板自己的滚动区；全部收起后解除顶边锁定，恢复展开前的有效高度（未手动设高时即内容自适应）。已验收与旧记录按组归档为 34px 紧凑行，旧记录的「不可验收」说明只在展开后出现。「进行中」的状态图标默认旋转，系统开启“减弱动态效果”时静止。
+面板的宽度与中心跟随输入区 composer 卡片。顶部拖拽柄可调高度（也支持方向键；双击回到内容自适应），所选高度跨刷新保存，最大为会话滚动区高度的一半。展开记录会锁定面板顶边，把新增内容放进面板自己的滚动区；全部收起后解除顶边锁定，恢复展开前的有效高度（未手动设高时即内容自适应）。已验收与旧记录按组归档为 34px 紧凑行。旧记录行始终显示「旧记录不可验收」徽章，说明文字与空证据快照只在展开后出现。「进行中」的状态图标默认旋转，系统开启“减弱动态效果”时静止。
+
+「进行中」或「已阻塞」的记录展开后提供**手动结束**。它通过宿主命令服务提交 `/sam-end <工单 id> [原因]`，以 `endedBy: "local-user"` 和宿主提供的命令 ID 写入终态 `cancelled`。它不像 `done` 那样需要 agent 先给出当前 revision，也不会生成验收或计为完成。点击后立即生效；若会话投影未能刷新，面板会明确提示，账本仍是权威记录。对已处于终态的工单再次结束不会改动数据。对齐观察根位于 composer 的审批 fallback 包装层之上，等待审批时该包装层被隐藏，不会让面板停在旧宽度。
 
 面板跟随宿主主题：默认使用亮色方案，宿主设置 `body[data-ds-dark-theme]` 时，面板、展开详情、验收表单与折叠后的标题行一起切换到对应的暗色方案。标题行的折叠按钮把面板收成单行 42px，保留标题、在宽度允许时显示计数，并提供展开按钮。折叠行的下边沿与展开态的面板下边沿保持同一位置：底部锚定的 composer 吸收减少的高度，折叠行随之下移，因此不会遮挡输入框。折叠态隐藏主体、拖拽柄与反馈条。折叠偏好以 `superagent-mode:sam-panel-collapsed.v1` 跨刷新保存；同一次挂载内折叠再展开会保留已展开的记录与钉住的顶边高度，而刷新后重新展开会清除偏好并回到内容自适应高度。620px 及以下宽度不显示折叠行的计数。
 
-合成数据的 CDP 审计保留了 64 项动态检查，覆盖两套计算后的调色板、对比度、六档宽度下的折叠底边几何和跨刷新状态；见 [ui-workitem-dock-report.json](docs/ui-workitem-dock-report.json)。
+合成数据的 CDP 审计保留了 80 项动态检查，覆盖两套计算后的调色板、对比度、六档宽度下的折叠底边几何、跨刷新状态、冷启动 settling 阶段结束后的重新对齐、审批接管时的隐藏/归还/重连序列，以及三种证据徽章状态与按条件出现的解释注释；见 [ui-workitem-dock-report.json](docs/ui-workitem-dock-report.json)。
 
 ![展开的 SAM 工作项面板，显示证据、自报与验收表单](docs/effect-workitem-dock.zh-CN.png)
 
@@ -78,14 +84,14 @@ bundle 用 patch 插入两个 preset：`superagent-mode` 是手动选择的模�
 
 ## 安装
 
-从 npm 安装 `@ziyingzhishang/dsh-super-mode@1.0.2` 到 desktop profile。
+从 npm 安装 `@ziyingzhishang/dsh-super-mode@1.1.0` 到 desktop profile。
 
 1. 在 `~/.dsh/profiles/desktop/package.json` 里加入依赖并登记 bundle。保留 profile 原有的其他字段：
 
    ```jsonc
    {
      "dependencies": {
-       "@ziyingzhishang/dsh-super-mode": "^1.0.2"
+       "@ziyingzhishang/dsh-super-mode": "^1.1.0"
      },
      "dsh": {
        "profile": {
@@ -126,7 +132,7 @@ bundle 用 patch 插入两个 preset：`superagent-mode` 是手动选择的模�
 - 评审基线：**1 个用户、2 个 cwd、约 14.6 天磨合期、92/291 条 WI 留存、done:failed = 87:0**。这不是大样本效果证据。
 - 只推荐给跨多次续跑、多步骤、有依赖和验收边的长任务。**短任务、只读任务、一次性任务是净开销**，不要为了用它而用它。
 - `attention` 是 **human-action attention（待人关注项）**，与 Resido 的上下文 attention budget 不是同一个对象。
-- SAM 的 workitem 不吞并 DSH todo / team task / board task；v1.0.2 不做统一账本，也不做自动镜像。
+- SAM 的 workitem 不吞并 DSH todo / team task / board task；v1.1.0 不做统一账本，也不做自动镜像。
 - 不支持「大范围适用」「多用户」「团队权限」「合规审计」「防篡改」的宣传。`verified:false` 的意思是本机没有宿主证明。
 
 ## 校验与开发

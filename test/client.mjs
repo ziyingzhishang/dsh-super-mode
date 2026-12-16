@@ -9,6 +9,7 @@
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 import { parseAcceptanceInput } from "../core/acceptance-command.js";
+import { parseEndInput } from "../core/end-command.js";
 
 const priorWindow = globalThis.window;
 let specification;
@@ -91,6 +92,7 @@ function buttonLabels(tree) {
 function makeHookRenderer(props) {
   const values = [];
   let cursor = 0;
+  let expectedHooks = null;
   React.useState = (initial) => {
     const index = cursor++;
     if (!(index in values)) values[index] = typeof initial === "function" ? initial() : initial;
@@ -102,7 +104,12 @@ function makeHookRenderer(props) {
     render() {
       cursor = 0;
       const resolved = typeof props === "function" ? props() : props;
-      return client.SamWorkitemDock(resolved);
+      const tree = client.SamWorkitemDock(resolved);
+      // A branch that skips hooks renders fine once and then corrupts the
+      // host's hook list on the next projection update (the 0 -> 1 path).
+      if (expectedHooks === null) expectedHooks = cursor;
+      else assert.equal(cursor, expectedHooks, "every render must call the same number of hooks");
+      return tree;
     },
   };
 }
@@ -217,6 +224,15 @@ const failed = makeItem({
   verification: undefined,
   acceptance: null,
 });
+const cancelled = makeItem({
+  id: "WI-109",
+  title: "已手动结束的任务",
+  status: "cancelled",
+  reason: "用户手动结束",
+  result: null,
+  verification: undefined,
+  acceptance: null,
+});
 const stale = makeItem({
   id: "WI-108",
   title: "验收后又有改动",
@@ -251,6 +267,7 @@ assert.equal(client.workitemBucket(legacy), "legacy");
 assert.equal(client.workitemBucket(blocked), "blocked");
 assert.equal(client.workitemBucket(working), "working");
 assert.equal(client.workitemBucket(failed), "failed");
+assert.equal(client.workitemBucket(cancelled), "cancelled", "a cancelled item never counts as done, failed, or working");
 assert.equal(client.workitemBucket({ ...pending, verification: undefined, acceptance: { verdict: "accepted" } }), "accepted");
 assert.equal(client.workitemBucket({ ...pending, verification: undefined, acceptance: { verdict: "rejected" } }), "rejected");
 assert.equal(client.workitemBucket({ ...legacy, acceptance: { verdict: "accepted" } }), "legacy",
@@ -270,11 +287,32 @@ assert.equal(client.workitemBucket({ ...pending, status: "assigned" }), "working
 
 {
   const state = dockState([accepted, pending]);
-  assert.equal(client.dockSummary(state, t), "1 待验收 · 1 已验收");
-  assert.equal(client.dockSummary({ ...state, items: [pending], pending: ["call-1", "call-2"] }, t), "1 待验收");
+  assert.equal(client.dockSummary(state, t), "1 待人工验收 · 1 验收通过");
+  assert.equal(client.dockSummary({ ...state, items: [pending], pending: ["call-1", "call-2"] }, t), "1 待人工验收");
   assert.equal(client.dockSummary({ ...state, items: [] }, t), zh["panel.count"].replace("{count}", "0"));
 }
 console.log("ok: buckets classify acceptance truthfully; ordering and summary ignore pending calls");
+
+{
+  // WI-314: an empty projection must leave no dock (and no reserved height),
+  // then the first real work item must bring the full panel back in the same
+  // mounted instance, through the same hook order.
+  let items = [];
+  const runtime = makeHookRenderer(() => ({
+    t,
+    useProjection: () => ({ ...dockState(items), pending: ["call-1"] }),
+  }));
+  assert.equal(runtime.render(), null, "zero work items (even with pending calls) render no panel at all");
+  items = [pending];
+  const one = runtime.render();
+  assert.ok(findAttr(one, "data-sam-panel"), "the panel appears when the first work item arrives");
+  assert.equal(findAllAttr(one, "data-sam-workitem").length, 1, "the first work item is rendered");
+  items = [];
+  assert.equal(runtime.render(), null, "returning to zero work items removes the dock again");
+  items = [pending];
+  assert.ok(findAttr(runtime.render(), "data-sam-panel"), "the dock can return after an empty projection");
+}
+console.log("ok: zero items render no dock; the first item restores it without breaking hook order");
 
 // ---------------------------------------------------------------------------
 // Grouping and count rendering: accepted, legacy and active never mix
@@ -299,31 +337,30 @@ console.log("ok: buckets classify acceptance truthfully; ordering and summary ig
   assert.equal(acceptedGroup.props.open, false, "accepted records start collapsed");
 
   const count = (key) => compact(findAttr(view, "data-sam-count", key));
-  assert.equal(count("review"), "2 待验收");
+  assert.equal(count("review"), "2 待人工验收");
   assert.equal(count("rejected"), "1 已退回");
   assert.equal(count("blocked"), "1 受阻");
   assert.equal(count("failed"), "1 失败");
   assert.equal(count("working"), "1 进行中");
-  assert.equal(count("legacy"), "1 旧记录");
-  assert.equal(count("accepted"), "1 已验收");
+  assert.equal(count("legacy"), "1 旧记录不可验收");
+  assert.equal(count("accepted"), "1 验收通过");
 
   const pendingRow = findAttr(view, "data-sam-workitem", "WI-101");
   const staleRow = findAttr(view, "data-sam-workitem", "WI-108");
-  assert.ok(compact(pendingRow).includes("待验收"));
+  assert.ok(compact(pendingRow).includes("待人工验收"));
   assert.ok(compact(staleRow).includes("需复验"), "a stale acceptance is explicitly labelled as needing re-review");
   assert.ok(compact(findAttr(view, "data-sam-workitem", "WI-103")).includes("已退回"));
   assert.ok(compact(findAttr(view, "data-sam-workitem", "WI-105")).includes("受阻"));
   assert.ok(compact(findAttr(view, "data-sam-workitem", "WI-107")).includes("失败"));
   assert.ok(compact(findAttr(view, "data-sam-workitem", "WI-106")).includes("进行中"));
-  assert.ok(compact(legacyGroup).includes("旧记录"));
-  assert.ok(compact(acceptedGroup).includes("已验收"));
-  assert.ok(compact(legacyGroup).includes("旧记录 · 未验证"));
+  assert.ok(compact(legacyGroup).includes("旧记录不可验收"));
+  assert.ok(compact(acceptedGroup).includes("验收通过"));
+  assert.ok(compact(legacyGroup).includes("旧记录不可验收"));
   assert.ok(findAttr(legacyGroup, "data-sam-toggle", "WI-104").props.className.includes("is-compact"),
     "legacy record rows use the compact 34px style");
   assert.ok(findAttr(acceptedGroup, "data-sam-toggle", "WI-102").props.className.includes("is-compact"),
     "accepted record rows use the compact 34px style");
   assert.ok(!compact(acceptedGroup).includes("说明一致"), "accepted notes stay out of the collapsed 34px row");
-  assert.ok(!compact(legacyGroup).includes("旧记录不可验收"), "the legacy explanation stays out of the collapsed 34px row");
   assert.equal(findAttr(legacyGroup, "data-sam-review-start"), undefined,
     "collapsed legacy rows expose no review action even in the rendered tree");
   assert.equal(findAttr(legacyGroup, "data-sam-review-verdict"), undefined);
@@ -346,7 +383,8 @@ console.log("ok: buckets classify acceptance truthfully; ordering and summary ig
   legacyView = runtime2.render();
   const openedLegacy = findAttr(legacyView, "data-sam-group", "legacy");
   assert.equal(openedLegacy.props.open, true);
-  assert.ok(!compact(openedLegacy).includes("旧记录不可验收"), "the legacy explanation stays hidden in the collapsed row even after the group opens");
+  assert.equal(findAttr(openedLegacy, "data-sam-evidence"), undefined,
+    "evidence detail stays out of a collapsed row even after its group opens");
   assert.equal(findAttr(openedLegacy, "data-sam-review-start"), undefined, "opened legacy records still cannot be accepted");
   assert.equal(findAttr(openedLegacy, "data-sam-review-verdict"), undefined);
   const legacyToggle = findAttr(legacyView, "data-sam-toggle", "WI-104");
@@ -354,7 +392,13 @@ console.log("ok: buckets classify acceptance truthfully; ordering and summary ig
   legacyToggle.props.onClick();
   legacyView = runtime2.render();
   const openedLegacyItem = findAttr(legacyView, "data-sam-workitem", "WI-104");
-  assert.ok(compact(openedLegacyItem).includes("旧记录不可验收"), "legacy explanation appears only after expanding the record");
+  assert.ok(compact(openedLegacyItem).includes("旧记录不可验收"), "legacy status stays visible in the expanded record");
+  assert.ok(compact(openedLegacyItem).includes("尚无证据快照"),
+    "an expanded legacy record without host evidence gets the explicit no-snapshot badge");
+  assert.equal(findAttr(openedLegacyItem, "data-sam-evidence", "empty") !== undefined, true,
+    "the legacy evidence section is marked as empty for UI audits");
+  assert.equal(findAttr(openedLegacyItem, "data-sam-evidence-note"), undefined,
+    "an empty snapshot never claims that host-checked evidence exists");
   assert.equal(findAttr(legacyView, "data-sam-toggle", "WI-104").props["aria-expanded"], true);
 
   const runtime3 = makeHookRenderer({ useProjection: () => state, t });
@@ -472,8 +516,82 @@ console.log("ok: collapse toggles a single accessible control and survives reloa
   assert.ok(compact(artifactButtons[1]).includes("example.com/report"));
   assert.ok(compact(article).includes("command"), "non-openable command evidence is still visible for audit");
   assert.ok(compact(article).includes("abc1234"), "commit references stay visible");
+  assert.ok(compact(article).includes("尚无证据快照"),
+    "a submitted record without a host evidence snapshot says so explicitly");
+  assert.equal(findAttr(article, "data-sam-evidence", "empty") !== undefined, true);
+  assert.equal(findAttr(article, "data-sam-evidence-note"), undefined,
+    "an empty snapshot omits the checked-evidence footnote");
+  const pendingSections = collect(article)
+    .filter((node) => node.props && node.props.className === "section-label")
+    .map(compact);
+  assert.deepEqual(pendingSections.map((label) => label.slice(0, 2)), ["01", "02", "03", "04", "05", "06", "07"],
+    "the evidence section follows the real self-report and progress section counts");
 }
 console.log("ok: expanded detail renders the real result, progress, checks, limits, references, artifacts and audit");
+
+// ---------------------------------------------------------------------------
+// Evidence snapshot badge: host-checked rows use dynamic numbering and never
+// impersonate acceptance; working records have no submitted evidence section.
+// ---------------------------------------------------------------------------
+
+{
+  const evidenceItem = makeItem({
+    id: "WI-110",
+    title: "带宿主观测证据的工单",
+    result: {
+      summary: "证据可核对。",
+      artifacts: [
+        { kind: "file", path: "docs/evidence.md", sha256: "a".repeat(64) },
+        { kind: "url", url: "https://example.com/report" },
+      ],
+      checks: [],
+      limitations: [],
+    },
+    verification: {
+      state: "unverified",
+      checkedAt: "2026-12-15T15:00:00.000Z",
+      evidence: [
+        { index: 0, kind: "file", ref: "docs/evidence.md", path: "/work/demo/docs/evidence.md", exists: true, sha256: "a".repeat(64), hashMatches: true },
+        { index: 1, kind: "url", ref: "https://example.com/report", exists: null },
+      ],
+    },
+  });
+  const runtime = makeHookRenderer({ useProjection: () => dockState([evidenceItem]), t });
+  let view = runtime.render();
+  findAttr(view, "data-sam-toggle", "WI-110").props.onClick();
+  view = runtime.render();
+  const article = findAttr(view, "data-sam-workitem", "WI-110");
+  assert.equal(findAttr(article, "data-sam-evidence", "checked") !== undefined, true);
+  assert.ok(compact(article).includes("证据已核对 2 项"), "the badge counts the host snapshot rows");
+  assert.ok(findAttr(article, "data-sam-evidence-note") !== undefined,
+    "the checked-evidence footnote appears only with a real snapshot");
+  assert.ok(compact(article).includes("不是验收结论"), "the badge is explicitly not an acceptance verdict");
+  assert.ok(compact(article).includes("两枚不同的徽章"), "checked evidence and acceptance are separate badges");
+  assert.ok(compact(article).includes("docs/evidence.md"));
+  assert.ok(compact(article).includes("存在"));
+  assert.ok(compact(article).includes("SHA-256 一致"));
+  assert.ok(compact(article).includes("example.com/report"));
+  const evidenceRows = findAllAttr(article, "data-sam-evidence-list");
+  assert.equal(evidenceRows.length, 1);
+  assert.equal(evidenceRows[0].props.children.length, 2);
+  const numbered = collect(article)
+    .filter((node) => node.props && node.props.className === "section-label")
+    .map(compact);
+  assert.deepEqual(numbered.map((label) => label.slice(0, 2)), ["01", "02", "03", "04"],
+    "summary, artifacts, progress and evidence receive consecutive numbers without a hard-coded 06 gap");
+  assert.ok(numbered[2].includes("最新进度"), "progress is numbered after the actual report sections");
+  assert.ok(numbered[3].includes("证据快照"), "evidence takes the next number after progress");
+
+  const workingRuntime = makeHookRenderer({ useProjection: () => dockState([working]), t });
+  let workingView = workingRuntime.render();
+  findAttr(workingView, "data-sam-toggle", "WI-106").props.onClick();
+  workingView = workingRuntime.render();
+  const workingArticle = findAttr(workingView, "data-sam-workitem", "WI-106");
+  assert.equal(findAttr(workingArticle, "data-sam-evidence"), undefined,
+    "working records never show a submitted-evidence section or badge");
+  assert.ok(!compact(workingArticle).includes("尚无证据快照"));
+}
+console.log("ok: evidence badge distinguishes host-checked snapshots, missing snapshots and acceptance; numbering is dynamic");
 
 // ---------------------------------------------------------------------------
 // Acceptance flow: optional note, accept, host-localised success, optimistic archive
@@ -544,7 +662,7 @@ console.log("ok: expanded detail renders the real result, progress, checks, limi
   assert.equal(archive.props.open, true, "the archive opens after this user's successful acceptance");
   assert.ok(!compact(archive).includes("说明与示例一致"), "the accepted row is compact until the record is expanded");
   assert.equal(compact(findAttr(view, "data-sam-count", "review")), undefined);
-  assert.equal(compact(findAttr(view, "data-sam-count", "accepted")), "1 已验收");
+  assert.equal(compact(findAttr(view, "data-sam-count", "accepted")), "1 验收通过");
   assert.ok(compact(view).includes(hostText), "host result text (including projection warning) is surfaced");
   assert.equal(findAttr(view, "data-sam-review-verdict"), undefined, "the review form closes after success");
   assert.equal(findAttr(view, "data-sam-review-note"), undefined);
@@ -673,6 +791,106 @@ console.log("ok: failed submissions retain the draft, keep the form open, and sh
   assert.equal(findAttr(view, "data-sam-review-verdict"), undefined);
 }
 console.log("ok: without a host submit seam the dock cannot start or fake an acceptance");
+
+// ---------------------------------------------------------------------------
+// Manual end: active items expose one honest action and settle into cancelled
+// ---------------------------------------------------------------------------
+
+{
+  const runtime = makeHookRenderer({ useProjection: () => dockState([cancelled]), t });
+  const view = runtime.render();
+  assert.equal(compact(findAttr(view, "data-sam-count", "cancelled")), "1 已结束");
+  assert.equal(findAttr(view, "data-sam-count", "working"), undefined);
+  const row = findAttr(view, "data-sam-workitem", "WI-109");
+  assert.ok(compact(row).includes("已手动结束"));
+  assert.ok(compact(row).includes("已手动结束的任务"));
+  assert.equal(findAttr(row, "data-sam-review-start"), undefined, "a cancelled item offers no acceptance start");
+  findAttr(view, "data-sam-toggle", "WI-109").props.onClick();
+  const opened = runtime.render();
+  const detail = findAttr(opened, "data-sam-workitem", "WI-109");
+  assert.ok(compact(detail).includes("结束原因：用户手动结束"));
+  assert.ok(compact(detail).includes(t("end.endedTitle")));
+  assert.ok(compact(detail).includes(t("end.endedHelp")));
+  assert.equal(findAttr(opened, "data-sam-end", "WI-109"), undefined);
+}
+
+{
+  const requests = [];
+  let settle;
+  const runtime = makeHookRenderer({
+    useProjection: () => dockState([working]),
+    t,
+    submitEnd(request) {
+      requests.push(request);
+      return new Promise((resolve) => { settle = resolve; });
+    },
+  });
+  let view = runtime.render();
+  assert.equal(findAttr(view, "data-sam-end", "WI-106"), undefined, "the end action stays inside the expanded item");
+  findAttr(view, "data-sam-toggle", "WI-106").props.onClick();
+  view = runtime.render();
+  const button = findAttr(view, "data-sam-end", "WI-106");
+  assert.ok(button, "an active working item exposes the manual end button");
+  assert.equal(compact(button), "手动结束");
+  assert.equal(Boolean(button.props.disabled), false);
+
+  const pending = button.props.onClick();
+  view = runtime.render();
+  assert.deepEqual(requests, [{ id: "WI-106", reason: "用户手动结束" }],
+    "the UI sends the id and default reason, never a stale revision");
+  const busy = findAttr(view, "data-sam-end", "WI-106");
+  assert.equal(busy.props.disabled, true, "a second click cannot race the same end request");
+  assert.equal(compact(busy), "正在结束…");
+
+  settle({ ok: true, text: "Manually ended WI-106 in the host." });
+  await pending;
+  view = runtime.render();
+  assert.equal(findAttr(view, "data-sam-end", "WI-106"), undefined, "the ended item no longer offers the action");
+  assert.equal(compact(findAttr(view, "data-sam-count", "working")), undefined, "the optimistic row left the working bucket");
+  assert.equal(compact(findAttr(view, "data-sam-count", "cancelled")), "1 已结束");
+  const endedRow = findAttr(view, "data-sam-workitem", "WI-106");
+  assert.ok(compact(endedRow).includes("已手动结束"));
+  assert.ok(compact(endedRow).includes("结束原因：用户手动结束"));
+  assert.ok(compact(endedRow).includes(t("end.endedTitle")));
+  assert.ok(compact(endedRow).includes(t("end.endedHelp")));
+  assert.equal(findAttr(endedRow, "data-sam-review-start"), undefined);
+  assert.ok(compact(view).includes("Manually ended WI-106 in the host."));
+}
+
+{
+  const runtime = makeHookRenderer({
+    useProjection: () => dockState([working]),
+    t,
+    submitEnd: async () => ({ ok: false, error: "Ledger is read-only" }),
+  });
+  let view = runtime.render();
+  findAttr(view, "data-sam-toggle", "WI-106").props.onClick();
+  view = runtime.render();
+  await findAttr(view, "data-sam-end", "WI-106").props.onClick();
+  view = runtime.render();
+  assert.equal(compact(findAttr(view, "data-sam-count", "working")), "1 进行中", "a failed end leaves the item active");
+  assert.equal(findAttr(view, "data-sam-count", "cancelled"), undefined);
+  assert.ok(compact(view).includes("结束失败：Ledger is read-only"));
+  const retry = findAttr(view, "data-sam-end", "WI-106");
+  assert.ok(retry);
+  assert.equal(Boolean(retry.props.disabled), false, "failure releases the button for a retry");
+  assert.equal(compact(retry), "手动结束");
+}
+
+{
+  const runtime = makeHookRenderer({ useProjection: () => dockState([working]), t });
+  let view = runtime.render();
+  findAttr(view, "data-sam-toggle", "WI-106").props.onClick();
+  view = runtime.render();
+  const button = findAttr(view, "data-sam-end", "WI-106");
+  assert.equal(button.props.disabled, true, "without a host end seam the end action is disabled");
+  assert.ok(compact(view).includes(t("end.noHost")));
+  await button.props.onClick();
+  view = runtime.render();
+  assert.ok(compact(view).includes(t("end.noHost")));
+  assert.ok(findAttr(view, "data-sam-workitem", "WI-106"), "the item is never locally ended without a host acknowledgement");
+}
+console.log("ok: manual end is available on active items, disables while busy, reconciles failures, and never fakes success");
 
 // ---------------------------------------------------------------------------
 // Artifact buttons call the injected opener; results and failures are visible
@@ -937,6 +1155,64 @@ console.log("ok: artifacts open in the right sidebar (files and URLs), with a wi
 console.log("ok: the client bridge submits a parseable sam-review line and propagates remote failures");
 
 // ---------------------------------------------------------------------------
+// The manual end bridge mirrors the command seam without a revision argument
+// ---------------------------------------------------------------------------
+
+{
+  const executed = [];
+  let nextResponse = {
+    ok: true,
+    value: { commandId: "cmd-end-8", result: { kind: "success", text: "Manually ended WI-42." } },
+  };
+  const submitEnd = client.createEndSubmitter(async (...args) => {
+    executed.push(args);
+    return nextResponse;
+  }, "owner-A");
+
+  assert.deepEqual(await submitEnd({ id: "WI-42", reason: " No longer needed " }), {
+    ok: true,
+    commandId: "cmd-end-8",
+    text: "Manually ended WI-42.",
+  });
+  assert.equal(executed[0][0], "owner-A");
+  assert.equal(executed[0][1], "/sam-end WI-42 No longer needed");
+  assert.deepEqual(executed[0][2], []);
+  assert.deepEqual(parseEndInput(executed[0][1].slice("/sam-end ".length)), { id: "WI-42", reason: "No longer needed" });
+
+  await submitEnd({ id: " WI-42 " });
+  assert.equal(executed[1][1], "/sam-end WI-42", "the optional reason is omitted and ids are trimmed");
+
+  const invalidId = await submitEnd({ id: "WI 42", reason: "Why" });
+  assert.equal(invalidId.ok, false);
+  assert.match(invalidId.error, /id must be non-empty/);
+  const invalidReason = await submitEnd({ id: "WI-42", reason: { text: "Why" } });
+  assert.equal(invalidReason.ok, false);
+  assert.match(invalidReason.error, /reason must be a string/);
+  assert.equal(executed.length, 2, "invalid requests never reach the host command bridge");
+
+  nextResponse = { ok: true, value: { commandId: "cmd-9", result: { kind: "error", text: "No such work item." } } };
+  const refused = await submitEnd({ id: "WI-404" });
+  assert.equal(refused.ok, false);
+  assert.match(refused.error, /No such work item/);
+
+  nextResponse = { ok: false, error: { code: "read-only", message: "Ledger is read-only" } };
+  const unavailable = await submitEnd({ id: "WI-42" });
+  assert.equal(unavailable.ok, false);
+  assert.match(unavailable.error, /Ledger is read-only/);
+
+  nextResponse = { ok: true, value: { result: { kind: "success", text: "Saved." } } };
+  const noCommand = await submitEnd({ id: "WI-42" });
+  assert.equal(noCommand.ok, false);
+  assert.match(noCommand.error, /no commandId/);
+
+  const thrown = client.createEndSubmitter(async () => { throw new Error("bridge closed"); }, "owner-A");
+  const dropped = await thrown({ id: "WI-42" });
+  assert.equal(dropped.ok, false);
+  assert.match(dropped.error, /bridge closed/);
+}
+console.log("ok: the end bridge submits /sam-end without a revision, validates its input, and surfaces host errors");
+
+// ---------------------------------------------------------------------------
 // apply(): optional sidebarRight injection, slot wiring, style installation
 // ---------------------------------------------------------------------------
 
@@ -998,13 +1274,19 @@ console.log("ok: the client bridge submits a parseable sam-review line and propa
 
     const props = registration.def.inject("session-A");
     assert.equal(typeof props.submitAcceptance, "function");
+    assert.equal(typeof props.submitEnd, "function");
     assert.equal(typeof props.openArtifact, "function");
 
     const submitResult = await props.submitAcceptance({
       id: "WI-101", verdict: "accepted", basedOnRevision: 3, note: "ok",
     });
     assert.equal(submitResult.ok, true);
-    assert.deepEqual(remoteCalls, [["session-A", "/sam-review WI-101 accepted 3 ok", []]]);
+    assert.deepEqual(remoteCalls[0], ["session-A", "/sam-review WI-101 accepted 3 ok", []]);
+
+    const endResult = await props.submitEnd({ id: "WI-101", reason: "No longer needed" });
+    assert.equal(endResult.ok, true);
+    assert.equal(endResult.commandId, "cmd-77");
+    assert.deepEqual(remoteCalls[1], ["session-A", "/sam-end WI-101 No longer needed", []]);
 
     const openResult = await props.openArtifact(pending, pending.result.artifacts[0]);
     assert.equal(openResult.ok, true);

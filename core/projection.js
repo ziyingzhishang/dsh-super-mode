@@ -19,7 +19,7 @@ export const SAM_WORKITEMS_STATE_VERSION = 2;
 // this record, which would silently leave a worker's mutation unprojected.
 export const SAM_WORKITEM_EVENT = "plugin:super-mode/sam-workitem";
 
-const WORKITEM_STATUSES = new Set(["open", "assigned", "working", "blocked", "done", "failed"]);
+const WORKITEM_STATUSES = new Set(["open", "assigned", "working", "blocked", "done", "failed", "cancelled"]);
 
 function invalid(message) {
   throw new TypeError(`samWorkitems projection: ${message}`);

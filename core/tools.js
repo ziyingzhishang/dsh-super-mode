@@ -113,7 +113,7 @@ export function buildTools(store, options = {}) {
           },
           sessionId: { type: "string", description: "关联会话 ID（缺省自动取调用会话或关联工单 sessionId）。" },
           cwd: { type: "string", description: "关联工作区绝对路径（缺省自动取调用会话 cwd）；done 必须有 cwd，拿不到就 blocked 并登记 help，不要编造。" },
-          status: { type: "string", enum: ["open", "assigned", "working", "blocked", "done", "failed"], description: "按状态过滤（list 可选）。" },
+          status: { type: "string", enum: ["open", "assigned", "working", "blocked", "done", "failed", "cancelled"], description: "按状态过滤（list 可选）。" },
           assignee: { type: "string", description: "执行者（assign 填写）。" },
           note: { type: "string", description: "进度记录：做了什么→接下来做什么（progress 填写）。" },
           result: {
@@ -154,6 +154,11 @@ export function buildTools(store, options = {}) {
           },
           reason: { type: "string", description: "失败原因（fail 必填；写入 reason 字段，不写入 result）。" },
           expectedRevision: { type: "integer", minimum: 0, description: "状态迁移必填：该工单当前 revision。不匹配时拒绝，不改数据。" },
+          autoAccept: {
+            type: "object", additionalProperties: false, required: ["policyId"],
+            description: "实验性影子自动验收绑定（open 可选）：只接受 {policyId}，由宿主校验策略、记录基线 HEAD 并在 done 后异步影子复核；Phase 1 永不写 acceptance，也不改变 done 状态。",
+            properties: { policyId: { type: "string", description: "stateDir/auto-accept.json 中启用的策略 id。" } },
+          },
         },
       },
       output: {
@@ -187,17 +192,33 @@ export function buildTools(store, options = {}) {
           switch (args.action) {
             case "open": {
               const scope = extractExecScope(args, exec);
+              let autoAccept;
+              if (args.autoAccept !== undefined) {
+                const coordinator = options.autoAcceptCoordinator;
+                if (!coordinator) throw new Error("本宿主未启用 autoAccept 影子复核");
+                const prepared = coordinator.prepareOpen(args.autoAccept, exec);
+                if (!prepared?.ok) throw new Error(prepared?.error ?? "autoAccept 绑定失败");
+                autoAccept = prepared.binding;
+              }
               return { ok: true, item: store.openWorkitem({
                 title: args.title, request: args.request, authorization: args.authorization,
-                sessionId: scope.sessionId, cwd: scope.cwd,
+                sessionId: scope.sessionId, cwd: scope.cwd, autoAccept,
               }) };
             }
             case "assign":
               return { ok: true, item: transition({ status: "assigned", assignee: args.assignee }) };
             case "progress":
               return { ok: true, item: transition({ status: "working", note: args.note }) };
-            case "done":
-              return { ok: true, item: transition({ status: "done", result: args.result, cwd: extractExecScope(args, exec).cwd }) };
+            case "done": {
+              const item = transition({ status: "done", result: args.result, cwd: extractExecScope(args, exec).cwd });
+              // Shadow review is deliberately fire-and-forget and never changes a
+              // done/failed result. Journal/host failures are isolated from the tool.
+              if (item?.autoAccept && options.autoAcceptCoordinator) {
+                try { options.autoAcceptCoordinator.onDone(item, { exec }); }
+                catch (error) { console.warn("superagent-mode: autoAccept shadow handoff failed: %s", String(error?.message ?? error)); }
+              }
+              return { ok: true, item };
+            }
             case "fail":
               return { ok: true, item: transition({ status: "failed", reason: args.reason }) };
             case "list": {
@@ -364,6 +385,22 @@ export function registerTools(ctx, store, options = {}) {
   return () => disposers.forEach((d) => { try { d(); } catch {} });
 }
 
+/** 兼容旧快照：没有 pendingReviewDone 时，用 unverifiedDone - legacyUnverifiedDone 推导。 */
+function qualityCounts(q) {
+  const n = (value) => Number.isFinite(value) ? Math.max(0, value) : 0;
+  const legacy = n(q?.legacyUnverifiedDone);
+  const pending = q && Number.isFinite(q.pendingReviewDone)
+    ? n(q.pendingReviewDone)
+    : Math.max(0, n(q?.unverifiedDone) - legacy);
+  return {
+    pending,
+    legacy,
+    accepted: n(q?.acceptedDone),
+    rejected: n(q?.rejectedDone),
+    stale: n(q?.staleAcceptanceDone),
+  };
+}
+
 /** 一屏摘要文本：计数 + 焦点行（≤ maxVisible），绝不 dump 全量数组。 */
 export function renderSnapshot(snap, locale = DEFAULT_LOCALE) {
   const w = snap?.workitems ?? {};
@@ -377,7 +414,8 @@ export function renderSnapshot(snap, locale = DEFAULT_LOCALE) {
     lines.push(`Work items ${w.total ?? 0}: in flight ${w.inFlight ?? 0} / open ${w.open ?? 0} / blocked ${w.blocked ?? 0} / terminal ${w.terminal ?? 0}`);
     if (w.quality) {
       const q = w.quality;
-      lines.push(`Quality: cwd covered ${q.cwdCovered ?? 0}/${q.total ?? 0} · assignee covered ${q.assigneeCovered ?? 0}/${q.total ?? 0} · done unverified ${q.unverifiedDone ?? 0} (legacy ${q.legacyUnverifiedDone ?? 0})`);
+      const c = qualityCounts(q);
+      lines.push(`Quality: awaiting human review ${c.pending} · accepted ${c.accepted} · rejected ${c.rejected} · stale acceptance ${c.stale} · legacy not verifiable ${c.legacy} | cwd covered ${q.cwdCovered ?? 0}/${q.total ?? 0} · assignee covered ${q.assigneeCovered ?? 0}/${q.total ?? 0}`);
     }
     lines.push(attentionHead(a, locale));
     lines.push(`Rules ${r.state ?? "?"}: ${r.count ?? 0} rule${r.count === 1 ? "" : "s"}${r.source ? ` (${r.source})` : ""}`);
@@ -400,7 +438,8 @@ export function renderSnapshot(snap, locale = DEFAULT_LOCALE) {
   lines.push(`工单 ${w.total ?? 0}：进行中 ${w.inFlight ?? 0} / 待开工 ${w.open ?? 0} / 阻塞 ${w.blocked ?? 0} / 已终态 ${w.terminal ?? 0}`);
   if (w.quality) {
     const q = w.quality;
-    lines.push(`质量：cwd 覆盖 ${q.cwdCovered ?? 0}/${q.total ?? 0} · assignee 覆盖 ${q.assigneeCovered ?? 0}/${q.total ?? 0} · done 未验收 ${q.unverifiedDone ?? 0}（旧记录 ${q.legacyUnverifiedDone ?? 0}）`);
+    const c = qualityCounts(q);
+    lines.push(`质量：待人工验收 ${c.pending} · 验收通过 ${c.accepted} · 已退回 ${c.rejected} · 待复验 ${c.stale} · 旧记录不可验收 ${c.legacy} ｜ cwd 覆盖 ${q.cwdCovered ?? 0}/${q.total ?? 0} · assignee 覆盖 ${q.assigneeCovered ?? 0}/${q.total ?? 0}`);
   }
   lines.push(attentionHead(a));
   lines.push(`规则 ${r.state ?? "?"}：${r.count ?? 0} 条${r.source ? `（${r.source}）` : ""}`);

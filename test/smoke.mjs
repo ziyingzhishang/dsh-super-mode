@@ -27,7 +27,7 @@ const tmp = () => mkdtempSync(path.join(os.tmpdir(), "sam-smoke-"));
 function testManifest() {
   const pkg = JSON.parse(read("package.json"));
   pkg.name === "@ziyingzhishang/dsh-super-mode" ? ok("package name") : fail(`package name ${pkg.name}`);
-  pkg.version === "1.0.2" ? ok("version 1.0.2") : fail(`version ${pkg.version}`);
+  pkg.version === "1.1.0" ? ok("version 1.1.0") : fail(`version ${pkg.version}`);
   pkg.dsh?.bundle?.patch === "./cordis.patch.yml" ? ok("dsh.bundle.patch") : fail("dsh.bundle.patch");
   pkg.exports?.["./core"] === "./core/index.js" ? ok("exports ./core") : fail("exports ./core");
   pkg.exports?.["./client"] === "./client.js" ? ok("exports ./client") : fail("exports ./client");
@@ -77,8 +77,13 @@ function testManifest() {
 
   const patch = read("cordis.patch.yml");
   const rows = patch.split("\n").filter((l) => !l.trim().startsWith("#")).join("\n");
-  !rows.includes("@deepseek-ai/dsh-tool-todo") && !rows.includes("todo_write")
-    ? ok("patch：两个 preset 已移除原生 Todo 工具") : fail("patch 仍含原生 Todo 工具");
+  (rows.match(/name: '@deepseek-ai\/dsh-tool-todo'/g) || []).length === 2
+    ? ok("patch：两个 preset 都恢复了原生 Todo 工具") : fail("patch 未在两个 preset 中恢复原生 Todo 工具");
+  const todoBlocks = rows.split(/\n(?=\s*- id: )/).filter((block) => /^\s*- id: tool-todo\s*$/m.test(block));
+  const reminderBlocks = todoBlocks.filter((block) => /\n\s+name: '@deepseek-ai\/dsh-tool-todo'\n\s+config:\n\s+allowParallelInProgress: true\n\s+reminder:\n\s+enabled: true\n\s+intervalSteps: 8\s*$/.test(block));
+  todoBlocks.length === 2 && reminderBlocks.length === 2
+    ? ok("patch：两个 preset 的 todo reminder 均开启（8 步）")
+    : fail(`patch：todo reminder 配置不符合预期（tool-todo ${todoBlocks.length} 块，合规 ${reminderBlocks.length} 块）`);
   patch.includes("superagent-mode-preset") ? ok("patch：模式 preset") : fail("patch 缺模式 preset");
   patch.includes("superagent-worker-preset") ? ok("patch：执行器 preset") : fail("patch 缺执行器 preset");
   (patch.match(/'@ziyingzhishang\/dsh-super-mode\/core'/g) || []).length === 2
@@ -669,6 +674,9 @@ async function testTools() {
 
   MODE_MANIFESTO.includes("进度可见") && MODE_MANIFESTO.includes("打扰分层") && MODE_MANIFESTO.includes("处理闭环")
     ? ok("模式手册：三大支柱") : fail("模式手册缺内容");
+  ["每个里程碑", "整表刷新", "连续 8 个助手步", "todo-reminder", "todos: []", "不得用 todo 的完成状态作为 workitem evidence"]
+    .every((s) => MODE_MANIFESTO.includes(s))
+    ? ok("模式手册：里程碑整表刷新 + reminder 对账（中）") : fail("模式手册缺里程碑刷新或 reminder 对账条款");
   let sectioned = 0;
   const pctx = {
     systemPrompt: {
@@ -833,6 +841,7 @@ function testReadOnlyGuard() {
     const attempts = {
       open: () => s.openWorkitem({ title: "x", request: "x", authorization: { basis: "explicit", quote: "x" } }),
       transition: () => s.transitionWorkitem(w2.id, { status: "assigned", assignee: "a" }),
+      end: () => s.endWorkitem(w2.id, { reason: "只读测试" }),
       acceptance: () => s.recordAcceptance(w.id, { verdict: "accepted", byType: "user", by: "用户", note: "核对", basedOnRevision: doneRev }),
       attention: () => s.addAttention({ kind: "help", question: "只读写关注" }),
       clear: () => s.clearAttention(at.id, { outcome: "decided", note: "已核对", by: "用户", source: "user-message", quote: "同意" }),
@@ -923,8 +932,8 @@ function testI18n() {
     }
   };
   walk(enTools, undefined);
-  paths.length === 38 && paths.every(([, text]) => !han.test(text))
-    ? ok(`i18n：38 条英文工具说明，无中文残留`) : fail(`i18n：英文工具说明 ${paths.filter(([, t]) => han.test(t)).length}/38 泄漏或数量 ${paths.length}`);
+  paths.length === 40 && paths.every(([, text]) => !han.test(text))
+    ? ok(`i18n：40 条英文工具说明，无中文残留`) : fail(`i18n：英文工具说明 ${paths.filter(([, t]) => han.test(t)).length}/40 泄漏或数量 ${paths.length}`);
   zhTools.rules_check.description.includes("准入建议") && zhTools.workitem.description.includes("工单记账")
     ? ok("i18n：默认 zh 工具说明不变") : fail("i18n：默认 zh 说明被改坏");
   zhTools.rules_check.description === buildTools({}, { locale: "zh" }).rules_check.description
@@ -957,6 +966,9 @@ function testI18n() {
     ? ok("i18n：英文模式手册已注入") : fail("i18n：英文模式手册");
   registerPrompt(pctx, { locale: "zh" })();
   captured?.text === MODE_MANIFESTO ? ok("i18n：中文模式手册不变") : fail("i18n：中文模式手册");
+  ["every milestone", "whole list", "8 assistant steps", "todo-reminder", "todos: []", "never cite todo completion as work-item evidence"]
+    .every((s) => MODE_MANIFESTO_EN.includes(s))
+    ? ok("i18n：英文手册含里程碑刷新与 reminder 对账") : fail("i18n：英文手册缺里程碑刷新或 reminder 对账条款");
   modeManifest("en-GB") === MODE_MANIFESTO_EN ? ok("i18n：手册 locale 变体") : fail("i18n：手册 locale 变体");
 }
 

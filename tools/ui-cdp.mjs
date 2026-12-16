@@ -153,7 +153,7 @@ export async function launchChrome() {
 // Minimal CDP connection
 // ---------------------------------------------------------------------------
 
-class CdpConnection {
+export class CdpConnection {
   constructor(socket) {
     this.socket = socket;
     this.nextId = 1;
@@ -256,7 +256,14 @@ function fixturesZh() {
         assignee: "lead",
         revision: 6,
         updatedAt: "2026-12-15T07:42:00.000Z",
-        verification: { state: "unverified", checkedAt: "2026-12-15T07:42:00.000Z" },
+        verification: {
+          state: "unverified",
+          checkedAt: "2026-12-15T07:42:00.000Z",
+          evidence: [
+            { index: 0, kind: "file", ref: "docs/guide.md", path: "/work/demo/docs/guide.md", exists: true, sha256: ARTIFACT_SHA, hashMatches: true },
+            { index: 1, kind: "url", ref: "https://example.com/export-guide", exists: null },
+          ],
+        },
         acceptance: null,
         progress: [
           { at: "2026-12-15T07:42:00.000Z", note: "复核 3 处引用，导出示例与说明对齐。" },
@@ -348,7 +355,14 @@ function fixturesEn() {
         assignee: "lead",
         revision: 6,
         updatedAt: "2026-12-15T07:42:00.000Z",
-        verification: { state: "unverified", checkedAt: "2026-12-15T07:42:00.000Z" },
+        verification: {
+          state: "unverified",
+          checkedAt: "2026-12-15T07:42:00.000Z",
+          evidence: [
+            { index: 0, kind: "file", ref: "docs/guide.en.md", path: "/work/demo/docs/guide.en.md", exists: true, sha256: ARTIFACT_SHA, hashMatches: true },
+            { index: 1, kind: "url", ref: "https://example.com/export-guide", exists: null },
+          ],
+        },
         acceptance: null,
         progress: [
           { at: "2026-12-15T07:42:00.000Z", note: "Cross-checked the three references; examples match the guide." },
@@ -566,6 +580,11 @@ const HOST_CSS = `
     box-sizing: border-box; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0;
     overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 0 20px;
   }
+  /* New sessions land in the hero phase: there is no transcript, and the
+     host centres the composer seat inside the scrollport. This is the layout
+     in which the zero-record state has to leave no gap. */
+  .host-app[data-phase="hero"] [data-conversation-scroll] { justify-content: center; overflow-y: auto; }
+  .host-app[data-phase="hero"] .host-chat { display: none; }
   .host-chat { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 720px; margin: 0 auto; padding: 24px 0 14px; }
   .host-msg {
     max-width: 84%; padding: 10px 14px; border-radius: 13px; border: 1px solid #e7dccb;
@@ -577,8 +596,13 @@ const HOST_CSS = `
     box-sizing: border-box; flex: 0 0 auto; position: sticky; bottom: 0; z-index: 2; margin-top: auto; padding: 8px 0 12px;
     background: linear-gradient(180deg, rgba(250,246,237,0) 0, #faf6ed 18px);
   }
+  .host-app[data-phase="settling"] [data-composer-seat] { visibility: hidden; }
   .composer-stack { display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: 100%; }
   #sam-root { display: block; width: 100%; min-width: 0; }
+  /* The real renderer wraps each slot entry in a display:contents anchor, so
+     an empty slot is not a flex item. Keep the synthetic block mount faithful:
+     with no rendered children it must not eat the composer stack's 8px gap. */
+  #sam-root:empty { display: none; }
   .host-composer-card {
     box-sizing: border-box; display: flex; align-items: center; gap: 10px;
     width: min(calc(100% - 16px), var(--host-composer-width, 720px)); height: 84px;
@@ -587,12 +611,18 @@ const HOST_CSS = `
   }
   .host-input { flex: 1 1 auto; color: #9a8b76; font-size: 13px; line-height: 1.5; text-align: left; }
   .host-send { flex: 0 0 32px; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #a45b3f; color: #fff; font-size: 13px; line-height: 1; }
+  .host-approval-takeover {
+    box-sizing: border-box; width: min(calc(100% - 16px), var(--host-composer-width, 720px));
+    margin-inline: auto; padding: 15px 18px; border: 1px solid #cfa98d; border-radius: 21px;
+    background: #fff5ea; color: #68462d; font-size: 13px; line-height: 1.6; text-align: left;
+  }
+  .host-approval-takeover[hidden] { display: none; }
   @media (max-width: 1000px) { .host-sidebar { display: none; } }
 `;
 
-function hostMarkup() {
+function hostMarkup({ hero = false } = {}) {
   return `
-  <div class="host-app">
+  <div class="host-app" data-phase="${hero ? "hero" : "active"}">
     <aside class="host-sidebar">
       <div class="host-brand"><span class="host-dot"></span><span>DeepSeek Harness</span></div>
       <div class="host-nav">
@@ -614,13 +644,16 @@ function hostMarkup() {
             <div class="host-msg"><span class="host-msg-label">SYNTHETIC TURN 3</span>宽度应对齐下方的会话输入框。</div>
           </div>
           <div data-composer-seat>
-            <div class="composer-stack">
-              <div id="sam-root"></div>
-              <div class="host-composer-card" data-composer-card>
-                <div class="host-input">给 DeepSeek Harness 发送消息…</div>
-                <div class="host-send" aria-hidden="true">↑</div>
+            <div data-chain-overlay-fallback="conversation.composer" style="display: contents">
+              <div class="composer-stack">
+                <div id="sam-root"></div>
+                <div class="host-composer-card" data-composer-card>
+                  <div class="host-input">给 DeepSeek Harness 发送消息…</div>
+                  <div class="host-send" aria-hidden="true">↑</div>
+                </div>
               </div>
             </div>
+            <div class="host-approval-takeover" data-host-approval hidden>等待用户确认：接管输入区时，面板必须保持隐藏并在归还后重新对齐。</div>
           </div>
         </div>
       </div>
@@ -692,16 +725,33 @@ function bootScript(lang, variant, fixture) {
       harness.submitAcceptance = function (payload) { harness.clicks.push({ type: "submit", payload }); return Promise.resolve({ ok: false, error: "layout harness: submit is disabled" }); };
       harness.openArtifact = function (item, artifact) { harness.clicks.push({ type: "artifact", item: item && item.id, artifact }); harness.lastArtifact = artifact; return Promise.resolve({ ok: true }); };
       const root = ReactDOM.createRoot(document.getElementById("sam-root"));
-      root.render(React.createElement(client.SamWorkitemDock, {
+      if (variant === "host-settling") document.querySelector(".host-app").setAttribute("data-phase", "settling");
+      const dockProps = {
         t: translator,
         useProjection: function () { return state; },
         submitAcceptance: harness.submitAcceptance,
         openArtifact: harness.openArtifact
-      }));
+      };
+      const renderDock = function () {
+        root.render(React.createElement(client.SamWorkitemDock, dockProps));
+      };
+      renderDock();
+      // The empty-state regression drives the real component from zero records
+      // to its first record in place, without reloading the host page.
+      harness.setItems = function (items) {
+        state.items = Array.isArray(items) ? items : [];
+        renderDock();
+      };
+      harness.transitionItem = window.__SAM_EMPTY_TRANSITION_ITEM__ || null;
       requestAnimationFrame(function () {
         requestAnimationFrame(function () {
           harness.ready = true;
           document.documentElement.setAttribute("data-sam-harness-ready", "true");
+          if (variant === "host-settling") {
+            setTimeout(function () {
+              document.querySelector(".host-app").setAttribute("data-phase", "active");
+            }, 1600);
+          }
         });
       });
     } catch (error) {
@@ -716,8 +766,9 @@ export function buildHarnessHtml({ lang = "zh", variant = "verify" } = {}) {
   const fixture = fixtureFor(lang);
   const copy = DOCS_COPY[lang];
   const isDocs = variant === "docs";
-  const isHost = variant === "host";
-  if (isHost) {
+  const isEmptyHost = variant === "host-empty";
+  const isHost = variant === "host" || variant === "host-settling" || isEmptyHost;
+  if (isHost && !isEmptyHost) {
     fixture.items.push({
       id: "WI-19",
       title: lang === "zh" ? "旧格式导入记录" : "Legacy imported record",
@@ -730,6 +781,8 @@ export function buildHarnessHtml({ lang = "zh", variant = "verify" } = {}) {
       result: null,
     });
   }
+  const transitionItem = isEmptyHost ? fixture.items[0] || null : null;
+  if (isEmptyHost) fixture.items = [];
   return `<!doctype html>
 <html lang="${copy.htmlLang}">
 <head>
@@ -739,12 +792,13 @@ export function buildHarnessHtml({ lang = "zh", variant = "verify" } = {}) {
 <style>${BASE_CSS}${isHost ? HOST_CSS : isDocs ? DOCS_CSS : VERIFY_CSS}</style>
 </head>
 <body>
-${isHost ? hostMarkup() : `<main class="${isDocs ? "docs" : "verify"}">
+${isHost ? hostMarkup({ hero: isEmptyHost }) : `<main class="${isDocs ? "docs" : "verify"}">
 ${isDocs ? docsMarkup(lang) : `<p class="hint">SAM work-item dock · synthetic fixture · ${lang} · harness viewport</p><div id="sam-root"></div>`}
 </main>
 `}
 <script>window.__ModuleLoader__ = { load: function (spec) { window.__samSpec = spec; } };</script>
 <script>window.__SAM_HARNESS_FIXTURE__ = ${JSON.stringify(fixture)};</script>
+${transitionItem ? `<script>window.__SAM_EMPTY_TRANSITION_ITEM__ = ${JSON.stringify(transitionItem)};</script>` : ""}
 <script src="/vendor/react.production.min.js"></script>
 <script src="/vendor/react-dom.production.min.js"></script>
 <script src="/client.js"></script>

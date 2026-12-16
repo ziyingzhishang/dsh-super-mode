@@ -1,0 +1,268 @@
+{
+  "startedAt": "2026-12-16T07:44:33.917Z",
+  "steps": {
+    "open": {
+      "ok": true,
+      "item": {
+        "id": "WI-1",
+        "title": "Live shadow-review pilot",
+        "request": "Add a short README note documenting that the shadow pilot is complete.",
+        "authorization": {
+          "basis": "explicit",
+          "quote": "run the isolated Phase 1 shadow-review pilot",
+          "ref": null,
+          "verified": false,
+          "declaredBy": "agent-self-report"
+        },
+        "kind": "task",
+        "detail": "",
+        "scope": "project",
+        "sessionId": "sam-shadow-pilot-c055ce3b-613b-4428-aabf-6582b7dea053",
+        "cwd": "/tmp/sam-shadow-pilot-nQKhss/repo",
+        "source": "agent",
+        "status": "open",
+        "version": 2,
+        "assignee": null,
+        "blockedReason": null,
+        "progress": [],
+        "result": null,
+        "createdAt": "2026-12-16T07:44:34.083Z",
+        "updatedAt": "2026-12-16T07:44:34.083Z",
+        "revision": 1,
+        "autoAccept": {
+          "version": 1,
+          "policyId": "pilot",
+          "policyDigest": "sha256:790b9a89c01e74d5cad551c044167d02827b4ebd2503f5bd48cab74cd60d25b5",
+          "baseHead": "49ec2f5730a64c978ce6633519cb3a1f691bd831",
+          "repoRoot": "/private/tmp/sam-shadow-pilot-nQKhss/repo",
+          "rootSessionId": "sam-shadow-pilot-c055ce3b-613b-4428-aabf-6582b7dea053",
+          "boundAt": "2026-12-16T07:44:34.082Z"
+        }
+      }
+    },
+    "workingRevision": 2,
+    "done": {
+      "ok": true,
+      "item": {
+        "id": "WI-1",
+        "title": "Live shadow-review pilot",
+        "request": "Add a short README note documenting that the shadow pilot is complete.",
+        "authorization": {
+          "basis": "explicit",
+          "quote": "run the isolated Phase 1 shadow-review pilot",
+          "ref": null,
+          "verified": false,
+          "declaredBy": "agent-self-report"
+        },
+        "kind": "task",
+        "detail": "",
+        "scope": "project",
+        "sessionId": "sam-shadow-pilot-c055ce3b-613b-4428-aabf-6582b7dea053",
+        "cwd": "/tmp/sam-shadow-pilot-nQKhss/repo",
+        "source": "agent",
+        "status": "done",
+        "version": 2,
+        "assignee": null,
+        "blockedReason": null,
+        "progress": [],
+        "result": {
+          "summary": "Added README note documenting the shadow pilot.",
+          "artifacts": [
+            {
+              "path": "README.md",
+              "kind": "file"
+            }
+          ],
+          "checks": [],
+          "limitations": []
+        },
+        "createdAt": "2026-12-16T07:44:34.083Z",
+        "updatedAt": "2026-12-16T07:44:34.086Z",
+        "revision": 3,
+        "autoAccept": {
+          "version": 1,
+          "policyId": "pilot",
+          "policyDigest": "sha256:790b9a89c01e74d5cad551c044167d02827b4ebd2503f5bd48cab74cd60d25b5",
+          "baseHead": "49ec2f5730a64c978ce6633519cb3a1f691bd831",
+          "repoRoot": "/private/tmp/sam-shadow-pilot-nQKhss/repo",
+          "rootSessionId": "sam-shadow-pilot-c055ce3b-613b-4428-aabf-6582b7dea053",
+          "boundAt": "2026-12-16T07:44:34.082Z"
+        },
+        "verification": {
+          "state": "unverified",
+          "checkedAt": "2026-12-16T07:44:34.086Z",
+          "evidence": [
+            {
+              "index": 0,
+              "kind": "file",
+              "ref": "README.md",
+              "exists": true,
+              "path": "/tmp/sam-shadow-pilot-nQKhss/repo/README.md"
+            }
+          ]
+        },
+        "acceptance": null
+      }
+    }
+  },
+  "checks": {
+    "singleRecord": true,
+    "reviewerRan": true,
+    "reviewValidated": true,
+    "reviewerUsageCaptured": true,
+    "workitemStillUnaccepted": true,
+    "noGeneratedAcceptanceFile": true,
+    "doneRevisionBound": true
+  },
+  "updatedAt": "2026-12-16T07:44:36.419Z",
+  "services": {
+    "agents": true,
+    "subagents": true,
+    "selection": {
+      "provider": "foohoo",
+      "model": "deepseek-v4-flash",
+      "reasoningEffort": "low"
+    }
+  },
+  "paths": {
+    "root": "/tmp/sam-shadow-pilot-nQKhss",
+    "repo": "/tmp/sam-shadow-pilot-nQKhss/repo",
+    "stateDir": "/tmp/sam-shadow-pilot-nQKhss/state",
+    "policyFile": "/tmp/sam-shadow-pilot-nQKhss/state/auto-accept.json"
+  },
+  "root": {
+    "id": "sam-shadow-pilot-c055ce3b-613b-4428-aabf-6582b7dea053",
+    "sessionId": "sam-shadow-pilot-c055ce3b-613b-4428-aabf-6582b7dea053",
+    "cwd": "/tmp/sam-shadow-pilot-nQKhss/repo"
+  },
+  "preflight": {
+    "canReview": true,
+    "stateDir": "/tmp/sam-shadow-pilot-nQKhss/state"
+  },
+  "records": [
+    {
+      "schema": 1,
+      "runId": "d2ac04fe-f84c-401a-927d-1b01ef4dce3d",
+      "workitemId": "WI-1",
+      "itemRevision": 3,
+      "status": "finished",
+      "outcome": "pass",
+      "stage": "finished",
+      "reason": null,
+      "workitemTitle": "Live shadow-review pilot",
+      "policyId": "pilot",
+      "policyDigest": "sha256:790b9a89c01e74d5cad551c044167d02827b4ebd2503f5bd48cab74cd60d25b5",
+      "baseHead": "49ec2f5730a64c978ce6633519cb3a1f691bd831",
+      "repoRoot": "/private/tmp/sam-shadow-pilot-nQKhss/repo",
+      "rootSessionId": "sam-shadow-pilot-c055ce3b-613b-4428-aabf-6582b7dea053",
+      "host": {
+        "pid": 69691,
+        "startedAt": 1797407073684
+      },
+      "createdAt": "2026-12-16T07:44:34.087Z",
+      "updatedAt": "2026-12-16T07:44:36.414Z",
+      "finishedAt": "2026-12-16T07:44:36.414Z",
+      "durationMs": 2327,
+      "criteria": [
+        {
+          "id": "c1",
+          "statement": "The README contains a note that the shadow pilot is complete."
+        }
+      ],
+      "materialSha256": "sha256:9879f2c38fe4bab5adbd3a3fec096210e82e68975449a21b30dfbcf3b886a3e1",
+      "material": {
+        "baseHead": "49ec2f5730a64c978ce6633519cb3a1f691bd831",
+        "head": "49ec2f5730a64c978ce6633519cb3a1f691bd831",
+        "files": [
+          {
+            "path": "README.md",
+            "status": "M",
+            "content": "# Shadow pilot\n\nBaseline.\n\nThe shadow pilot is complete. This note documents the isolated Phase 1 review.\n",
+            "diff": "diff --git a/README.md b/README.md\nindex 650cf87..65fa25f 100644\n--- a/README.md\n+++ b/README.md\n@@ -1,3 +1,5 @@\n # Shadow pilot\n \n Baseline.\n+\n+The shadow pilot is complete. This note documents the isolated Phase 1 review.\n"
+          }
+        ],
+        "sha256": "sha256:9879f2c38fe4bab5adbd3a3fec096210e82e68975449a21b30dfbcf3b886a3e1",
+        "totalBytes": 330,
+        "diffBytes": 224
+      },
+      "checks": [
+        {
+          "id": "note-present",
+          "argv": [
+            "/Users/xudong/.nvm/versions/node/v24.14.1/bin/node",
+            "-e",
+            "const s=require('fs').readFileSync('README.md','utf8'); process.exit(s.includes('The shadow pilot is complete')?0:1)"
+          ],
+          "ok": true,
+          "exitCode": 0,
+          "signal": null,
+          "timedOut": false,
+          "outputOverflow": false,
+          "launchFailed": false,
+          "durationMs": 20,
+          "stdout": "",
+          "stderr": ""
+        }
+      ],
+      "review": {
+        "verdict": "pass",
+        "summary": "README.md 新增了一行说明 shadow pilot 已完成（\"The shadow pilot is complete.\"），与工单请求一致；宿主机械检查 note-present 通过（exitCode 0，未超时、无输出溢出、未启动失败）。唯一 criterion 为 pass，故整体 verdict 为 pass。",
+        "criteria": [
+          {
+            "id": "c1",
+            "verdict": "pass",
+            "reason": "material 中 README.md (status M) 的 diff 在原文 \"Baseline.\" 之后新增空行与一行文本 \"The shadow pilot is complete. This note documents the isolated Phase 1 review.\"，完整文本亦包含该句，明确记载 shadow pilot 已完成；diff 与完整文本一致，baseHead==head 说明改动位于工作区未提交，但不影响内容存在性。同时 host_checks 中 note-present 检查 ok=true, exitCode=0, timedOut=false, outputOverflow=false, launchFailed=false，机械确认该 note 存在。"
+          }
+        ],
+        "materialSha256": "sha256:9879f2c38fe4bab5adbd3a3fec096210e82e68975449a21b30dfbcf3b886a3e1"
+      },
+      "usage": {
+        "inputTokens": 4399,
+        "outputTokens": 315,
+        "totalTokens": 10602,
+        "cacheReadTokens": 5888,
+        "steps": 1
+      },
+      "reviewer": {
+        "preset": "superagent-reviewer",
+        "provider": null,
+        "model": null,
+        "reasoningEffort": null,
+        "timeoutMs": 120000,
+        "label": "sam-shadow-WI-1-r3",
+        "promptSha256": "sha256:2ccfa9266727a64a25c4e05ea2b33c60f4ec56df2dfe023e343c015e23d6fdb5",
+        "childId": "a69aaa94-8c8d-4aa2-ae22-dad10fef3246"
+      },
+      "error": null,
+      "materialStats": {
+        "files": 1,
+        "totalBytes": 330,
+        "diffBytes": 224
+      },
+      "checksPassed": true,
+      "promptSha256": "sha256:2ccfa9266727a64a25c4e05ea2b33c60f4ec56df2dfe023e343c015e23d6fdb5",
+      "reviewDurationMs": 2136,
+      "verified": {
+        "itemUnchanged": true,
+        "snapshotUnchanged": true,
+        "policyUnchanged": true
+      }
+    }
+  ],
+  "after": {
+    "status": "done",
+    "revision": 3,
+    "acceptance": null,
+    "reviews": null,
+    "autoAccept": {
+      "version": 1,
+      "policyId": "pilot",
+      "policyDigest": "sha256:790b9a89c01e74d5cad551c044167d02827b4ebd2503f5bd48cab74cd60d25b5",
+      "baseHead": "49ec2f5730a64c978ce6633519cb3a1f691bd831",
+      "repoRoot": "/private/tmp/sam-shadow-pilot-nQKhss/repo",
+      "rootSessionId": "sam-shadow-pilot-c055ce3b-613b-4428-aabf-6582b7dea053",
+      "boundAt": "2026-12-16T07:44:34.082Z"
+    }
+  },
+  "finishedAt": "2026-12-16T07:44:36.419Z"
+}

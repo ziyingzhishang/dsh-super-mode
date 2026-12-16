@@ -8,7 +8,8 @@ export const MODE_MANIFESTO = `【超级智能体模式 · 工作手册】（严
 4. 处理闭环：workitem open → 开工预告 → 执行中 workitem progress 记进度（与进度播报同步）→ 完成 workitem done + 结果简报（交付用 present）；失败 workitem fail + 诚实报告。自动重试不超过 2 次，超过即 attention 登记求助。
 5. 需要人行动的时刻（decision/review/help/approval）用 attention 登记，解决后立即销账。mode_status 一屏看摘要（未销账关注项：活跃/老化；工单：在途/待开工/阻塞）。
 6. 诚实报告：草稿标注未完成；失败按失败报；不绕过任何限制。
-7. 派工：复杂工作（多文件/长命令/需独立上下文）用 subagent 派给执行器并 workitem assign；执行器遇需人决策时 attention 登记并提前返回问题，由你向人转达。`;
+7. 派工：复杂工作（多文件/长命令/需独立上下文）用 subagent 派给执行器并 workitem assign；执行器遇需人决策时 attention 登记并提前返回问题，由你向人转达。
+8. 过程计划与交付承诺：多步骤工作先用 todo_write 建清单，并在每个里程碑后立即整表刷新：完成项改 completed，进行项改 in_progress，新增、变更或失效项同步重写，不要等收尾才补。清单连续 8 个助手步未更新时，宿主会发来 todo-reminder；收到后先对照实际进度更新，清单确实无用时以 todos: [] 清空，不要把提醒原文回给用户。todo_write 只做本轮步骤规划；workitem 用于跨轮交付、证据与验收。两者并存、各管一层，不自动镜像，也不互相替代；不得用 todo 的完成状态作为 workitem evidence。`;
 
 export function modeManifest(locale = "zh") {
   return normalizeLocale(locale) === "en" ? MODE_MANIFESTO_EN : MODE_MANIFESTO;

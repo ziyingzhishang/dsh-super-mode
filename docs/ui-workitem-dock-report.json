@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T10:34:04.090Z",
+  "generatedAt": "2026-12-16T09:34:23.431Z",
   "harness": "chrome-headless-shell over CDP with real pointer events and dynamic DOM measurement (no screenshot-coordinate assertions)",
   "node": "v24.14.1",
   "browser": "HeadlessChrome/156.0.8078.4",
@@ -130,6 +130,179 @@
       }
     },
     {
+      "id": "takeover.hidden",
+      "label": "taking over the composer hides the fallback and its dock",
+      "ok": true,
+      "evidence": {
+        "panel": {
+          "x": 0,
+          "width": 0,
+          "center": 0
+        },
+        "card": {
+          "x": 0,
+          "width": 0,
+          "center": 0
+        },
+        "fallbackDisplay": "none",
+        "overlayHidden": false
+      }
+    },
+    {
+      "id": "takeover.restored.width",
+      "label": "after the approval prompt releases the composer the dock realigns to the card",
+      "ok": true,
+      "evidence": {
+        "before": {
+          "panel": {
+            "x": 386.5,
+            "width": 720,
+            "center": 746.5
+          },
+          "card": {
+            "x": 386.5,
+            "width": 720,
+            "center": 746.5
+          },
+          "fallbackDisplay": "contents",
+          "overlayHidden": true
+        },
+        "restored": {
+          "panel": {
+            "x": 386.5,
+            "width": 720,
+            "center": 746.5
+          },
+          "card": {
+            "x": 386.5,
+            "width": 720,
+            "center": 746.5
+          },
+          "fallbackDisplay": "contents",
+          "overlayHidden": true
+        }
+      }
+    },
+    {
+      "id": "takeover.restored.observer",
+      "label": "the reconnected card observer still tracks a later composer width change",
+      "ok": true,
+      "evidence": {
+        "panel": {
+          "x": 466.5,
+          "width": 560,
+          "center": 746.5
+        },
+        "card": {
+          "x": 466.5,
+          "width": 560,
+          "center": 746.5
+        },
+        "fallbackDisplay": "contents",
+        "overlayHidden": true
+      }
+    },
+    {
+      "id": "takeover.final.width",
+      "label": "removing the test width restores the dock to the baseline card width",
+      "ok": true,
+      "evidence": {
+        "panel": {
+          "x": 386.5,
+          "width": 720,
+          "center": 746.5
+        },
+        "card": {
+          "x": 386.5,
+          "width": 720,
+          "center": 746.5
+        },
+        "fallbackDisplay": "contents",
+        "overlayHidden": true
+      }
+    },
+    {
+      "id": "settling.hides-card",
+      "label": "the cold-boot fixture really starts with the composer seat hidden in settling",
+      "ok": true,
+      "evidence": {
+        "phase": "settling",
+        "seatVisibility": "hidden",
+        "cardVisibility": "hidden",
+        "panelWidthStyle": "",
+        "panel": {
+          "x": 248,
+          "width": 997,
+          "center": 746.5
+        },
+        "card": {
+          "x": 386.5,
+          "width": 720,
+          "center": 746.5
+        }
+      }
+    },
+    {
+      "id": "settling.restored.width",
+      "label": "the dock aligns to the composer card when settling flips to active",
+      "ok": true,
+      "evidence": {
+        "during": {
+          "phase": "settling",
+          "seatVisibility": "hidden",
+          "cardVisibility": "hidden",
+          "panelWidthStyle": "",
+          "panel": {
+            "x": 248,
+            "width": 997,
+            "center": 746.5
+          },
+          "card": {
+            "x": 386.5,
+            "width": 720,
+            "center": 746.5
+          }
+        },
+        "restored": {
+          "phase": "active",
+          "seatVisibility": "visible",
+          "cardVisibility": "visible",
+          "panelWidthStyle": "720px",
+          "panel": {
+            "x": 386.5,
+            "width": 720,
+            "center": 746.5
+          },
+          "card": {
+            "x": 386.5,
+            "width": 720,
+            "center": 746.5
+          }
+        }
+      }
+    },
+    {
+      "id": "settling.restored.observer",
+      "label": "the dock keeps tracking composer width changes after the settling boot",
+      "ok": true,
+      "evidence": {
+        "phase": "active",
+        "seatVisibility": "visible",
+        "cardVisibility": "visible",
+        "panelWidthStyle": "560px",
+        "panel": {
+          "x": 466.5,
+          "width": 560,
+          "center": 746.5
+        },
+        "card": {
+          "x": 466.5,
+          "width": 560,
+          "center": 746.5
+        }
+      }
+    },
+    {
       "id": "render.sanity",
       "label": "the host conversation and all synthetic records render (no blank DOM)",
       "ok": true,
@@ -167,7 +340,7 @@
       "evidence": {
         "capVar": "427px",
         "handle": {
-          "now": "305",
+          "now": "316",
           "max": "427",
           "min": "160",
           "expanded": null
@@ -184,8 +357,8 @@
         "animationName": "sam-status-spin",
         "duration": "1.6s",
         "playState": "running",
-        "currentTime": 66.64499998316168,
-        "angle": 14.995130520716776
+        "currentTime": 2083.2000000000003,
+        "angle": 108.72002678217424
       }
     },
     {
@@ -197,18 +370,18 @@
           "animationName": "sam-status-spin",
           "duration": "1.6s",
           "playState": "running",
-          "currentTime": 66.64499998316168,
-          "angle": 14.995130520716776
+          "currentTime": 2083.2000000000003,
+          "angle": 108.72002678217424
         },
         "second": {
           "animationName": "sam-status-spin",
           "duration": "1.6s",
           "playState": "running",
-          "currentTime": 316.6349999831617,
-          "angle": 71.24288407183732
+          "currentTime": 2349.89,
+          "angle": 168.72524940373097
         },
-        "timeDelta": 249.99000000000004,
-        "angleDelta": 56.247753551120546
+        "timeDelta": 266.6899999999996,
+        "angleDelta": 60.005222621556726
       }
     },
     {
@@ -262,7 +435,7 @@
       "ok": true,
       "evidence": {
         "overflowY": "auto",
-        "scrollHeight": 761,
+        "scrollHeight": 907,
         "clientHeight": 248,
         "heightVar": "305px"
       }
@@ -272,10 +445,47 @@
       "label": "the inner body scrolls while the pinned top stays put",
       "ok": true,
       "evidence": {
-        "scrollTop": 513,
-        "bodyScrollTop": 513,
+        "scrollTop": 659,
+        "bodyScrollTop": 659,
         "top": 491,
         "topBefore": 490.90625
+      }
+    },
+    {
+      "id": "evidence.checked.badge",
+      "label": "a submitted item separates its awaiting-review status from a checked-evidence badge",
+      "ok": true,
+      "evidence": {
+        "status": "待人工验收",
+        "state": "checked",
+        "badge": "证据已核对 2 项",
+        "note": "这是自动取证结果，不是验收结论；「证据已核对」与「验收通过」是两枚不同的徽章。"
+      }
+    },
+    {
+      "id": "evidence.checked.rows",
+      "label": "the evidence snapshot renders each host-observed row and its file facts",
+      "ok": true,
+      "evidence": [
+        "file docs/guide.md 存在 · SHA-256 一致",
+        "url https://example.com/export-guide"
+      ]
+    },
+    {
+      "id": "evidence.numbering.dynamic",
+      "label": "the evidence section number follows the rendered self-report and progress sections",
+      "ok": true,
+      "evidence": {
+        "numbers": [
+          "01",
+          "02",
+          "03",
+          "04",
+          "05",
+          "06",
+          "07"
+        ],
+        "evidenceNumber": "07"
       }
     },
     {
@@ -402,11 +612,12 @@
       }
     },
     {
-      "id": "legacy.note.collapsed",
-      "label": "the legacy not-acceptable explanation is absent from the collapsed 34px row",
+      "id": "legacy.badge.collapsed",
+      "label": "the collapsed legacy row carries the not-acceptable badge and no evidence section",
       "ok": true,
       "evidence": {
-        "rowText": "旧格式导入记录\n旧记录 · 未验证"
+        "rowText": "旧格式导入记录\n旧记录不可验收",
+        "hasEvidence": false
       }
     },
     {
@@ -421,14 +632,17 @@
       }
     },
     {
-      "id": "legacy.note.expanded",
-      "label": "the legacy explanation appears only after the archived record is expanded",
+      "id": "legacy.evidence.empty.expanded",
+      "label": "the expanded legacy record has an explicit no-evidence-snapshot badge without impersonating acceptance",
       "ok": true,
       "evidence": {
         "expanded": "true",
         "hasNotice": true,
+        "hasEvidenceEmpty": true,
+        "hasEvidenceNote": false,
+        "hasEmptyBadge": true,
         "detailVisible": true,
-        "scrollHeight": 523,
+        "scrollHeight": 587,
         "clientHeight": 248,
         "top": 491
       }
@@ -441,7 +655,7 @@
         "topBefore": 491,
         "topAfter": 491,
         "scrollHeightBefore": 334,
-        "scrollHeightAfter": 523,
+        "scrollHeightAfter": 587,
         "clientHeight": 248
       }
     },
@@ -450,7 +664,19 @@
       "label": "the expanded legacy detail is reachable through the dock's own scroll area",
       "ok": true,
       "evidence": {
-        "scrollTop": 275
+        "scrollTop": 339
+      }
+    },
+    {
+      "id": "accepted.evidence.empty.expanded",
+      "label": "a submitted record with no snapshot says so explicitly and never claims evidence was checked",
+      "ok": true,
+      "evidence": {
+        "state": "empty",
+        "badge": "尚无证据快照",
+        "emptyText": "03 证据快照 · 宿主观测 尚无证据快照 宿主尚未留下可核对的证据快照。 检查于 12/15/2026, 2:50:00 PM",
+        "hasNote": false,
+        "visible": true
       }
     },
     {
@@ -1115,6 +1341,304 @@
       }
     },
     {
+      "id": "empty.hero.noDock",
+      "label": "zero work items remove the whole dock in the hero phase and reserve no slot above the composer",
+      "ok": true,
+      "evidence": {
+        "phase": "hero",
+        "rootChildren": 0,
+        "rootDisplay": "none",
+        "root": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "stack": {
+          "x": 248,
+          "y": 804,
+          "width": 997,
+          "height": 84,
+          "right": 1245,
+          "bottom": 888
+        },
+        "card": {
+          "x": 386.5,
+          "y": 804,
+          "width": 720,
+          "height": 84,
+          "right": 1106.5,
+          "bottom": 888
+        },
+        "panel": null,
+        "panelCount": 0,
+        "panelClass": null,
+        "panelFlexShrink": null,
+        "panelFlex": null,
+        "bodyDisplay": null,
+        "rows": 0,
+        "gapToCard": null,
+        "overlap": null,
+        "storage": null,
+        "errors": []
+      }
+    },
+    {
+      "id": "empty.hero.firstItem.restores",
+      "label": "the first item restores the full dock without reloading the page or moving the composer",
+      "ok": true,
+      "evidence": {
+        "emptyCardY": 804,
+        "phase": "hero",
+        "rootChildren": 1,
+        "rootDisplay": "block",
+        "root": {
+          "x": 248,
+          "y": 682.56,
+          "width": 997,
+          "height": 113.44,
+          "right": 1245,
+          "bottom": 796
+        },
+        "stack": {
+          "x": 248,
+          "y": 682.56,
+          "width": 997,
+          "height": 205.44,
+          "right": 1245,
+          "bottom": 888
+        },
+        "card": {
+          "x": 386.5,
+          "y": 804,
+          "width": 720,
+          "height": 84,
+          "right": 1106.5,
+          "bottom": 888
+        },
+        "panel": {
+          "x": 386.5,
+          "y": 682.56,
+          "width": 720,
+          "height": 113.44,
+          "right": 1106.5,
+          "bottom": 796
+        },
+        "panelCount": 1,
+        "panelClass": "sam-panel",
+        "panelFlexShrink": "0",
+        "panelFlex": "0 0 auto",
+        "bodyDisplay": "block",
+        "rows": 1,
+        "gapToCard": 8,
+        "overlap": -8,
+        "storage": null,
+        "errors": []
+      }
+    },
+    {
+      "id": "empty.hero.collapsed42",
+      "label": "collapsing the hero dock is a full 42px pill at the expanded bottom edge and never covers the composer",
+      "ok": true,
+      "evidence": {
+        "expandedBottom": 796,
+        "phase": "hero",
+        "rootChildren": 1,
+        "rootDisplay": "block",
+        "root": {
+          "x": 248,
+          "y": 754,
+          "width": 997,
+          "height": 42,
+          "right": 1245,
+          "bottom": 796
+        },
+        "stack": {
+          "x": 248,
+          "y": 754,
+          "width": 997,
+          "height": 134,
+          "right": 1245,
+          "bottom": 888
+        },
+        "card": {
+          "x": 386.5,
+          "y": 804,
+          "width": 720,
+          "height": 84,
+          "right": 1106.5,
+          "bottom": 888
+        },
+        "panel": {
+          "x": 386.5,
+          "y": 754,
+          "width": 720,
+          "height": 42,
+          "right": 1106.5,
+          "bottom": 796
+        },
+        "panelCount": 1,
+        "panelClass": "sam-panel is-collapsed",
+        "panelFlexShrink": "0",
+        "panelFlex": "0 0 auto",
+        "bodyDisplay": "none",
+        "rows": 1,
+        "gapToCard": 8,
+        "overlap": -8,
+        "storage": "1",
+        "errors": []
+      }
+    },
+    {
+      "id": "empty.hero.collapsedPref.restores42",
+      "label": "a persisted collapsed preference still yields a full 42px pill when the first item arrives in the hero",
+      "ok": true,
+      "evidence": {
+        "emptyPref": {
+          "phase": "hero",
+          "rootChildren": 0,
+          "rootDisplay": "none",
+          "root": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "stack": {
+            "x": 248,
+            "y": 804,
+            "width": 997,
+            "height": 84,
+            "right": 1245,
+            "bottom": 888
+          },
+          "card": {
+            "x": 386.5,
+            "y": 804,
+            "width": 720,
+            "height": 84,
+            "right": 1106.5,
+            "bottom": 888
+          },
+          "panel": null,
+          "panelCount": 0,
+          "panelClass": null,
+          "panelFlexShrink": null,
+          "panelFlex": null,
+          "bodyDisplay": null,
+          "rows": 0,
+          "gapToCard": null,
+          "overlap": null,
+          "storage": "1",
+          "errors": []
+        },
+        "firstCollapsed": {
+          "phase": "hero",
+          "rootChildren": 1,
+          "rootDisplay": "block",
+          "root": {
+            "x": 248,
+            "y": 754,
+            "width": 997,
+            "height": 42,
+            "right": 1245,
+            "bottom": 796
+          },
+          "stack": {
+            "x": 248,
+            "y": 754,
+            "width": 997,
+            "height": 134,
+            "right": 1245,
+            "bottom": 888
+          },
+          "card": {
+            "x": 386.5,
+            "y": 804,
+            "width": 720,
+            "height": 84,
+            "right": 1106.5,
+            "bottom": 888
+          },
+          "panel": {
+            "x": 386.5,
+            "y": 754,
+            "width": 720,
+            "height": 42,
+            "right": 1106.5,
+            "bottom": 796
+          },
+          "panelCount": 1,
+          "panelClass": "sam-panel is-collapsed",
+          "panelFlexShrink": "0",
+          "panelFlex": "0 0 auto",
+          "bodyDisplay": "none",
+          "rows": 1,
+          "gapToCard": 8,
+          "overlap": -8,
+          "storage": "1",
+          "errors": []
+        }
+      }
+    },
+    {
+      "id": "empty.hero.reopen",
+      "label": "expanding after the persisted-collapse restore returns to the automatic full height",
+      "ok": true,
+      "evidence": {
+        "expectedHeight": 113.44,
+        "phase": "hero",
+        "rootChildren": 1,
+        "rootDisplay": "block",
+        "root": {
+          "x": 248,
+          "y": 682.56,
+          "width": 997,
+          "height": 113.44,
+          "right": 1245,
+          "bottom": 796
+        },
+        "stack": {
+          "x": 248,
+          "y": 682.56,
+          "width": 997,
+          "height": 205.44,
+          "right": 1245,
+          "bottom": 888
+        },
+        "card": {
+          "x": 386.5,
+          "y": 804,
+          "width": 720,
+          "height": 84,
+          "right": 1106.5,
+          "bottom": 888
+        },
+        "panel": {
+          "x": 386.5,
+          "y": 682.56,
+          "width": 720,
+          "height": 113.44,
+          "right": 1106.5,
+          "bottom": 796
+        },
+        "panelCount": 1,
+        "panelClass": "sam-panel",
+        "panelFlexShrink": "0",
+        "panelFlex": "0 0 auto",
+        "bodyDisplay": "block",
+        "rows": 1,
+        "gapToCard": 8,
+        "overlap": -8,
+        "storage": null,
+        "errors": []
+      }
+    },
+    {
       "id": "errors.final",
       "label": "no console or harness errors after all interactions",
       "ok": true,
@@ -1190,6 +1714,129 @@
         "centerDelta": 0
       }
     ],
+    "takeover": {
+      "before": {
+        "panel": {
+          "x": 386.5,
+          "width": 720,
+          "center": 746.5
+        },
+        "card": {
+          "x": 386.5,
+          "width": 720,
+          "center": 746.5
+        },
+        "fallbackDisplay": "contents",
+        "overlayHidden": true
+      },
+      "during": {
+        "panel": {
+          "x": 0,
+          "width": 0,
+          "center": 0
+        },
+        "card": {
+          "x": 0,
+          "width": 0,
+          "center": 0
+        },
+        "fallbackDisplay": "none",
+        "overlayHidden": false
+      },
+      "restored": {
+        "panel": {
+          "x": 386.5,
+          "width": 720,
+          "center": 746.5
+        },
+        "card": {
+          "x": 386.5,
+          "width": 720,
+          "center": 746.5
+        },
+        "fallbackDisplay": "contents",
+        "overlayHidden": true
+      },
+      "resized": {
+        "panel": {
+          "x": 466.5,
+          "width": 560,
+          "center": 746.5
+        },
+        "card": {
+          "x": 466.5,
+          "width": 560,
+          "center": 746.5
+        },
+        "fallbackDisplay": "contents",
+        "overlayHidden": true
+      },
+      "final": {
+        "panel": {
+          "x": 386.5,
+          "width": 720,
+          "center": 746.5
+        },
+        "card": {
+          "x": 386.5,
+          "width": 720,
+          "center": 746.5
+        },
+        "fallbackDisplay": "contents",
+        "overlayHidden": true
+      }
+    },
+    "settling": {
+      "during": {
+        "phase": "settling",
+        "seatVisibility": "hidden",
+        "cardVisibility": "hidden",
+        "panelWidthStyle": "",
+        "panel": {
+          "x": 248,
+          "width": 997,
+          "center": 746.5
+        },
+        "card": {
+          "x": 386.5,
+          "width": 720,
+          "center": 746.5
+        }
+      },
+      "restored": {
+        "phase": "active",
+        "seatVisibility": "visible",
+        "cardVisibility": "visible",
+        "panelWidthStyle": "720px",
+        "panel": {
+          "x": 386.5,
+          "width": 720,
+          "center": 746.5
+        },
+        "card": {
+          "x": 386.5,
+          "width": 720,
+          "center": 746.5
+        }
+      },
+      "resized": {
+        "phase": "active",
+        "seatVisibility": "visible",
+        "cardVisibility": "visible",
+        "panelWidthStyle": "560px",
+        "panel": {
+          "x": 466.5,
+          "width": 560,
+          "center": 746.5
+        },
+        "card": {
+          "x": 466.5,
+          "width": 560,
+          "center": 746.5
+        }
+      },
+      "errors": []
+    },
     "baseline": {
       "present": true,
       "panel": {
@@ -1233,7 +1880,7 @@
         "bottom": 503.90625
       },
       "handle": {
-        "now": "305",
+        "now": "316",
         "max": "427",
         "min": "160",
         "expanded": null
@@ -1247,7 +1894,7 @@
       "heightVar": "",
       "capVar": "427px",
       "storage": null,
-      "style": "width: 720px; margin-inline: auto; --sam-panel-cap: 427px;",
+      "style": "--sam-panel-cap: 427px; width: 720px; margin-inline: auto;",
       "counts": {
         "rows": 5,
         "visibleRows": 3,
@@ -1260,15 +1907,15 @@
         "animationName": "sam-status-spin",
         "duration": "1.6s",
         "playState": "running",
-        "currentTime": 66.64499998316168,
-        "angle": 14.995130520716776
+        "currentTime": 2083.2000000000003,
+        "angle": 108.72002678217424
       },
       "second": {
         "animationName": "sam-status-spin",
         "duration": "1.6s",
         "playState": "running",
-        "currentTime": 316.6349999831617,
-        "angle": 71.24288407183732
+        "currentTime": 2349.89,
+        "angle": 168.72524940373097
       },
       "others": [
         {
@@ -1349,7 +1996,7 @@
         "heightVar": "",
         "capVar": "427px",
         "storage": null,
-        "style": "width: 720px; margin-inline: auto; --sam-panel-cap: 427px;",
+        "style": "--sam-panel-cap: 427px; width: 720px; margin-inline: auto;",
         "counts": {
           "rows": 5,
           "visibleRows": 3,
@@ -1406,7 +2053,7 @@
           "expanded": null
         },
         "bodyScroll": {
-          "scrollHeight": 761,
+          "scrollHeight": 907,
           "clientHeight": 248,
           "scrollTop": 0,
           "overflowY": "auto"
@@ -1414,7 +2061,7 @@
         "heightVar": "305px",
         "capVar": "427px",
         "storage": null,
-        "style": "width: 720px; margin-inline: auto; --sam-panel-cap: 427px; --sam-panel-height: 305px;",
+        "style": "--sam-panel-cap: 427px; width: 720px; margin-inline: auto; --sam-panel-height: 305px;",
         "counts": {
           "rows": 5,
           "visibleRows": 3,
@@ -1482,7 +2129,7 @@
         "heightVar": "371px",
         "capVar": "427px",
         "storage": "371",
-        "style": "width: 720px; margin-inline: auto; --sam-panel-cap: 427px; --sam-panel-height: 371px;",
+        "style": "--sam-panel-cap: 427px; width: 720px; margin-inline: auto; --sam-panel-height: 371px;",
         "counts": {
           "rows": 5,
           "visibleRows": 3,
@@ -1735,7 +2382,7 @@
             "expanded": null
           },
           "bodyScroll": {
-            "scrollHeight": 761,
+            "scrollHeight": 907,
             "clientHeight": 370,
             "scrollTop": 0,
             "overflowY": "auto"
@@ -1958,8 +2605,9 @@
           "compact": true,
           "expanded": "false",
           "detail": false,
+          "hasEvidence": false,
           "visible": true,
-          "text": "旧格式导入记录\n旧记录 · 未验证"
+          "text": "旧格式导入记录\n旧记录不可验收"
         },
         "accepted": {
           "id": "WI-20",
@@ -1969,8 +2617,9 @@
           "compact": true,
           "expanded": "false",
           "detail": false,
+          "hasEvidence": false,
           "visible": true,
-          "text": "统一导出目录命名\n已验收"
+          "text": "统一导出目录命名\n验收通过"
         }
       },
       "legacyExpanded": {
@@ -2023,7 +2672,7 @@
             "expanded": null
           },
           "bodyScroll": {
-            "scrollHeight": 523,
+            "scrollHeight": 587,
             "clientHeight": 248,
             "scrollTop": 0,
             "overflowY": "auto"
@@ -2042,11 +2691,21 @@
         "facts": {
           "expanded": "true",
           "hasNotice": true,
+          "hasEvidenceEmpty": true,
+          "hasEvidenceNote": false,
+          "hasEmptyBadge": true,
           "detailVisible": true,
-          "scrollHeight": 523,
+          "scrollHeight": 587,
           "clientHeight": 248,
           "top": 491
         }
+      },
+      "acceptedEvidence": {
+        "state": "empty",
+        "badge": "尚无证据快照",
+        "emptyText": "03 证据快照 · 宿主观测 尚无证据快照 宿主尚未留下可核对的证据快照。 检查于 12/15/2026, 2:50:00 PM",
+        "hasNote": false,
+        "visible": true
       }
     },
     "theme": {
@@ -2125,7 +2784,7 @@
         "reject": null,
         "counts": [
           {
-            "text": "1 待验收",
+            "text": "1 待人工验收",
             "color": "rgb(164, 69, 45)"
           },
           {
@@ -2137,11 +2796,11 @@
             "color": "rgb(101, 97, 79)"
           },
           {
-            "text": "1 旧记录",
+            "text": "1 旧记录不可验收",
             "color": "rgb(138, 127, 110)"
           },
           {
-            "text": "1 已验收",
+            "text": "1 验收通过",
             "color": "rgb(61, 104, 83)"
           }
         ]
@@ -2221,7 +2880,7 @@
         "reject": null,
         "counts": [
           {
-            "text": "1 待验收",
+            "text": "1 待人工验收",
             "color": "rgb(243, 161, 126)"
           },
           {
@@ -2233,11 +2892,11 @@
             "color": "rgb(205, 198, 173)"
           },
           {
-            "text": "1 旧记录",
+            "text": "1 旧记录不可验收",
             "color": "rgb(169, 156, 136)"
           },
           {
-            "text": "1 已验收",
+            "text": "1 验收通过",
             "color": "rgb(134, 201, 165)"
           }
         ]
@@ -2317,7 +2976,7 @@
         "reject": null,
         "counts": [
           {
-            "text": "1 待验收",
+            "text": "1 待人工验收",
             "color": "rgb(164, 69, 45)"
           },
           {
@@ -2329,11 +2988,11 @@
             "color": "rgb(101, 97, 79)"
           },
           {
-            "text": "1 旧记录",
+            "text": "1 旧记录不可验收",
             "color": "rgb(138, 127, 110)"
           },
           {
-            "text": "1 已验收",
+            "text": "1 验收通过",
             "color": "rgb(61, 104, 83)"
           }
         ]
@@ -2432,7 +3091,7 @@
           },
           "counts": [
             {
-              "text": "1 待验收",
+              "text": "1 待人工验收",
               "color": "rgb(164, 69, 45)"
             },
             {
@@ -2444,11 +3103,11 @@
               "color": "rgb(101, 97, 79)"
             },
             {
-              "text": "1 旧记录",
+              "text": "1 旧记录不可验收",
               "color": "rgb(138, 127, 110)"
             },
             {
-              "text": "1 已验收",
+              "text": "1 验收通过",
               "color": "rgb(61, 104, 83)"
             }
           ]
@@ -2546,7 +3205,7 @@
           },
           "counts": [
             {
-              "text": "1 待验收",
+              "text": "1 待人工验收",
               "color": "rgb(243, 161, 126)"
             },
             {
@@ -2558,11 +3217,11 @@
               "color": "rgb(205, 198, 173)"
             },
             {
-              "text": "1 旧记录",
+              "text": "1 旧记录不可验收",
               "color": "rgb(169, 156, 136)"
             },
             {
-              "text": "1 已验收",
+              "text": "1 验收通过",
               "color": "rgb(134, 201, 165)"
             }
           ]
@@ -2662,7 +3321,7 @@
           },
           "counts": [
             {
-              "text": "1 待验收",
+              "text": "1 待人工验收",
               "color": "rgb(164, 69, 45)"
             },
             {
@@ -2674,11 +3333,11 @@
               "color": "rgb(101, 97, 79)"
             },
             {
-              "text": "1 旧记录",
+              "text": "1 旧记录不可验收",
               "color": "rgb(138, 127, 110)"
             },
             {
-              "text": "1 已验收",
+              "text": "1 验收通过",
               "color": "rgb(61, 104, 83)"
             }
           ]
@@ -2776,7 +3435,7 @@
           },
           "counts": [
             {
-              "text": "1 待验收",
+              "text": "1 待人工验收",
               "color": "rgb(243, 161, 126)"
             },
             {
@@ -2788,11 +3447,11 @@
               "color": "rgb(205, 198, 173)"
             },
             {
-              "text": "1 旧记录",
+              "text": "1 旧记录不可验收",
               "color": "rgb(169, 156, 136)"
             },
             {
-              "text": "1 已验收",
+              "text": "1 验收通过",
               "color": "rgb(134, 201, 165)"
             }
           ]
@@ -2845,7 +3504,7 @@
             {
               "className": "sam-counts",
               "centerY": 524.8984375,
-              "width": 322.765625,
+              "width": 406.765625,
               "height": 17.390625
             },
             {
@@ -2913,13 +3572,13 @@
             {
               "className": "sam-title",
               "centerY": 774.9921875,
-              "width": 349.796875,
+              "width": 269.296875,
               "height": 20.296875
             },
             {
               "className": "sam-counts",
               "centerY": 774.9921875,
-              "width": 302.203125,
+              "width": 382.703125,
               "height": 16.671875
             },
             {
@@ -3006,7 +3665,7 @@
             {
               "className": "sam-counts",
               "centerY": 524.8984375,
-              "width": 322.765625,
+              "width": 406.765625,
               "height": 17.390625
             },
             {
@@ -3074,13 +3733,13 @@
             {
               "className": "sam-title",
               "centerY": 774.9921875,
-              "width": 349.796875,
+              "width": 269.296875,
               "height": 20.296875
             },
             {
               "className": "sam-counts",
               "centerY": 774.9921875,
-              "width": 302.203125,
+              "width": 382.703125,
               "height": 16.671875
             },
             {
@@ -3167,7 +3826,7 @@
             {
               "className": "sam-counts",
               "centerY": 424.8984375,
-              "width": 322.765625,
+              "width": 406.765625,
               "height": 17.390625
             },
             {
@@ -3235,13 +3894,13 @@
             {
               "className": "sam-title",
               "centerY": 674.9921875,
-              "width": 349.796875,
+              "width": 269.296875,
               "height": 20.296875
             },
             {
               "className": "sam-counts",
               "centerY": 674.9921875,
-              "width": 302.203125,
+              "width": 382.703125,
               "height": 16.671875
             },
             {
@@ -3396,13 +4055,13 @@
             {
               "className": "sam-title",
               "centerY": 774.9921875,
-              "width": 318.796875,
+              "width": 238.296875,
               "height": 20.296875
             },
             {
               "className": "sam-counts",
               "centerY": 774.9921875,
-              "width": 302.203125,
+              "width": 382.703125,
               "height": 16.671875
             },
             {
@@ -3754,6 +4413,296 @@
         "gapBefore": 8,
         "gapAfter": 8
       }
-    ]
+    ],
+    "emptyTransition": {
+      "heroEmpty": {
+        "phase": "hero",
+        "rootChildren": 0,
+        "rootDisplay": "none",
+        "root": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "stack": {
+          "x": 248,
+          "y": 804,
+          "width": 997,
+          "height": 84,
+          "right": 1245,
+          "bottom": 888
+        },
+        "card": {
+          "x": 386.5,
+          "y": 804,
+          "width": 720,
+          "height": 84,
+          "right": 1106.5,
+          "bottom": 888
+        },
+        "panel": null,
+        "panelCount": 0,
+        "panelClass": null,
+        "panelFlexShrink": null,
+        "panelFlex": null,
+        "bodyDisplay": null,
+        "rows": 0,
+        "gapToCard": null,
+        "overlap": null,
+        "storage": null,
+        "errors": []
+      },
+      "heroFirst": {
+        "phase": "hero",
+        "rootChildren": 1,
+        "rootDisplay": "block",
+        "root": {
+          "x": 248,
+          "y": 682.56,
+          "width": 997,
+          "height": 113.44,
+          "right": 1245,
+          "bottom": 796
+        },
+        "stack": {
+          "x": 248,
+          "y": 682.56,
+          "width": 997,
+          "height": 205.44,
+          "right": 1245,
+          "bottom": 888
+        },
+        "card": {
+          "x": 386.5,
+          "y": 804,
+          "width": 720,
+          "height": 84,
+          "right": 1106.5,
+          "bottom": 888
+        },
+        "panel": {
+          "x": 386.5,
+          "y": 682.56,
+          "width": 720,
+          "height": 113.44,
+          "right": 1106.5,
+          "bottom": 796
+        },
+        "panelCount": 1,
+        "panelClass": "sam-panel",
+        "panelFlexShrink": "0",
+        "panelFlex": "0 0 auto",
+        "bodyDisplay": "block",
+        "rows": 1,
+        "gapToCard": 8,
+        "overlap": -8,
+        "storage": null,
+        "errors": []
+      },
+      "heroCollapsed": {
+        "phase": "hero",
+        "rootChildren": 1,
+        "rootDisplay": "block",
+        "root": {
+          "x": 248,
+          "y": 754,
+          "width": 997,
+          "height": 42,
+          "right": 1245,
+          "bottom": 796
+        },
+        "stack": {
+          "x": 248,
+          "y": 754,
+          "width": 997,
+          "height": 134,
+          "right": 1245,
+          "bottom": 888
+        },
+        "card": {
+          "x": 386.5,
+          "y": 804,
+          "width": 720,
+          "height": 84,
+          "right": 1106.5,
+          "bottom": 888
+        },
+        "panel": {
+          "x": 386.5,
+          "y": 754,
+          "width": 720,
+          "height": 42,
+          "right": 1106.5,
+          "bottom": 796
+        },
+        "panelCount": 1,
+        "panelClass": "sam-panel is-collapsed",
+        "panelFlexShrink": "0",
+        "panelFlex": "0 0 auto",
+        "bodyDisplay": "none",
+        "rows": 1,
+        "gapToCard": 8,
+        "overlap": -8,
+        "storage": "1",
+        "errors": []
+      },
+      "heroEmptyPref": {
+        "phase": "hero",
+        "rootChildren": 0,
+        "rootDisplay": "none",
+        "root": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "stack": {
+          "x": 248,
+          "y": 804,
+          "width": 997,
+          "height": 84,
+          "right": 1245,
+          "bottom": 888
+        },
+        "card": {
+          "x": 386.5,
+          "y": 804,
+          "width": 720,
+          "height": 84,
+          "right": 1106.5,
+          "bottom": 888
+        },
+        "panel": null,
+        "panelCount": 0,
+        "panelClass": null,
+        "panelFlexShrink": null,
+        "panelFlex": null,
+        "bodyDisplay": null,
+        "rows": 0,
+        "gapToCard": null,
+        "overlap": null,
+        "storage": "1",
+        "errors": []
+      },
+      "heroRestoredCollapsed": {
+        "phase": "hero",
+        "rootChildren": 1,
+        "rootDisplay": "block",
+        "root": {
+          "x": 248,
+          "y": 754,
+          "width": 997,
+          "height": 42,
+          "right": 1245,
+          "bottom": 796
+        },
+        "stack": {
+          "x": 248,
+          "y": 754,
+          "width": 997,
+          "height": 134,
+          "right": 1245,
+          "bottom": 888
+        },
+        "card": {
+          "x": 386.5,
+          "y": 804,
+          "width": 720,
+          "height": 84,
+          "right": 1106.5,
+          "bottom": 888
+        },
+        "panel": {
+          "x": 386.5,
+          "y": 754,
+          "width": 720,
+          "height": 42,
+          "right": 1106.5,
+          "bottom": 796
+        },
+        "panelCount": 1,
+        "panelClass": "sam-panel is-collapsed",
+        "panelFlexShrink": "0",
+        "panelFlex": "0 0 auto",
+        "bodyDisplay": "none",
+        "rows": 1,
+        "gapToCard": 8,
+        "overlap": -8,
+        "storage": "1",
+        "errors": []
+      },
+      "heroReopened": {
+        "phase": "hero",
+        "rootChildren": 1,
+        "rootDisplay": "block",
+        "root": {
+          "x": 248,
+          "y": 682.56,
+          "width": 997,
+          "height": 113.44,
+          "right": 1245,
+          "bottom": 796
+        },
+        "stack": {
+          "x": 248,
+          "y": 682.56,
+          "width": 997,
+          "height": 205.44,
+          "right": 1245,
+          "bottom": 888
+        },
+        "card": {
+          "x": 386.5,
+          "y": 804,
+          "width": 720,
+          "height": 84,
+          "right": 1106.5,
+          "bottom": 888
+        },
+        "panel": {
+          "x": 386.5,
+          "y": 682.56,
+          "width": 720,
+          "height": 113.44,
+          "right": 1106.5,
+          "bottom": 796
+        },
+        "panelCount": 1,
+        "panelClass": "sam-panel",
+        "panelFlexShrink": "0",
+        "panelFlex": "0 0 auto",
+        "bodyDisplay": "block",
+        "rows": 1,
+        "gapToCard": 8,
+        "overlap": -8,
+        "storage": null,
+        "errors": []
+      }
+    },
+    "expandedEvidence": {
+      "status": "待人工验收",
+      "number": "07",
+      "numbers": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07"
+      ],
+      "state": "checked",
+      "badge": "证据已核对 2 项",
+      "note": "这是自动取证结果，不是验收结论；「证据已核对」与「验收通过」是两枚不同的徽章。",
+      "rows": [
+        "file docs/guide.md 存在 · SHA-256 一致",
+        "url https://example.com/export-guide"
+      ]
+    }
   }
 }

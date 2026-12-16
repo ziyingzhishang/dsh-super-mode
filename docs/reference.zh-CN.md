@@ -10,7 +10,7 @@
 - 只推荐给需要跨多次续跑、多步骤、有依赖和验收边的长任务。**短任务、只读任务、一次性任务是净开销**，不要为了用它而用它。
 - 不支持「大范围适用」「多用户」「团队权限」「合规审计」或「防篡改」的任何宣传。`verified:false` 的意思是本机没有宿主证明。
 - SAM 的 **attention 是 human-action attention（待人关注项）**，与 Resido 的 attention budget（上下文预算）不是同一个对象。
-- 账本边界：SAM workitem 不吞并 DSH todo / team task / board task；v1.0.2 不做统一账本，也不做自动镜像。
+- 账本边界：SAM workitem 不吞并 DSH todo / team task / board task；v1.1.0 不做统一账本，也不做自动镜像。
 
 ## 装了什么
 
@@ -29,7 +29,7 @@
 
 ## SAM 工作项投影与可验收面板
 
-两个 superagent preset 都不再挂载 `@deepseek-ai/dsh-tool-todo`。`workitem` 是它们的任务对象；原生 Todo 投影仍是挂载它的其他 preset 的宿主功能，本 bundle 不把它镜像进 SAM，也不会从宿主全局移除。这两个 preset 里的 Todo 卡片由 SAM 工作项面板取代。
+两个 superagent preset 都挂载 `@deepseek-ai/dsh-tool-todo`，原生 Todo 与 `workitem` 并存。Todo 清单规划当前这一轮，工作项是会话的持久交付面。两者均启用原生提醒（`reminder.enabled: true`、`intervalSteps: 8`，`maxReminderChars` 默认 16384）：最新清单仍有未完成项，且自上次 Todo 写入或提醒送达起已过 8 个助手步时，下一步开始前注入一条 `todo-reminder`；任意 Todo 写入或提醒送达重置计数，清空或全部完成即解除。手册第 8 条要求每个里程碑后立即整表刷新，收到提醒先对账，清单无用时以 `todos: []` 清空。面板不会把清单条目镜像进 SAM，勾选 Todo 完成也不构成工单裁决的证据；`workitem` 仍是交付的任务对象。
 
 ### 投影合同
 
@@ -44,11 +44,11 @@
 
 `package.json` 声明 `dsh.client`（`platform: "web"`、`immediately`，注入 `slots` 与 `locale` 服务）。patch 还插入无行为的包根 Host 插件，使这份元数据能被发现：`dsh-client-modules` 只扫描活动包根 Loader 条目的 `dsh.client`。有了这条根条目，`client.js` 才会注册 `zh`/`en` 词典及 `conversation.input.dock` / `sam-workitems` 槽位；`locale/zh.json` 与 `locale/en.json` 提供 bundle 元数据。
 
-- 视图为空时面板隐藏。否则外层是一个折叠 `details`，每项是一个折叠 `details`，按 `updatedAt` 倒序（同时间按 ID 倒序）。摘要显示工单总数，并在有值时显示已验收数量；pending 不在视图里，面板也不读取它。
-- 展开后能看到状态、assignee/revision/更新时间、进度、证据快照、独立验收与模型的结构化自报。证据保留 `done` 时账本记录的宿主观测事实（`exists`、`sha256`、`hashMatches`、`hashError`）；它不代表工作内容正确。
+- 视图为空时面板隐藏。否则外层是一个折叠 `details`，每项是一个折叠 `details`，按 `updatedAt` 倒序（同时间按 ID 倒序）。标题行显示工单总数，并为每个非空状态桶各给一个 `data-sam-count` 徽章（例如待人工验收、验收通过、进行中、受阻、失败、旧记录、已结束）。pending 不在视图里，面板也不读取它。
+- 展开后能看到状态、assignee/revision/更新时间、进度、证据快照、独立验收与模型的结构化自报。证据保留 `done` 时账本记录的宿主观测事实（`exists`、`sha256`、`hashMatches`、`hashError`）；它不代表工作内容正确。证据徽章始终标明观测状态：有快照时为「证据已核对 N 项」，已提交但宿主未留下快照时为「尚无证据快照」，旧记录为「旧记录不可验收」。只有核对过的快照才渲染「自动取证结果不是验收结论」的注释。没有独立验收记录前，`done` 仍是未验收。
 - done 工单始终显示 verification 状态（`unverified`、`accepted`、`rejected`、`stale-acceptance` 或旧格式）。验收是独立记录，含 verdict、by/byType、时间、revision 与 note；缺失时面板明确说没有验收且 done 仍未验收。无论是否已有裁决，面板都会说明它由宿主命令记录、并绑定记录时的 revision。
 - 对符合条件的 `done` 工单（revision 为整数、result 为对象、verification 非旧格式且带 evidence 数组），面板显示**验收意见（选填）**以及**通过**／**不通过**按钮。意见留空不会禁用任一按钮，宿主仍会收到合法裁决。命令在途时两个按钮锁定并禁用。命令失败或被拒时记录不变，错误在原处显示；成功后清空备注并显示宿主 commandId。已有裁决的工单仍可重新复核。归档记录若没有意见，会明确显示未填写验收意见。`package.json` 预加载 `slots` 与 `locale`；客户端模块自己的 `inject` 还请求 `remote` 与 `remote.commands`，面板通过 `remote.commands.execute(sessionId, line, attachments)` 提交。
-- 面板宽度与中心跟随相邻的 composer 卡片；活动记录在主列表，旧记录与已验收记录各自归档为 34px 紧凑行，旧记录「不可验收」的说明只在展开后出现。顶部拖拽柄支持指针拖动与键盘（方向键、Home/End；双击重置），手动高度以 `superagent-mode:sam-panel-height.v1` 写入 `localStorage` 并跨刷新保留；可见高度上限为会话滚动区高度的一半（`Math.floor(clientHeight * 0.5)`），窗口变矮时临时收紧但不抹除已存值。展开任一行会钉住面板顶边，由 `.sam-body` 内部滚动承载新增内容；最后一行收起后解除顶边锁定，恢复展开前的有效高度（未手动设高时即内容自适应）。`进行中` 的状态图标以 1.6s 线性无限旋转，`prefers-reduced-motion: reduce` 时静止。
+- 面板宽度与中心跟随相邻的 composer 卡片；活动记录在主列表，旧记录与已验收记录各自归档为 34px 紧凑行。旧记录行始终显示「旧记录不可验收」徽章；说明和空证据快照只在展开后出现，且不会显示「证据已核对」的注释。顶部拖拽柄支持指针拖动与键盘（方向键、Home/End；双击重置），手动高度以 `superagent-mode:sam-panel-height.v1` 写入 `localStorage` 并跨刷新保留；可见高度上限为会话滚动区高度的一半（`Math.floor(clientHeight * 0.5)`），窗口变矮时临时收紧但不抹除已存值。展开任一行会钉住面板顶边，由 `.sam-body` 内部滚动承载新增内容；最后一行收起后解除顶边锁定，恢复展开前的有效高度（未手动设高时即内容自适应）。`进行中` 的状态图标以 1.6s 线性无限旋转，`prefers-reduced-motion: reduce` 时静止。
 - 面板跟随宿主主题，不提供独立开关：`.sam-panel` 默认使用亮色 `--sam-*` 调色板，`body[data-ds-dark-theme] .sam-panel` 将其替换为暗色调色板并设 `color-scheme: dark`。调色板覆盖外壳、展开详情、表单控件、反馈条和折叠阴影。审计会读取这些实时渲染表面的计算颜色，并核对两种主题下的 19 组主要文案/控件 token 对比度不低于 4.5:1；浅淡的装饰性 token 不在该对比度保证内。
 - 标题行的折叠控件带 `aria-expanded` 与 `aria-controls="sam-panel-body"`，切换 `.is-collapsed`。折叠后的面板高 42px，仍跟随 composer 宽度与中心，并使展开态面板的下边沿保持在原位。折叠规则使用 `margin-bottom: 0`，没有负偏移：底部锚定的 composer 吸收减少的高度，折叠行随之下移，原有堆叠间距保留且不发生遮挡。折叠态隐藏 `.sam-resizer`、`.sam-body`、`.sam-feedback`，并在 620px 及以下隐藏标题行计数。偏好以 `"1"` 写入 `superagent-mode:sam-panel-collapsed.v1`，展开时移除。同一次挂载内折叠再展开保留已打开的记录和钉住的顶边高度；刷新后重新展开会清除偏好并回到内容自适应高度。手动高度偏好仍单独保存在 `superagent-mode:sam-panel-height.v1`。
 
@@ -56,15 +56,19 @@
 
 `/sam-review <工单 id> <accepted|rejected> <revision> [备注]` 由 `superagent-mode-core` 仅在宿主提供 `commands` 服务时注册。前三个参数必填。备注选填，可以包含多个词；省略或只有空白时记为 `note: ""`。它是宿主斜杠命令，不是 agent 工具，也不是 HTTP 路由。点击面板按钮和直接在输入框键入这条命令走同一个处理器。
 
+### 人工结束命令
+
+`/sam-end <工单 id> [原因]` 与 `/sam-review` 一起注册。原因选填，可以包含多个词。它通过 `store.endWorkitem()` 写入终态 `cancelled`，固定记录 `endedBy: "local-user"` 与调用方的宿主 `commandId`；不需要 agent 提供 `expectedRevision`，不生成验收，也不计为完成。已处于终态的工单不会被改动。命令会把更新后的条目发布到 owner 会话，并在这次可选的投影刷新失败时报告出来，而不会撤销已落账的写入。面板把同一通路作为「进行中」或「已阻塞」记录展开后的**手动结束**按钮。缺少宿主 `commandId` 的命令会在写入前被拒绝。
+
 命令读取当前工单，要求状态为 `done`、result 为结构化对象，且 revision 与当前值完全一致。它写入 `acceptance`：`verdict`、`byType:"user"`、`by:"local-user"`、`at`、`basedOnRevision`、`note` 与本次调用宿主提供的 `commandId`，然后把更新后的工单发布到 owner 会话供投影刷新。宿主没有提供 `commandId` 时不写验收；非法 verdict、过期 revision、旧格式 result 或只读状态都会拒绝且不改数据。如果验收已存入但投影刷新发布失败，命令会说明已记录但未能刷新。命令报告自己的结果；store 的校验与事务规则仍是权威。持久化记录见下文「写入合同」。
 
 ## 安装
 
-从 npm 安装 `@ziyingzhishang/dsh-super-mode@1.0.2` 到桌面 profile 的 `~/.dsh/profiles/desktop/package.json`：
+从 npm 安装 `@ziyingzhishang/dsh-super-mode@1.1.0` 到桌面 profile 的 `~/.dsh/profiles/desktop/package.json`：
 
 ```jsonc
 {
-  "dependencies": { "@ziyingzhishang/dsh-super-mode": "^1.0.2" },
+  "dependencies": { "@ziyingzhishang/dsh-super-mode": "^1.1.0" },
   "dsh": { "profile": { "bundles": ["@ziyingzhishang/dsh-super-mode"] } }
 }
 ```
@@ -144,6 +148,17 @@
 - **verification**：新 done 保存 `version:2`、`acceptance:null`、证据核对结果与 `checkedAt`，视图 `verification.state:"unverified"`。旧字符串 result 或缺 version 的 done 只显示 `legacy-unverified`（不补造、不自动 accepted）。
 - **acceptance 分离**：store 的 `recordAcceptance()` 接受 `{verdict: accepted|rejected, byType: user|host, by, at, basedOnRevision, note}`，按 revision 绑定。`note` 可以省略或为空，统一归为 `""`；传入非字符串会被拒绝。revision 变化后视图显示 `stale-acceptance`。该 API **未注册为 agent 工具**；产品通路是上文的宿主 `/sam-review` 命令。命令固定写 `byType:"user"`、`by:"local-user"` 与宿主提供的 `commandId`；store API 本身仍不认证调用方，直接调用的代码可以给别的标注。注册它并不会让记录变成密码学签名，也不证明证据为真。
 - **quality**：`listWorkitems()` 返回的数组带 `quality`（cwd / assignee 覆盖率、unverified / legacy / accepted / stale 计数、未验收 done 数）；`mode_status` 输出一行质量摘要。旧数据不会被补字段。
+
+## 自动验收影子复核（Phase 1 实验，默认关闭）
+
+Phase 1 只跑「显式绑定 → 策略门禁 → 快照/材料 → 无工具 reviewer → 结构化影子结果」，**永不写 `acceptance`、`reviews`、投影或 UI**。没有配置策略时所有既有工单不受影响。
+
+- **配置**：`${stateDir}/auto-accept.json`（默认 `~/.dsh/superagent-mode/auto-accept.json`），须为 0600 普通文件，不读取仓库内同名文件。文件形如 `{"version":1,"policies":{"docs":{"enabled":true,"mode":"shadow","allowPaths":["docs/**"],"criteria":[{"id":"c1","statement":"..."}],"checks":[{"id":"links","argv":["node","tools/check.mjs"],"timeoutMs":30000}],"limits":{"maxReviewerMs":120000},"reviewer":{"preset":"superagent-reviewer"}}}}`。`checks` 至少一项且是宿主拥有的 argv（`shell:false`）；`reviewer.provider`/`model` 必须成对出现，省略时继承宿主默认。digest 取自规范化策略内容，绑定后任何策略变化都会阻断本次影子。
+- **open 绑定**：`workitem` 的 `open` 仅可额外传 `autoAccept:{policyId}`；只有 root 会话（非子代理、无 parent、delegationDepth=0）能绑定，且要求干净的 Git 工作区与可解析的基线 HEAD。未知字段、禁用/无效策略、非 Git、脏工作区都直接拒绝 open。子会话即使调用 `workitem` 也不能绑定。
+- **执行**：`done` 返回后，协调器按 `(工单 id, revision)` 在 `auto-accept-shadow/` 0600 日志中独占 claim，先落 `pending` 再异步启动 `superagent-reviewer`（无工具 preset，只收宿主材料包；上下文不继承，输出受 `outputSchema` 二次校验）。同一 revision 至多一次 attempt，重复 `done`/重复回调/重启都不会重跑；重启时遗留的 `pending` 记为 `host_interrupted`。
+- **不通过路径**：非 Git/工作区不干净/策略非法、路径越界、材料超限、空变更、`checks` 非零或超时/写文件、reviewer 超时、缺字段或 evidence 越界、复核期间快照/策略变化、root 消失/插件 dispose 都只会落影子结果（`blocked` / `cancelled` / `error` / `fail`），永远不进入 pass，也不改工单的 `done`、人工验收或展示。
+- **记录**：每条记录含工单、revision、策略与材料 digest、outcome/reason、criteria 结论、耗时、reviewer 与 usage（宿主可读时）。`pass` 也只是影子观察，不代表已验收；仍需人工裁决。Phase 2 的写入与 UI 不在本次范围，必须等影子报告达到门槛并另行批准。
+- **升级检查**：`superagent-reviewer` 依赖宿主的 `startActivation` / `outputSchema` / `agents.get` / preset 注入内部接口（见 `test/t0-probe/` 与 `docs/plans/2026-12-16-t0-probe-findings.md`）。宿主升级后用 T0 探针复验，失败即保持默认关闭。
 
 ## 只读开关
 
