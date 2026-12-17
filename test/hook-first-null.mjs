@@ -84,7 +84,14 @@ const useRef = (initial) => {
   return values[index];
 };
 
-const React = { Fragment, createElement, useState, useMemo, useRef };
+// Only hook order is under test here; the departure timer effect is a no-op
+// because this fixture never accepts a work item.
+const useEffect = () => {
+  cursor += 1;
+  log.push("useEffect");
+};
+
+const React = { Fragment, createElement, useState, useMemo, useRef, useEffect };
 const client = specification.factory((name) => {
   assert.equal(name, "react", "the client factory only asks for react");
   return React;

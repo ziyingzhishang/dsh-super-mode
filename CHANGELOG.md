@@ -2,6 +2,11 @@
 
 ## Unreleased — 2026-12-17
 
+### 缺陷修复
+
+- **验收反馈改为原地离场（WI-342 · 2026-12-17）**：普通验收成功不再在列表顶部弹绿色 banner；带宿主确认 `sourceEventSeq` 的验收成功让该行原地变为「已验收」+ 删除线，5 秒后自动离场。悬停或键盘聚焦可暂停倒计时，恢复后只续跑剩余时间；验收后焦点落到下一活动行，离场行 `role="group"` / `tabIndex=0`，并由 `aria-live="polite"` 区域播报。缺少 `sourceEventSeq` 时保留原来的投影未刷新提示路径。新增 `tools/verify-acceptance-departure.mjs`（CDP，16 项，覆盖真实 5 秒计时、悬停/焦点暂停与恢复、键盘焦点、删除线/动画和 ARIA）；`test/client.mjs` 增补假时钟计时、暂停、键盘与清理回归；`test:ui` / `verify:ui` 接入第 6 套 UI 审计。验证：`npm test` exit 0；`npm run verify:ui` exit 0（布局 200/200、交互 64/64、a11y 43/43、滚动条 65/65、状态表 82/82、离场 16/16）。
+- **工作项 loading 图标（2026-12-17）**：`working` 状态的 `.status-mark` 增加 `data-state="ongoing"`，命中 `dsh-codex-style` `KEEP_MOTION` 的 ongoing 豁免，修复手动「动效减弱」下 spinner 被压成静态的问题；`test/client.mjs` 增加仅 working 行携带该标记的回归断言。
+
 ### 架构走查与性能整改（S 系列）
 
 **WI-338 整改闭环（2026-12-17 续）**：按 GAP-ANALYSIS 推荐包完成 P0 证据、S-09 方案 A 与 S-10/S-27 受限实验。

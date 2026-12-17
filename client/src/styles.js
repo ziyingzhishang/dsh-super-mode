@@ -181,6 +181,40 @@
 .sam-panel .samx-chev { display: grid; place-items: center; color: var(--sam-icon-muted); }
 .sam-panel .samx-chev svg { display: block; width: 14px; height: 14px; }
 .sam-panel .samx-row:hover .samx-chev { color: var(--sam-accent); }
+/* verified acceptance: keep the slot, show the accepted state in place */
+.sam-panel .samx-row.is-leaving {
+  position: relative; overflow: hidden; cursor: default;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  background: var(--sam-surface); border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--sam-ok-border);
+}
+.sam-panel .samx-row.is-leaving:hover,
+.sam-panel .samx-row.is-leaving:focus-visible,
+.sam-panel .samx-row.is-leaving[data-sam-leaving-paused="true"] { background: var(--sam-hover); }
+.sam-panel .samx-row.is-leaving .samx-row-title {
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: var(--sam-ok-ink);
+}
+.sam-panel .samx-row.is-leaving .samx-row-meta { color: var(--sam-body-2); }
+.sam-panel .samx-leaving-bar {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
+  border-radius: 0 0 8px 8px; background: var(--sam-ok-ink);
+  transform-origin: left center; pointer-events: none;
+  animation-name: samx-leaving-bar;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+.sam-panel .samx-row.is-leaving[data-sam-leaving-paused="true"] .samx-leaving-bar { opacity: .55; }
+@keyframes samx-leaving-bar {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+.sam-panel .samx-sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%);
+  white-space: nowrap; border: 0;
+}
 .sam-panel .samx-empty { padding: 38px 22px 34px; text-align: center; }
 .sam-panel .samx-empty-icon {
   width: 40px; height: 40px; margin: 0 auto 11px; display: grid; place-items: center;
@@ -423,6 +457,7 @@
   .sam-panel .samx-detail-inner { padding: 14px 12px 20px; }
   .sam-panel .samx-detail-title { font-size: 17px; }
   .sam-panel .samx-row { grid-template-columns: 28px minmax(0, 1fr) auto 12px; gap: 0 8px; padding: 8px 7px 8px 8px; min-height: 56px; }
+  .sam-panel .samx-row.is-leaving { grid-template-columns: 28px minmax(0, 1fr) auto; }
   .sam-panel .samx-status { width: 24px; height: 24px; }
   .sam-panel .samx-pill, .sam-panel .samx-badge { padding: 0 7px; font-size: 12px; }
   .sam-panel .samx-row-title { font-size: 14px; }
@@ -441,6 +476,7 @@
   .sam-panel .samx-tab { padding: 0 5px; font-size: 12px; gap: 3px; }
   .sam-panel .samx-tab-n { min-width: 16px; padding: 0 4px; font-size: 12px; }
   .sam-panel .samx-row { grid-template-columns: 26px minmax(0, 1fr) auto 10px; gap: 0 6px; }
+  .sam-panel .samx-row.is-leaving { grid-template-columns: 26px minmax(0, 1fr) auto; }
   .sam-panel .samx-row-title { font-size: 14px; }
   .sam-panel .samx-pill { padding: 0 6px; font-size: 12px; }
   .sam-panel .samx-detail-inner { padding-left: 10px; padding-right: 10px; }

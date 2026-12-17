@@ -15,11 +15,11 @@ on machines without Chrome.
 The scripts that need a browser are:
 
 ```bash
-npm run test:ui      # layout + interaction + a11y + scrollbar + state-table audits
+npm run test:ui      # layout + interaction + a11y + scrollbar + state-table + acceptance-departure audits
 npm run verify:ui    # alias of test:ui
 ```
 
-`test:ui` / `verify:ui` now run five suites in order:
+`test:ui` / `verify:ui` now run six suites in order:
 
 1. `tools/verify-ui-layout.mjs` — 8 viewports (including 699/700/701 px boundaries), 25 checks each.
 2. `tools/verify-workitem-dock.mjs` — inbox/decision-bar interactions, theme, collapse, persistence and motion.
@@ -29,6 +29,9 @@ npm run verify:ui    # alias of test:ui
    suppression control, 65 checks (temporary screenshots/report stay in the OS tmpdir).
 5. `tools/verify-panel-state-table.mjs` — 15-step load/drag/collapse/reset/viewport/detail state
    transition table, 82 assertions.
+6. `tools/verify-acceptance-departure.mjs` — real-timer verified-acceptance departure: in-place
+   accepted styling, pointer/keyboard pause and remaining-time resume, focus restoration and the
+   polite live region, 16 checks.
 
 ## Browser discovery
 

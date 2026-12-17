@@ -29,10 +29,10 @@
   "devDependencies": { "@deepseek-ai/dsh-session-store": ">=0.2.3-alpha.4" },
   "scripts": {
     "test": "node test/smoke.mjs && node test/projection.mjs && node test/acceptance.mjs && node test/rework.mjs && node test/auto-accept.mjs && node test/end.mjs && node test/client.mjs && node test/i18n-keys.mjs && node test/hook-first-null.mjs && node test/geometry-adapter.mjs && node test/state-source.mjs && node test/projection-boundary.mjs && node test/archive-partition.mjs && node test/eventlog-incremental.mjs && node test/evidence-hash.mjs && node test/command-contract.mjs && node test/breakpoints.mjs && node test/mutable-slots.mjs && node test/sort-evidence.mjs && node test/lock-reclaim-race.mjs && node test/lock-race.mjs && node test/build-client.mjs",
-    "test:ui": "node tools/verify-ui-layout.mjs && node tools/verify-workitem-dock.mjs && node tools/verify-ui-a11y.mjs --report docs/ui-a11y-report.json && node tools/verify-scrollbars.mjs && node tools/verify-panel-state-table.mjs",
+    "test:ui": "node tools/verify-ui-layout.mjs && node tools/verify-workitem-dock.mjs && node tools/verify-ui-a11y.mjs --report docs/ui-a11y-report.json && node tools/verify-scrollbars.mjs && node tools/verify-panel-state-table.mjs && node tools/verify-acceptance-departure.mjs",
     "verify": "node core/cli.js verify",
     "bootstrap": "node core/cli.js bootstrap",
-    "verify:ui": "node tools/verify-ui-layout.mjs && node tools/verify-workitem-dock.mjs && node tools/verify-ui-a11y.mjs --report docs/ui-a11y-report.json && node tools/verify-scrollbars.mjs && node tools/verify-panel-state-table.mjs"
+    "verify:ui": "node tools/verify-ui-layout.mjs && node tools/verify-workitem-dock.mjs && node tools/verify-ui-a11y.mjs --report docs/ui-a11y-report.json && node tools/verify-scrollbars.mjs && node tools/verify-panel-state-table.mjs && node tools/verify-acceptance-departure.mjs"
   },
   "dsh": {
     "bundle": { "patch": "./cordis.patch.yml" },

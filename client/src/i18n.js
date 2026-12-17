@@ -381,6 +381,9 @@
         "inbox.detail.records": "记录",
         "inbox.reviewUnavailable": "当前宿主没有提供验收提交通道，这里只能查看。",
         "inbox.acceptedAria": "已验收工作项 {id}",
+        "inbox.leavingLabel": "已验收",
+        "inbox.leavingHint": "{seconds} 秒后移出列表 · 悬停或聚焦可暂停",
+        "inbox.leavingPaused": "移出已暂停 · 移开指针或离开焦点后继续",
       },
       en: {
         "inbox.tab.active": "Open",
@@ -417,6 +420,9 @@
         "inbox.detail.records": "Records",
         "inbox.reviewUnavailable": "This host exposes no review submission channel, so this view is read-only.",
         "inbox.acceptedAria": "Accepted work item {id}",
+        "inbox.leavingLabel": "Accepted",
+        "inbox.leavingHint": "Leaves the list in {seconds} s · hover or focus to pause",
+        "inbox.leavingPaused": "Removal paused · move away or blur to resume",
       },
     };
     Object.keys(INBOX_MESSAGES).forEach((locale) => {

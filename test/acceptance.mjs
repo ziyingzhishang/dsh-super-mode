@@ -95,7 +95,7 @@ function fixture() {
       locale: "en",
       publishItem(updated) {
         published.push(updated);
-        return { ok: true };
+        return { ok: true, seq: 41 };
       },
     });
     assert.equal(definition.name, "sam-review");
@@ -115,6 +115,7 @@ function fixture() {
     });
     assert.equal(result.kind, "success");
     assert.ok(result.text.includes("cmd-123"));
+    assert.equal(result.sourceEventSeq, 41, "a verified publication forwards its authoritative event seq");
     const accepted = store.getWorkitem(item.id);
     assert.equal(accepted.acceptance.verdict, "accepted");
     assert.equal(accepted.acceptance.byType, "user");
@@ -225,6 +226,7 @@ function fixture() {
       commandId: "cmd-no-note",
     });
     assert.equal(result.kind, "success");
+    assert.equal(result.sourceEventSeq, undefined, "a publication without a seq never fabricates verified feedback");
     const accepted = store.getWorkitem(item.id);
     assert.equal(accepted.acceptance.note, "");
     assert.equal(accepted.acceptance.commandId, "cmd-no-note");
@@ -349,6 +351,7 @@ function fixture() {
       assert.equal(calls[0].item.acceptance.commandId, "cmd-host-wired");
       assert.equal(result.kind, "success");
       assert.ok(result.text.includes("cmd-host-wired"));
+      assert.equal(result.sourceEventSeq, 42, "the real appendPluginRecord seq reaches the command result");
     } else {
       // Older Node versions do not expose synchronous module hooks. The write
       // still has to be recorded; only the publication assertion is skipped.

@@ -732,7 +732,13 @@ function bootScript(lang, variant, fixture) {
         });
       };
       harness.t = translator;
-      harness.submitAcceptance = function (payload) { harness.clicks.push({ type: "submit", payload }); return Promise.resolve({ ok: false, error: "layout harness: submit is disabled" }); };
+      harness.submitAcceptance = function (payload) {
+        harness.clicks.push({ type: "submit", payload });
+        // Most audits leave the default refusal in place. The acceptance
+        // departure audit sets acceptanceResult to exercise the verified
+        // success path (ok + sourceEventSeq) without touching client.js.
+        return Promise.resolve(harness.acceptanceResult || { ok: false, error: "layout harness: submit is disabled" });
+      };
       harness.submitRework = function (payload) {
         harness.clicks.push({ type: "rework", payload: payload || null });
         return new Promise(function (resolve) { harness.resolveRework = resolve; });

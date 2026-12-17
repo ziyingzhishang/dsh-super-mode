@@ -1,0 +1,839 @@
+{
+  "generatedAt": "2026-12-17T07:28:13.198Z",
+  "harness": "chrome-headless-shell over CDP with real pointer and keyboard events, live DOM measurements, computed styles and real timers (no screenshot-coordinate assertions)",
+  "source": "client.js (served unchanged; synthetic host harness with a verified-acceptance submit result)",
+  "passed": true,
+  "summary": {
+    "checks": 16,
+    "failures": 0
+  },
+  "checks": [
+    {
+      "id": "setup.rows",
+      "label": "three active rows are seeded in the documented display order",
+      "ok": true,
+      "evidence": {
+        "now": 82.70000000298023,
+        "present": false,
+        "paused": null,
+        "rowRole": null,
+        "rowTabIndex": null,
+        "rowAriaLabel": null,
+        "rowTitle": null,
+        "titleText": null,
+        "titleDecoration": null,
+        "pillText": null,
+        "barState": null,
+        "barTransform": null,
+        "barDuration": null,
+        "liveRole": "status",
+        "liveMode": "polite",
+        "liveAtomic": "true",
+        "liveText": "",
+        "feedback": null,
+        "openRows": [
+          "WI-901",
+          "WI-902",
+          "WI-903"
+        ],
+        "allRows": [
+          "WI-901",
+          "WI-902",
+          "WI-903"
+        ],
+        "activeOpen": null,
+        "activeLeaving": null,
+        "activeTag": "BODY",
+        "selectedTab": "active",
+        "tabs": [
+          "待处理3",
+          "已验收0",
+          "旧记录0"
+        ],
+        "acceptedTitleDecoration": "none"
+      }
+    },
+    {
+      "id": "departure.inPlace",
+      "label": "verified acceptance shows no success banner, removes only the open row from the active tab, and keeps the accepted row in its original slot",
+      "ok": true,
+      "evidence": {
+        "now": 240.20000000298023,
+        "present": true,
+        "paused": "false",
+        "rowRole": "group",
+        "rowTabIndex": 0,
+        "rowAriaLabel": "已验收工作项 WI-902 · 5 秒后移出列表 · 悬停或聚焦可暂停",
+        "rowTitle": "5 秒后移出列表 · 悬停或聚焦可暂停",
+        "titleText": "第二条待验收",
+        "titleDecoration": "line-through",
+        "pillText": "已验收",
+        "barState": "running",
+        "barTransform": "matrix(0.989999, 0, 0, 1, 0, 0)",
+        "barDuration": "5s",
+        "liveRole": "status",
+        "liveMode": "polite",
+        "liveAtomic": "true",
+        "liveText": "已验收工作项 WI-902 · 5 秒后移出列表 · 悬停或聚焦可暂停",
+        "feedback": null,
+        "openRows": [
+          "WI-901",
+          "WI-903"
+        ],
+        "allRows": [
+          "WI-901",
+          "WI-902",
+          "WI-903"
+        ],
+        "activeOpen": "WI-903",
+        "activeLeaving": null,
+        "activeTag": "BUTTON",
+        "selectedTab": "active",
+        "tabs": [
+          "待处理2",
+          "已验收1",
+          "旧记录0"
+        ],
+        "acceptedTitleDecoration": null
+      }
+    },
+    {
+      "id": "departure.strikethrough",
+      "label": "the in-place accepted title renders a real line-through",
+      "ok": true,
+      "evidence": {
+        "decoration": "line-through"
+      }
+    },
+    {
+      "id": "departure.focusRestored",
+      "label": "after acceptance the keyboard focus rests on the next active row rather than being dropped",
+      "ok": true,
+      "evidence": {
+        "focusRestored": true,
+        "activeOpen": "WI-903",
+        "activeTag": "BUTTON"
+      }
+    },
+    {
+      "id": "departure.a11y",
+      "label": "the leaving row is a focusable group with accepted/pause wording in its label and a polite atomic status region",
+      "ok": true,
+      "evidence": {
+        "rowRole": "group",
+        "rowTabIndex": 0,
+        "rowAriaLabel": "已验收工作项 WI-902 · 5 秒后移出列表 · 悬停或聚焦可暂停",
+        "liveRole": "status",
+        "liveMode": "polite",
+        "liveAtomic": "true",
+        "liveText": "已验收工作项 WI-902 · 5 秒后移出列表 · 悬停或聚焦可暂停",
+        "barDuration": "5s",
+        "barState": "running"
+      }
+    },
+    {
+      "id": "keyboard.shiftTabReachesRow",
+      "label": "Shift+Tab from the restored neighbor focuses the leaving row",
+      "ok": true,
+      "evidence": {
+        "activeLeaving": "WI-902",
+        "activeTag": "DIV"
+      }
+    },
+    {
+      "id": "keyboard.focusPauses",
+      "label": "focus pauses the countdown, its bar animation and the live-region wording",
+      "ok": true,
+      "evidence": {
+        "now": 245.5,
+        "present": true,
+        "paused": "true",
+        "rowRole": "group",
+        "rowTabIndex": 0,
+        "rowAriaLabel": "已验收工作项 WI-902 · 移出已暂停 · 移开指针或离开焦点后继续",
+        "rowTitle": "移出已暂停 · 移开指针或离开焦点后继续",
+        "titleText": "第二条待验收",
+        "titleDecoration": "line-through",
+        "pillText": "已验收",
+        "barState": "paused",
+        "barTransform": "matrix(0.986653, 0, 0, 1, 0, 0)",
+        "barDuration": "5s",
+        "liveRole": "status",
+        "liveMode": "polite",
+        "liveAtomic": "true",
+        "liveText": "已验收工作项 WI-902 · 移出已暂停 · 移开指针或离开焦点后继续",
+        "feedback": null,
+        "openRows": [
+          "WI-901",
+          "WI-903"
+        ],
+        "allRows": [
+          "WI-901",
+          "WI-902",
+          "WI-903"
+        ],
+        "activeOpen": null,
+        "activeLeaving": "WI-902",
+        "activeTag": "DIV",
+        "selectedTab": "active",
+        "tabs": [
+          "待处理2",
+          "已验收1",
+          "旧记录0"
+        ],
+        "acceptedTitleDecoration": null
+      }
+    },
+    {
+      "id": "keyboard.focusHoldsPastDeadline",
+      "label": "five seconds after acceptance the keyboard-held row is still in place with its bar frozen",
+      "ok": true,
+      "evidence": {
+        "elapsedSinceAccept": 5401.5,
+        "present": true,
+        "paused": "true",
+        "barState": "paused",
+        "pausedScale": 0.986653,
+        "heldScale": 0.986653
+      }
+    },
+    {
+      "id": "keyboard.tabResumes",
+      "label": "Tab moves focus to the next active row and resumes the remaining countdown",
+      "ok": true,
+      "evidence": {
+        "now": 5532.5,
+        "present": true,
+        "paused": "false",
+        "rowRole": "group",
+        "rowTabIndex": 0,
+        "rowAriaLabel": "已验收工作项 WI-902 · 5 秒后移出列表 · 悬停或聚焦可暂停",
+        "rowTitle": "5 秒后移出列表 · 悬停或聚焦可暂停",
+        "titleText": "第二条待验收",
+        "titleDecoration": "line-through",
+        "pillText": "已验收",
+        "barState": "running",
+        "barTransform": "matrix(0.986653, 0, 0, 1, 0, 0)",
+        "barDuration": "5s",
+        "liveRole": "status",
+        "liveMode": "polite",
+        "liveAtomic": "true",
+        "liveText": "已验收工作项 WI-902 · 5 秒后移出列表 · 悬停或聚焦可暂停",
+        "feedback": null,
+        "openRows": [
+          "WI-901",
+          "WI-903"
+        ],
+        "allRows": [
+          "WI-901",
+          "WI-902",
+          "WI-903"
+        ],
+        "activeOpen": "WI-903",
+        "activeLeaving": null,
+        "activeTag": "BUTTON",
+        "selectedTab": "active",
+        "tabs": [
+          "待处理2",
+          "已验收1",
+          "旧记录0"
+        ],
+        "acceptedTitleDecoration": null
+      }
+    },
+    {
+      "id": "timer.runsAfterResume",
+      "label": "after 1.5 seconds of resumed running the row is still present and its bar is moving",
+      "ok": true,
+      "evidence": {
+        "now": 7034.20000000298,
+        "present": true,
+        "paused": "false",
+        "rowRole": "group",
+        "rowTabIndex": 0,
+        "rowAriaLabel": "已验收工作项 WI-902 · 5 秒后移出列表 · 悬停或聚焦可暂停",
+        "rowTitle": "5 秒后移出列表 · 悬停或聚焦可暂停",
+        "titleText": "第二条待验收",
+        "titleDecoration": "line-through",
+        "pillText": "已验收",
+        "barState": "running",
+        "barTransform": "matrix(0.686654, 0, 0, 1, 0, 0)",
+        "barDuration": "5s",
+        "liveRole": "status",
+        "liveMode": "polite",
+        "liveAtomic": "true",
+        "liveText": "已验收工作项 WI-902 · 5 秒后移出列表 · 悬停或聚焦可暂停",
+        "feedback": null,
+        "openRows": [
+          "WI-901",
+          "WI-903"
+        ],
+        "allRows": [
+          "WI-901",
+          "WI-902",
+          "WI-903"
+        ],
+        "activeOpen": "WI-903",
+        "activeLeaving": null,
+        "activeTag": "BUTTON",
+        "selectedTab": "active",
+        "tabs": [
+          "待处理2",
+          "已验收1",
+          "旧记录0"
+        ],
+        "acceptedTitleDecoration": null
+      }
+    },
+    {
+      "id": "hover.pauses",
+      "label": "a real pointer hover over the leaving row pauses the countdown and bar",
+      "ok": true,
+      "evidence": {
+        "hoverPoint": {
+          "x": 827,
+          "y": 699,
+          "hitLeaving": "WI-902"
+        },
+        "hoverPaused": true,
+        "paused": "true",
+        "barState": "paused",
+        "ariaLabel": "已验收工作项 WI-902 · 移出已暂停 · 移开指针或离开焦点后继续"
+      }
+    },
+    {
+      "id": "hover.holdsPastRemaining",
+      "label": "the hovered row stays after its remaining time would have elapsed while paused",
+      "ok": true,
+      "evidence": {
+        "now": 11546.59999999404,
+        "present": true,
+        "paused": "true",
+        "barState": "paused"
+      }
+    },
+    {
+      "id": "hover.releaseRunsRemaining",
+      "label": "on pointer leave the countdown resumes and removes the row after its remaining segment, not a fresh five seconds",
+      "ok": true,
+      "evidence": {
+        "releaseResumed": true,
+        "removed": true,
+        "elapsedAfterRelease": 3416.2999999970198,
+        "runningBeforeHover": 1501.7000000029802,
+        "expectedRemainingApprox": 3498.2999999970198
+      }
+    },
+    {
+      "id": "departure.cleanup",
+      "label": "after the real five-second departure the row and its timer are gone, with the accepted count moved to the accepted tab",
+      "ok": true,
+      "evidence": {
+        "now": 14964.5,
+        "present": false,
+        "paused": null,
+        "rowRole": null,
+        "rowTabIndex": null,
+        "rowAriaLabel": null,
+        "rowTitle": null,
+        "titleText": null,
+        "titleDecoration": null,
+        "pillText": null,
+        "barState": null,
+        "barTransform": null,
+        "barDuration": null,
+        "liveRole": "status",
+        "liveMode": "polite",
+        "liveAtomic": "true",
+        "liveText": "",
+        "feedback": null,
+        "openRows": [
+          "WI-901",
+          "WI-903"
+        ],
+        "allRows": [
+          "WI-901",
+          "WI-903"
+        ],
+        "activeOpen": "WI-903",
+        "activeLeaving": null,
+        "activeTag": "BUTTON",
+        "selectedTab": "active",
+        "tabs": [
+          "待处理2",
+          "已验收1",
+          "旧记录0"
+        ],
+        "acceptedTitleDecoration": null
+      }
+    },
+    {
+      "id": "accepted.tabOwnsRow",
+      "label": "the accepted row is a normal row on the accepted tab once the departure finishes",
+      "ok": true,
+      "evidence": {
+        "now": 15003.29999999702,
+        "present": false,
+        "paused": null,
+        "rowRole": null,
+        "rowTabIndex": null,
+        "rowAriaLabel": null,
+        "rowTitle": null,
+        "titleText": null,
+        "titleDecoration": null,
+        "pillText": null,
+        "barState": null,
+        "barTransform": null,
+        "barDuration": null,
+        "liveRole": "status",
+        "liveMode": "polite",
+        "liveAtomic": "true",
+        "liveText": "",
+        "feedback": null,
+        "openRows": [
+          "WI-902"
+        ],
+        "allRows": [
+          "WI-902"
+        ],
+        "activeOpen": null,
+        "activeLeaving": null,
+        "activeTag": "BUTTON",
+        "selectedTab": "accepted",
+        "tabs": [
+          "待处理2",
+          "已验收1",
+          "旧记录0"
+        ],
+        "acceptedTitleDecoration": "none"
+      }
+    },
+    {
+      "id": "errors.clean",
+      "label": "the real acceptance, pause, resume and tab interactions log no harness, console or page errors",
+      "ok": true,
+      "evidence": {
+        "harness": [],
+        "page": [],
+        "clicks": [
+          {
+            "type": "submit",
+            "id": "WI-902",
+            "verdict": "accepted"
+          }
+        ]
+      }
+    }
+  ],
+  "record": {
+    "initial": {
+      "now": 82.70000000298023,
+      "present": false,
+      "paused": null,
+      "rowRole": null,
+      "rowTabIndex": null,
+      "rowAriaLabel": null,
+      "rowTitle": null,
+      "titleText": null,
+      "titleDecoration": null,
+      "pillText": null,
+      "barState": null,
+      "barTransform": null,
+      "barDuration": null,
+      "liveRole": "status",
+      "liveMode": "polite",
+      "liveAtomic": "true",
+      "liveText": "",
+      "feedback": null,
+      "openRows": [
+        "WI-901",
+        "WI-902",
+        "WI-903"
+      ],
+      "allRows": [
+        "WI-901",
+        "WI-902",
+        "WI-903"
+      ],
+      "activeOpen": null,
+      "activeLeaving": null,
+      "activeTag": "BODY",
+      "selectedTab": "active",
+      "tabs": [
+        "待处理3",
+        "已验收0",
+        "旧记录0"
+      ],
+      "acceptedTitleDecoration": "none"
+    },
+    "acceptAt": 126.59999999403954,
+    "accepted": {
+      "now": 240.20000000298023,
+      "present": true,
+      "paused": "false",
+      "rowRole": "group",
+      "rowTabIndex": 0,
+      "rowAriaLabel": "已验收工作项 WI-902 · 5 秒后移出列表 · 悬停或聚焦可暂停",
+      "rowTitle": "5 秒后移出列表 · 悬停或聚焦可暂停",
+      "titleText": "第二条待验收",
+      "titleDecoration": "line-through",
+      "pillText": "已验收",
+      "barState": "running",
+      "barTransform": "matrix(0.989999, 0, 0, 1, 0, 0)",
+      "barDuration": "5s",
+      "liveRole": "status",
+      "liveMode": "polite",
+      "liveAtomic": "true",
+      "liveText": "已验收工作项 WI-902 · 5 秒后移出列表 · 悬停或聚焦可暂停",
+      "feedback": null,
+      "openRows": [
+        "WI-901",
+        "WI-903"
+      ],
+      "allRows": [
+        "WI-901",
+        "WI-902",
+        "WI-903"
+      ],
+      "activeOpen": "WI-903",
+      "activeLeaving": null,
+      "activeTag": "BUTTON",
+      "selectedTab": "active",
+      "tabs": [
+        "待处理2",
+        "已验收1",
+        "旧记录0"
+      ],
+      "acceptedTitleDecoration": null
+    },
+    "focusRestored": true,
+    "pausedSnapshot": {
+      "now": 245.5,
+      "present": true,
+      "paused": "true",
+      "rowRole": "group",
+      "rowTabIndex": 0,
+      "rowAriaLabel": "已验收工作项 WI-902 · 移出已暂停 · 移开指针或离开焦点后继续",
+      "rowTitle": "移出已暂停 · 移开指针或离开焦点后继续",
+      "titleText": "第二条待验收",
+      "titleDecoration": "line-through",
+      "pillText": "已验收",
+      "barState": "paused",
+      "barTransform": "matrix(0.986653, 0, 0, 1, 0, 0)",
+      "barDuration": "5s",
+      "liveRole": "status",
+      "liveMode": "polite",
+      "liveAtomic": "true",
+      "liveText": "已验收工作项 WI-902 · 移出已暂停 · 移开指针或离开焦点后继续",
+      "feedback": null,
+      "openRows": [
+        "WI-901",
+        "WI-903"
+      ],
+      "allRows": [
+        "WI-901",
+        "WI-902",
+        "WI-903"
+      ],
+      "activeOpen": null,
+      "activeLeaving": "WI-902",
+      "activeTag": "DIV",
+      "selectedTab": "active",
+      "tabs": [
+        "待处理2",
+        "已验收1",
+        "旧记录0"
+      ],
+      "acceptedTitleDecoration": null
+    },
+    "heldSnapshot": {
+      "now": 5528.0999999940395,
+      "present": true,
+      "paused": "true",
+      "rowRole": "group",
+      "rowTabIndex": 0,
+      "rowAriaLabel": "已验收工作项 WI-902 · 移出已暂停 · 移开指针或离开焦点后继续",
+      "rowTitle": "移出已暂停 · 移开指针或离开焦点后继续",
+      "titleText": "第二条待验收",
+      "titleDecoration": "line-through",
+      "pillText": "已验收",
+      "barState": "paused",
+      "barTransform": "matrix(0.986653, 0, 0, 1, 0, 0)",
+      "barDuration": "5s",
+      "liveRole": "status",
+      "liveMode": "polite",
+      "liveAtomic": "true",
+      "liveText": "已验收工作项 WI-902 · 移出已暂停 · 移开指针或离开焦点后继续",
+      "feedback": null,
+      "openRows": [
+        "WI-901",
+        "WI-903"
+      ],
+      "allRows": [
+        "WI-901",
+        "WI-902",
+        "WI-903"
+      ],
+      "activeOpen": null,
+      "activeLeaving": "WI-902",
+      "activeTag": "DIV",
+      "selectedTab": "active",
+      "tabs": [
+        "待处理2",
+        "已验收1",
+        "旧记录0"
+      ],
+      "acceptedTitleDecoration": null
+    },
+    "focusHoldMs": 5281.0999999940395,
+    "resumedSnapshot": {
+      "now": 5532.5,
+      "present": true,
+      "paused": "false",
+      "rowRole": "group",
+      "rowTabIndex": 0,
+      "rowAriaLabel": "已验收工作项 WI-902 · 5 秒后移出列表 · 悬停或聚焦可暂停",
+      "rowTitle": "5 秒后移出列表 · 悬停或聚焦可暂停",
+      "titleText": "第二条待验收",
+      "titleDecoration": "line-through",
+      "pillText": "已验收",
+      "barState": "running",
+      "barTransform": "matrix(0.986653, 0, 0, 1, 0, 0)",
+      "barDuration": "5s",
+      "liveRole": "status",
+      "liveMode": "polite",
+      "liveAtomic": "true",
+      "liveText": "已验收工作项 WI-902 · 5 秒后移出列表 · 悬停或聚焦可暂停",
+      "feedback": null,
+      "openRows": [
+        "WI-901",
+        "WI-903"
+      ],
+      "allRows": [
+        "WI-901",
+        "WI-902",
+        "WI-903"
+      ],
+      "activeOpen": "WI-903",
+      "activeLeaving": null,
+      "activeTag": "BUTTON",
+      "selectedTab": "active",
+      "tabs": [
+        "待处理2",
+        "已验收1",
+        "旧记录0"
+      ],
+      "acceptedTitleDecoration": null
+    },
+    "runningSnapshot": {
+      "now": 7034.20000000298,
+      "present": true,
+      "paused": "false",
+      "rowRole": "group",
+      "rowTabIndex": 0,
+      "rowAriaLabel": "已验收工作项 WI-902 · 5 秒后移出列表 · 悬停或聚焦可暂停",
+      "rowTitle": "5 秒后移出列表 · 悬停或聚焦可暂停",
+      "titleText": "第二条待验收",
+      "titleDecoration": "line-through",
+      "pillText": "已验收",
+      "barState": "running",
+      "barTransform": "matrix(0.686654, 0, 0, 1, 0, 0)",
+      "barDuration": "5s",
+      "liveRole": "status",
+      "liveMode": "polite",
+      "liveAtomic": "true",
+      "liveText": "已验收工作项 WI-902 · 5 秒后移出列表 · 悬停或聚焦可暂停",
+      "feedback": null,
+      "openRows": [
+        "WI-901",
+        "WI-903"
+      ],
+      "allRows": [
+        "WI-901",
+        "WI-902",
+        "WI-903"
+      ],
+      "activeOpen": "WI-903",
+      "activeLeaving": null,
+      "activeTag": "BUTTON",
+      "selectedTab": "active",
+      "tabs": [
+        "待处理2",
+        "已验收1",
+        "旧记录0"
+      ],
+      "acceptedTitleDecoration": null
+    },
+    "hoverPoint": {
+      "x": 827,
+      "y": 699,
+      "hitLeaving": "WI-902"
+    },
+    "hoverSnapshot": {
+      "now": 7045.20000000298,
+      "present": true,
+      "paused": "true",
+      "rowRole": "group",
+      "rowTabIndex": 0,
+      "rowAriaLabel": "已验收工作项 WI-902 · 移出已暂停 · 移开指针或离开焦点后继续",
+      "rowTitle": "移出已暂停 · 移开指针或离开焦点后继续",
+      "titleText": "第二条待验收",
+      "titleDecoration": "line-through",
+      "pillText": "已验收",
+      "barState": "paused",
+      "barTransform": "matrix(0.683321, 0, 0, 1, 0, 0)",
+      "barDuration": "5s",
+      "liveRole": "status",
+      "liveMode": "polite",
+      "liveAtomic": "true",
+      "liveText": "已验收工作项 WI-902 · 移出已暂停 · 移开指针或离开焦点后继续",
+      "feedback": null,
+      "openRows": [
+        "WI-901",
+        "WI-903"
+      ],
+      "allRows": [
+        "WI-901",
+        "WI-902",
+        "WI-903"
+      ],
+      "activeOpen": "WI-903",
+      "activeLeaving": null,
+      "activeTag": "BUTTON",
+      "selectedTab": "active",
+      "tabs": [
+        "待处理2",
+        "已验收1",
+        "旧记录0"
+      ],
+      "acceptedTitleDecoration": null
+    },
+    "hoverHeld": {
+      "now": 11546.59999999404,
+      "present": true,
+      "paused": "true",
+      "rowRole": "group",
+      "rowTabIndex": 0,
+      "rowAriaLabel": "已验收工作项 WI-902 · 移出已暂停 · 移开指针或离开焦点后继续",
+      "rowTitle": "移出已暂停 · 移开指针或离开焦点后继续",
+      "titleText": "第二条待验收",
+      "titleDecoration": "line-through",
+      "pillText": "已验收",
+      "barState": "paused",
+      "barTransform": "matrix(0.679982, 0, 0, 1, 0, 0)",
+      "barDuration": "5s",
+      "liveRole": "status",
+      "liveMode": "polite",
+      "liveAtomic": "true",
+      "liveText": "已验收工作项 WI-902 · 移出已暂停 · 移开指针或离开焦点后继续",
+      "feedback": null,
+      "openRows": [
+        "WI-901",
+        "WI-903"
+      ],
+      "allRows": [
+        "WI-901",
+        "WI-902",
+        "WI-903"
+      ],
+      "activeOpen": "WI-903",
+      "activeLeaving": null,
+      "activeTag": "BUTTON",
+      "selectedTab": "active",
+      "tabs": [
+        "待处理2",
+        "已验收1",
+        "旧记录0"
+      ],
+      "acceptedTitleDecoration": null
+    },
+    "releasedAt": 11548.20000000298,
+    "goneAt": 14964.5,
+    "elapsedAfterRelease": 3416.2999999970198,
+    "runningBeforeHover": 1501.7000000029802,
+    "gone": {
+      "now": 14964.5,
+      "present": false,
+      "paused": null,
+      "rowRole": null,
+      "rowTabIndex": null,
+      "rowAriaLabel": null,
+      "rowTitle": null,
+      "titleText": null,
+      "titleDecoration": null,
+      "pillText": null,
+      "barState": null,
+      "barTransform": null,
+      "barDuration": null,
+      "liveRole": "status",
+      "liveMode": "polite",
+      "liveAtomic": "true",
+      "liveText": "",
+      "feedback": null,
+      "openRows": [
+        "WI-901",
+        "WI-903"
+      ],
+      "allRows": [
+        "WI-901",
+        "WI-903"
+      ],
+      "activeOpen": "WI-903",
+      "activeLeaving": null,
+      "activeTag": "BUTTON",
+      "selectedTab": "active",
+      "tabs": [
+        "待处理2",
+        "已验收1",
+        "旧记录0"
+      ],
+      "acceptedTitleDecoration": null
+    },
+    "acceptedTab": {
+      "now": 15003.29999999702,
+      "present": false,
+      "paused": null,
+      "rowRole": null,
+      "rowTabIndex": null,
+      "rowAriaLabel": null,
+      "rowTitle": null,
+      "titleText": null,
+      "titleDecoration": null,
+      "pillText": null,
+      "barState": null,
+      "barTransform": null,
+      "barDuration": null,
+      "liveRole": "status",
+      "liveMode": "polite",
+      "liveAtomic": "true",
+      "liveText": "",
+      "feedback": null,
+      "openRows": [
+        "WI-902"
+      ],
+      "allRows": [
+        "WI-902"
+      ],
+      "activeOpen": null,
+      "activeLeaving": null,
+      "activeTag": "BUTTON",
+      "selectedTab": "accepted",
+      "tabs": [
+        "待处理2",
+        "已验收1",
+        "旧记录0"
+      ],
+      "acceptedTitleDecoration": "none"
+    },
+    "errors": {
+      "harness": [],
+      "clicks": [
+        {
+          "type": "submit",
+          "id": "WI-902",
+          "verdict": "accepted"
+        }
+      ]
+    }
+  }
+}

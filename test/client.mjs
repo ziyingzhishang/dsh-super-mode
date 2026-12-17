@@ -115,6 +115,14 @@ function makeHookRenderer(props) {
   // it. hookSequence() returns that snapshot — the hook order contract.
   let sequence = [];
   let lastSequence = [];
+  let pendingEffects = [];
+  const depsChanged = (previous, deps) => (
+    !previous
+    || !Array.isArray(previous.deps)
+    || !Array.isArray(deps)
+    || previous.deps.length !== deps.length
+    || previous.deps.some((dep, i) => dep !== deps[i])
+  );
   React.useState = (initial) => {
     const index = cursor++;
     sequence.push("useState");
@@ -130,12 +138,7 @@ function makeHookRenderer(props) {
     const index = cursor++;
     sequence.push("useMemo");
     const previous = values[index];
-    const depsChanged = !previous
-      || !Array.isArray(previous.deps)
-      || !Array.isArray(deps)
-      || previous.deps.length !== deps.length
-      || previous.deps.some((dep, i) => dep !== deps[i]);
-    if (depsChanged) {
+    if (depsChanged(previous, deps)) {
       const value = factory();
       memoRuns += 1;
       values[index] = { deps: deps ? deps.slice() : deps, value };
@@ -150,10 +153,25 @@ function makeHookRenderer(props) {
     if (!(index in values)) values[index] = { current: initial };
     return values[index];
   };
+  // The dock's only effect owns the five-second departure timers. This runner
+  // follows React's dependency/cleanup contract so tests can drive real
+  // pause/resume transitions by advancing a fake clock.
+  React.useEffect = (effect, deps) => {
+    const index = cursor++;
+    sequence.push("useEffect");
+    const previous = values[index];
+    if (!depsChanged(previous, deps)) return;
+    pendingEffects.push(() => {
+      if (previous && typeof previous.cleanup === "function") previous.cleanup();
+      const cleanup = effect();
+      values[index] = { deps: Array.isArray(deps) ? deps.slice() : deps, cleanup };
+    });
+  };
   return {
     render() {
       cursor = 0;
       sequence = [];
+      pendingEffects = [];
       const resolved = typeof props === "function" ? props() : props;
       const tree = client.SamWorkitemDock(resolved);
       // A branch that skips hooks renders fine once and then corrupts the
@@ -161,6 +179,9 @@ function makeHookRenderer(props) {
       if (expectedHooks === null) expectedHooks = cursor;
       else assert.equal(cursor, expectedHooks, "every render must call the same number of hooks");
       lastSequence = sequence.slice();
+      const effects = pendingEffects;
+      pendingEffects = [];
+      effects.forEach((run) => run());
       return tree;
     },
     memoRuns: () => memoRuns,
@@ -309,6 +330,15 @@ const dockState = (items) => ({
   asOfSeq: 20,
   asOfAt: 1790000000000,
 });
+// Three active rows in display order; accepting the middle one proves the
+// leaving row keeps its slot between both neighbors.
+function leavingQueue() {
+  return [
+    makeItem({ id: "WI-301", title: "第一条待验收", updatedAt: "2026-12-15T15:30:00.000Z" }),
+    makeItem({ id: "WI-302", title: "第二条待验收", updatedAt: "2026-12-15T15:20:00.000Z" }),
+    makeItem({ id: "WI-303", title: "第三条待验收", updatedAt: "2026-12-15T15:10:00.000Z" }),
+  ];
+}
 
 // ---------------------------------------------------------------------------
 // Pure status and ordering contract
@@ -387,6 +417,46 @@ function openRow(runtime, id) {
   return runtime.render();
 }
 
+// Deterministic clock for the five-second departure contract. Effects still
+// receive real scheduled callbacks; only time is advanced explicitly here.
+function installFakeClock(start = 1_000_000) {
+  const realSetTimeout = globalThis.setTimeout;
+  const realClearTimeout = globalThis.clearTimeout;
+  const realNow = Date.now;
+  let now = start;
+  let nextId = 1;
+  const timers = new Map();
+  globalThis.setTimeout = (fn, ms = 0, ...args) => {
+    const id = nextId++;
+    timers.set(id, { fn, at: now + Math.max(0, Number(ms) || 0), args });
+    return id;
+  };
+  globalThis.clearTimeout = (id) => { timers.delete(id); };
+  Date.now = () => now;
+  return {
+    now: () => now,
+    pending: () => timers.size,
+    advance(ms) {
+      now += ms;
+      for (;;) {
+        const due = [...timers.entries()]
+          .filter(([, timer]) => timer.at <= now)
+          .sort((left, right) => left[1].at - right[1].at || left[0] - right[0]);
+        if (due.length === 0) break;
+        const [id, timer] = due[0];
+        timers.delete(id);
+        timer.fn(...timer.args);
+      }
+    },
+    restore() {
+      timers.clear();
+      globalThis.setTimeout = realSetTimeout;
+      globalThis.clearTimeout = realClearTimeout;
+      Date.now = realNow;
+    },
+  };
+}
+
 {
   const state = dockState([pending, revisionChanged, rejected, legacy, blocked, working, failed, accepted]);
   const runtime = makeHookRenderer({ useProjection: () => state, t });
@@ -432,6 +502,18 @@ function openRow(runtime, id) {
   assert.ok(compact(findAttr(view, "data-sam-open", "WI-103")).includes("已退回，等待执行者修改"));
   assert.ok(compact(findAttr(view, "data-sam-open", "WI-105")).includes("待决定"));
   assert.ok(compact(findAttr(view, "data-sam-open", "WI-106")).includes("执行中"));
+  // dsh-codex-style's reduced-motion layer exempts [data-state="ongoing"] (and
+  // its descendants); the working icon must carry that marker or it is frozen.
+  const workingRow = findAttr(view, "data-sam-open", "WI-106");
+  const ongoingMarks = findAllAttr(workingRow, "data-state", "ongoing");
+  assert.equal(ongoingMarks.length, 1, "the working status icon is marked as an ongoing loader");
+  assert.equal(ongoingMarks[0].props.className, "status-mark");
+  assert.equal(ongoingMarks[0].props["aria-hidden"], "true");
+  assert.ok(collect(ongoingMarks[0]).some((node) => node.type === "svg"), "the ongoing marker wraps the spinner svg");
+  for (const id of ["WI-101", "WI-103", "WI-105", "WI-107"]) {
+    assert.equal(findAllAttr(findAttr(view, "data-sam-open", id), "data-state", "ongoing").length, 0,
+      `non-working row ${id} carries no ongoing loader marker`);
+  }
   assert.equal(findAttr(view, "data-sam-artifact"), undefined, "artifact actions live in detail, not in list rows");
 
   findAttr(view, "data-sam-tab", "accepted").props.onClick();
@@ -798,6 +880,8 @@ console.log("ok: the evidence tab keeps host snapshot truth, dynamic numbering a
   assert.ok(compact(view).includes(zh["inbox.empty.active"]));
   assert.ok(compact(view).includes(hostText), "the host result text, including any projection warning, is surfaced");
   assert.ok(compact(findAttr(view, "data-sam-feedback")).includes(hostText));
+  assert.equal(findAttr(view, "data-sam-leaving", "WI-101"), undefined,
+    "a success without sourceEventSeq never fakes an in-place verified departure");
   const feedbackNode = findAttr(view, "data-sam-feedback");
   assert.equal(feedbackNode.props.role, "status", "S-21: success feedback is a polite status region");
   assert.equal(feedbackNode.props["aria-live"], undefined, "S-21: role=status/alert already implies a live region; aria-live is redundant");
@@ -822,6 +906,185 @@ console.log("ok: the evidence tab keeps host snapshot truth, dynamic numbering a
   assert.ok(compact(findAttr(view, "id", "sam-inbox-detail-panel")).includes("cmd-901"));
 }
 console.log("ok: accept submits a trimmed optional note, archives optimistically, and shows the host text");
+
+// ---------------------------------------------------------------------------
+// Verified acceptance: in-place accepted state, strikethrough, 5 s departure
+// ---------------------------------------------------------------------------
+
+{
+  const clock = installFakeClock();
+  try {
+    const state = dockState(leavingQueue());
+    const runtime = makeHookRenderer({
+      useProjection: () => state,
+      t,
+      submitAcceptance: async () => ({
+        ok: true,
+        commandId: "cmd-leave-1",
+        sourceEventSeq: 77,
+        text: "Human acceptance recorded for WI-302: accepted at revision 3. Command cmd-leave-1.",
+      }),
+    });
+    let view = openRow(runtime, "WI-302");
+    await findAttr(view, "data-sam-review-verdict", "accepted").props.onClick();
+    view = runtime.render();
+    assert.equal(findAttr(view, "data-sam-panel").props["data-view"], "list");
+    assert.equal(findAttr(view, "data-sam-feedback"), undefined, "verified acceptance has no banner");
+    assert.equal(findAttr(view, "data-sam-tab", "active").props["aria-selected"], "true");
+    assert.deepEqual(findAllAttr(view, "data-sam-open").map((row) => row.props["data-sam-workitem"]), ["WI-301", "WI-303"]);
+    assert.deepEqual(findAllAttr(view, "data-sam-workitem").map((row) => row.props["data-sam-workitem"]),
+      ["WI-301", "WI-302", "WI-303"], "the leaving row keeps its original slot");
+    const leavingRow = findAttr(view, "data-sam-leaving", "WI-302");
+    assert.ok(leavingRow, "the accepted row stays in place");
+    assert.equal(leavingRow.type, "div");
+    assert.equal(leavingRow.props.role, "group");
+    assert.equal(leavingRow.props.tabIndex, 0, "keyboard focus can hold the countdown");
+    assert.ok(String(leavingRow.props.className).includes("is-leaving"));
+    assert.ok(String(leavingRow.props.className).includes("status-accepted"));
+    assert.equal(leavingRow.props["data-sam-leaving-paused"], "false");
+    assert.ok(compact(leavingRow).includes("已验收"));
+    assert.ok(compact(leavingRow).includes("第二条待验收"));
+    const titleNode = collect(leavingRow).find((node) => node.props && String(node.props.className || "").includes("samx-row-title"));
+    assert.equal(titleNode.props.children, "第二条待验收");
+    const barNode = collect(leavingRow).find((node) => node.props && String(node.props.className || "").includes("samx-leaving-bar"));
+    assert.equal(barNode.props.style.animationDuration, "5000ms");
+    assert.equal(barNode.props.style.animationPlayState, "running");
+    assert.ok(leavingRow.props["aria-label"].includes("已验收工作项 WI-302"));
+    assert.ok(leavingRow.props["aria-label"].includes("5 秒后移出列表"));
+    const live = findAttr(view, "data-sam-leaving-status");
+    assert.ok(live, "a stable live region announces the verified acceptance");
+    assert.equal(live.props.role, "status");
+    assert.ok(compact(live).includes("已验收工作项 WI-302"));
+    assert.equal(clock.pending(), 1, "exactly one departure timer is armed");
+    clock.advance(4999);
+    view = runtime.render();
+    assert.ok(findAttr(view, "data-sam-leaving", "WI-302"), "the row is still present 1 ms before the deadline");
+    clock.advance(1);
+    view = runtime.render();
+    assert.equal(findAttr(view, "data-sam-leaving", "WI-302"), undefined, "the row leaves at five seconds");
+    assert.deepEqual(findAllAttr(view, "data-sam-workitem").map((row) => row.props["data-sam-workitem"]), ["WI-301", "WI-303"]);
+    assert.equal(clock.pending(), 0, "expiry cleans up its timer");
+    assert.deepEqual(findAllAttr(view, "data-sam-tab").map(compact), ["待处理 2", "已验收 1", "旧记录 0"]);
+    findAttr(view, "data-sam-tab", "accepted").props.onClick();
+    view = runtime.render();
+    assert.ok(findAttr(view, "data-sam-open", "WI-302"), "the accepted tab now owns the row as a normal accepted item");
+    assert.equal(findAttr(view, "data-sam-leaving", "WI-302"), undefined);
+  } finally {
+    clock.restore();
+  }
+}
+console.log("ok: verified acceptance keeps the row slot, marks it accepted, and leaves it after five seconds");
+
+// ---------------------------------------------------------------------------
+// Departure pause: hover and focus hold the countdown without consuming time;
+// releasing the last hold resumes only the remaining segment.
+// ---------------------------------------------------------------------------
+
+{
+  const clock = installFakeClock();
+  try {
+    const state = dockState(leavingQueue());
+    const runtime = makeHookRenderer({
+      useProjection: () => state,
+      t,
+      submitAcceptance: async () => ({
+        ok: true,
+        commandId: "cmd-leave-2",
+        sourceEventSeq: 78,
+        text: "Human acceptance recorded for WI-302: accepted at revision 3. Command cmd-leave-2.",
+      }),
+    });
+    let view = openRow(runtime, "WI-302");
+    await findAttr(view, "data-sam-review-verdict", "accepted").props.onClick();
+    view = runtime.render();
+    clock.advance(2000);
+    view = runtime.render();
+
+    let row = findAttr(view, "data-sam-leaving", "WI-302");
+    row.props.onMouseEnter();
+    view = runtime.render();
+    row = findAttr(view, "data-sam-leaving", "WI-302");
+    assert.equal(row.props["data-sam-leaving-paused"], "true");
+    assert.ok(row.props["aria-label"].includes("移出已暂停"));
+    assert.equal(row.props.title, zh["inbox.leavingPaused"]);
+    let barNode = collect(row).find((node) => node.props && String(node.props.className || "").includes("samx-leaving-bar"));
+    assert.equal(barNode.props.style.animationPlayState, "paused");
+    assert.equal(clock.pending(), 0, "a hover-paused row schedules no timer");
+    clock.advance(10000);
+    view = runtime.render();
+    assert.ok(findAttr(view, "data-sam-leaving", "WI-302"), "hover holds the row past the original deadline");
+
+    row = findAttr(view, "data-sam-leaving", "WI-302");
+    row.props.onFocus();
+    view = runtime.render();
+    row = findAttr(view, "data-sam-leaving", "WI-302");
+    row.props.onMouseLeave();
+    view = runtime.render();
+    row = findAttr(view, "data-sam-leaving", "WI-302");
+    assert.equal(row.props["data-sam-leaving-paused"], "true", "focus keeps the hold after hover ends");
+    assert.equal(clock.pending(), 0);
+    clock.advance(10000);
+    view = runtime.render();
+    assert.ok(findAttr(view, "data-sam-leaving", "WI-302"), "focus alone still holds the row");
+
+    row = findAttr(view, "data-sam-leaving", "WI-302");
+    row.props.onBlur();
+    view = runtime.render();
+    row = findAttr(view, "data-sam-leaving", "WI-302");
+    assert.equal(row.props["data-sam-leaving-paused"], "false");
+    assert.equal(row.props.title, zh["inbox.leavingHint"].replace("{seconds}", "5"));
+    assert.ok(row.props["aria-label"].includes("5 秒后移出列表"));
+    assert.equal(clock.pending(), 1, "resuming arms the remaining segment");
+    clock.advance(2999);
+    view = runtime.render();
+    assert.ok(findAttr(view, "data-sam-leaving", "WI-302"), "the resumed deadline is based on the remaining time");
+    clock.advance(1);
+    view = runtime.render();
+    assert.equal(findAttr(view, "data-sam-leaving", "WI-302"), undefined, "the row leaves after the remaining segment");
+  } finally {
+    clock.restore();
+  }
+}
+console.log("ok: hover and focus pause the five-second departure and resume only the remaining time");
+
+// ---------------------------------------------------------------------------
+// A tab switch ends an in-place departure instead of carrying a ghost across
+// tabs or letting a stale timer mutate another bucket.
+// ---------------------------------------------------------------------------
+
+{
+  const clock = installFakeClock();
+  try {
+    const state = dockState(leavingQueue());
+    const runtime = makeHookRenderer({
+      useProjection: () => state,
+      t,
+      submitAcceptance: async () => ({
+        ok: true,
+        commandId: "cmd-leave-3",
+        sourceEventSeq: 79,
+        text: "Human acceptance recorded for WI-302: accepted at revision 3. Command cmd-leave-3.",
+      }),
+    });
+    let view = openRow(runtime, "WI-302");
+    await findAttr(view, "data-sam-review-verdict", "accepted").props.onClick();
+    view = runtime.render();
+    assert.ok(findAttr(view, "data-sam-leaving", "WI-302"));
+    assert.equal(clock.pending(), 1);
+    findAttr(view, "data-sam-tab", "accepted").props.onClick();
+    view = runtime.render();
+    assert.equal(findAttr(view, "data-sam-leaving", "WI-302"), undefined, "switching tabs clears leaving ghosts");
+    assert.ok(findAttr(view, "data-sam-open", "WI-302"), "the accepted tab shows the normal accepted row");
+    assert.equal(clock.pending(), 0, "clearing the departure cancels its timer");
+    findAttr(view, "data-sam-tab", "active").props.onClick();
+    view = runtime.render();
+    assert.equal(findAttr(view, "data-sam-leaving", "WI-302"), undefined);
+    assert.deepEqual(findAllAttr(view, "data-sam-open").map((row) => row.props["data-sam-workitem"]), ["WI-301", "WI-303"]);
+  } finally {
+    clock.restore();
+  }
+}
+console.log("ok: switching tabs clears in-place departures and cancels their timers");
 
 // ---------------------------------------------------------------------------
 // Rejection: stays active, saves the note, keeps the form available for retry

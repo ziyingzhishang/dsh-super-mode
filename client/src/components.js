@@ -181,6 +181,12 @@ var writePanelCollapsedPreference = geometry.writePanelCollapsedPreference;
     }
     // === END command-contract ===
 
+    // A verified acceptance first stays in its list slot with the accepted
+    // state, then leaves in place. Hover and focus hold the countdown; the
+    // absolute timestamps keep the remaining time accurate across pauses and
+    // re-renders.
+    const ACCEPTANCE_LEAVE_MS = 5000;
+
     const PROJECTION_KEY = "samWorkitems";
 
     const BUCKETS = ["review", "rejected", "blocked", "failed", "cancelled", "working", "legacy", "accepted"];
@@ -696,7 +702,9 @@ var writePanelCollapsedPreference = geometry.writePanelCollapsedPreference;
       } else {
         shapes = [circle(), h("path", { key: "p", d: "M10 6.1v4.2l2.8 1.7", ...stroke })];
       }
-      return h("span", { className: "status-mark", "aria-hidden": "true" },
+      // [data-state="ongoing"] is the host's loading convention; dsh-codex-style's
+      // reduced-motion layer explicitly exempts it (and its descendants).
+      return h("span", { className: "status-mark", "aria-hidden": "true", ...(bucket === "working" ? { "data-state": "ongoing" } : {}) },
         h("svg", { viewBox: "0 0 20 20", width: 19, height: 19, fill: "none", focusable: "false" }, shapes));
     }
 
@@ -1168,6 +1176,7 @@ var writePanelCollapsedPreference = geometry.writePanelCollapsedPreference;
       const [busyId, setBusyId] = React.useState(null);
       const [reworkIssuedFor, setReworkIssuedFor] = React.useState(null);
       const [feedback, setFeedback] = React.useState(null);
+      const [leaving, setLeaving] = React.useState([]);
       // Artifact open feedback lives next to the clicked artifact row: the
       // panel-level feedback strip is reserved for acceptance/end actions.
       const [artifactStatuses, setArtifactStatuses] = React.useState({});
@@ -1242,12 +1251,41 @@ var writePanelCollapsedPreference = geometry.writePanelCollapsedPreference;
         () => (openItem ? (buckets[inboxBucketKey(detailBucket)] || []).findIndex((item) => item.id === openItem.id) : -1),
         [openItem, buckets, detailBucket],
       );
+      // In-place departure: only verified acceptances enter `leaving`. Each
+      // timer is derived from the entry's absolute deadline segments, so a
+      // hover/focus pause does not consume time and resuming neither resets
+      // nor restarts the five seconds. The cleanup closes the window between
+      // re-renders, and paused entries deliberately schedule no timer.
+      React.useEffect(() => {
+        if (leaving.length === 0) return undefined;
+        const now = Date.now();
+        const timers = [];
+        leaving.forEach((entry) => {
+          if (entry.hovering || entry.focused) return;
+          const startedAt = typeof entry.startedAt === "number" ? entry.startedAt : now;
+          const elapsed = Math.max(0, now - startedAt);
+          const wait = Math.max(0, entry.remainingMs - elapsed);
+          timers.push(setTimeout(() => {
+            setLeaving((previous) => previous.flatMap((current) => {
+              if (current.id !== entry.id) return [current];
+              if (current.hovering || current.focused) return [current];
+              const currentStart = typeof current.startedAt === "number" ? current.startedAt : Date.now();
+              const remaining = current.remainingMs - Math.max(0, Date.now() - currentStart);
+              if (remaining <= 0) return [];
+              return [{ ...current, remainingMs: remaining, startedAt: Date.now() }];
+            }));
+          }, wait));
+        });
+        return () => {
+          timers.forEach((timer) => clearTimeout(timer));
+        };
+      }, [leaving]);
       // WI-314 / S-33: with nothing to show (or no projection yet) the dock
       // must leave no chrome at all. Both early returns live after the last
       // unconditional hook so a null -> object projection re-renders the full
       // panel through the same hook order/count.
       if (!rawState || typeof rawState !== "object") return null;
-      if (displayItems.length === 0) return null;
+      if (displayItems.length === 0 && leaving.length === 0) return null;
 
       const counts = { active: buckets.active.length, accepted: buckets.accepted.length, legacy: buckets.legacy.length };
       const canSubmit = typeof submitAcceptance === "function";
@@ -1351,6 +1389,9 @@ var writePanelCollapsedPreference = geometry.writePanelCollapsedPreference;
         scrollMemory.detailTop = 0;
         setFeedback(null);
         setArtifactStatuses({});
+        // Leaving rows belong to the old list's slot. Switching tabs ends the
+        // in-place departure instead of carrying ghosts into another bucket.
+        setLeaving([]);
         setFilter(next);
         afterRender((node) => {
           const scroller = node.querySelector("[data-sam-list-scroll]");
@@ -1435,6 +1476,27 @@ var writePanelCollapsedPreference = geometry.writePanelCollapsedPreference;
         setDrafts((previous) => ({ ...previous, [id]: value }));
       }
 
+      // Hover and focus are independent holds on one countdown. Only the
+      // transition into/out of the paused state adjusts the remaining segment;
+      // a second hold entering or one of two holds leaving changes nothing.
+      function setLeavingHold(id, field, value) {
+        setLeaving((previous) => previous.map((entry) => {
+          if (entry.id !== id || entry[field] === value) return entry;
+          const wasPaused = entry.hovering || entry.focused;
+          const next = { ...entry, [field]: value };
+          const isPaused = next.hovering || next.focused;
+          if (!wasPaused && isPaused) {
+            const now = Date.now();
+            const startedAt = typeof entry.startedAt === "number" ? entry.startedAt : now;
+            next.remainingMs = Math.max(0, entry.remainingMs - Math.max(0, now - startedAt));
+            next.startedAt = null;
+          } else if (wasPaused && !isPaused) {
+            next.startedAt = Date.now();
+          }
+          return next;
+        }));
+      }
+
       function artifactStatusFor(item, index) {
         return artifactStatuses[artifactFeedbackKey(item, index)] || null;
       }
@@ -1511,18 +1573,57 @@ var writePanelCollapsedPreference = geometry.writePanelCollapsedPreference;
             delete next[item.id];
             return next;
           });
-          // Both verdicts return to the list. Accept resets the list to the
-          // top (the item moves to the accepted tab); reject restores the
-          // list position the reviewer came from.
-          const restoreTop = verdict === "accepted" ? 0 : scrollMemory.listTop;
-          scrollMemory.listTop = restoreTop;
-          setFeedback({
-            ok: true,
-            text: typeof result.text === "string" && result.text ? result.text : t("accept.recorded"),
-          });
-          setOpenId(null);
-          setDetailTab("summary");
-          afterRender((node) => focusListTarget(node, verdict === "accepted" ? null : item.id, restoreTop));
+          // The host only returns `sourceEventSeq` after it has refreshed the
+          // owner's authoritative projection. That is the narrow contract for
+          // an in-place verified acceptance: the row keeps its slot, shows the
+          // accepted state with a strikethrough, and leaves after five
+          // pauseable seconds. A missing seq means the old projection warning
+          // path must stay visible; we never guess from the free-form text.
+          const acceptedInPlace = verdict === "accepted"
+            && typeof result.sourceEventSeq === "number"
+            && Number.isFinite(result.sourceEventSeq);
+          if (acceptedInPlace) {
+            const sourceList = buckets[safeFilter] || [];
+            const sourceIndex = sourceList.findIndex((candidate) => candidate.id === item.id);
+            const neighbor = sourceList[sourceIndex + 1] || sourceList[sourceIndex - 1] || null;
+            setLeaving((previous) => [
+              ...previous.filter((entry) => entry.id !== item.id),
+              {
+                id: item.id,
+                filter: safeFilter,
+                index: sourceIndex >= 0 ? sourceIndex : sourceList.length,
+                durationMs: ACCEPTANCE_LEAVE_MS,
+                remainingMs: ACCEPTANCE_LEAVE_MS,
+                startedAt: Date.now(),
+                hovering: false,
+                focused: false,
+                // The local decision is already reflected in displayItems; this
+                // snapshot only keeps the row coherent if a projection drops
+                // the item before the departure finishes.
+                item: {
+                  ...item,
+                  verification: { ...(item.verification || {}), state: "accepted" },
+                  acceptance,
+                },
+              },
+            ]);
+            setOpenId(null);
+            setDetailTab("summary");
+            afterRender((node) => focusListTarget(node, neighbor ? neighbor.id : null, scrollMemory.listTop));
+          } else {
+            // Both verdicts return to the list. Fallback accept (host has not
+            // published a verified refresh) resets to the top and keeps the
+            // projection warning banner; reject restores the original scroll.
+            const restoreTop = verdict === "accepted" ? 0 : scrollMemory.listTop;
+            scrollMemory.listTop = restoreTop;
+            setFeedback({
+              ok: true,
+              text: typeof result.text === "string" && result.text ? result.text : t("accept.recorded"),
+            });
+            setOpenId(null);
+            setDetailTab("summary");
+            afterRender((node) => focusListTarget(node, verdict === "accepted" ? null : item.id, restoreTop));
+          }
         } else {
           let message = t("accept.unknownError");
           if (result && typeof result.error === "string" && result.error) message = result.error;
@@ -1691,9 +1792,53 @@ var writePanelCollapsedPreference = geometry.writePanelCollapsedPreference;
           collapseButton);
 
         const currentList = buckets[safeFilter] || [];
-        const rows = currentList.map((item) => {
-          const bucket = workitemBucket(item);
+        const leavingRows = leaving
+          .filter((entry) => entry.filter === safeFilter && !currentList.some((item) => item.id === entry.id))
+          .slice()
+          .sort((left, right) => left.index - right.index);
+        const rowModels = currentList.map((item) => ({ item, entry: null, bucket: workitemBucket(item) }));
+        leavingRows.forEach((entry) => {
+          const item = displayItems.find((candidate) => candidate.id === entry.id) || entry.item;
+          if (!item) return;
+          const at = Math.min(Math.max(0, entry.index), rowModels.length);
+          rowModels.splice(at, 0, { item, entry, bucket: "accepted" });
+        });
+        const leavingHint = t("inbox.leavingHint", { seconds: String(ACCEPTANCE_LEAVE_MS / 1000) });
+        const leavingAria = (entry) => t("inbox.acceptedAria", { id: String(entry.id) }) + " · "
+          + (entry.hovering || entry.focused ? t("inbox.leavingPaused") : leavingHint);
+        const rows = rowModels.map(({ item, entry, bucket }) => {
           const tone = inboxTone(bucket);
+          if (entry) {
+            const paused = Boolean(entry.hovering || entry.focused);
+            return h("div", {
+              key: item.id,
+              className: "samx-row status-accepted is-leaving",
+              "data-sam-workitem": item.id,
+              "data-sam-leaving": item.id,
+              "data-sam-leaving-paused": paused ? "true" : "false",
+              role: "group",
+              tabIndex: 0,
+              "aria-label": leavingAria(entry),
+              title: paused ? t("inbox.leavingPaused") : leavingHint,
+              onMouseEnter: () => setLeavingHold(entry.id, "hovering", true),
+              onMouseLeave: () => setLeavingHold(entry.id, "hovering", false),
+              onFocus: () => setLeavingHold(entry.id, "focused", true),
+              onBlur: () => setLeavingHold(entry.id, "focused", false),
+            },
+            h("span", { className: "samx-status " + tone }, statusMark("accepted")),
+            h("span", { className: "samx-row-main" },
+              h("span", { className: "samx-row-title" }, item.title ? String(item.title) : String(item.id)),
+              h("span", { className: "samx-row-meta" }, inboxRowMeta(item, "accepted", t))),
+            h("span", { className: "samx-pill " + tone }, t("inbox.leavingLabel")),
+            h("span", {
+              className: "samx-leaving-bar",
+              "aria-hidden": "true",
+              style: {
+                animationDuration: String(entry.durationMs) + "ms",
+                animationPlayState: paused ? "paused" : "running",
+              },
+            }));
+          }
           return h("button", {
             key: item.id,
             type: "button",
@@ -1713,7 +1858,7 @@ var writePanelCollapsedPreference = geometry.writePanelCollapsedPreference;
         });
 
         let empty = null;
-        if (currentList.length === 0) {
+        if (rowModels.length === 0) {
           empty = h("div", { className: "samx-empty", role: "status" },
             h("span", { className: "samx-empty-icon" }, statusMark(safeFilter === "legacy" ? "legacy" : "accepted")),
             h("h3", null, t("inbox.empty." + safeFilter)),
@@ -1757,6 +1902,13 @@ var writePanelCollapsedPreference = geometry.writePanelCollapsedPreference;
           role: "tabpanel",
           "aria-labelledby": "sam-inbox-tab-" + safeFilter,
         },
+        h("div", {
+          className: "samx-sr-only",
+          role: "status",
+          "aria-live": "polite",
+          "aria-atomic": "true",
+          "data-sam-leaving-status": "",
+        }, leavingRows.length > 0 ? leavingRows.map(leavingAria).join(" ") : ""),
         safeFilter === "legacy" && currentList.length > 0
           ? h("div", { className: "samx-banner", role: "note" }, inboxInfoIcon(), h("span", null, t("inbox.legacyBanner")))
           : null,

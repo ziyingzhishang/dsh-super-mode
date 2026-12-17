@@ -1,5 +1,5 @@
 {
-  "count": 198,
+  "count": 201,
   "keys": [
     "accept.accept",
     "accept.basedOn",
@@ -102,6 +102,9 @@
     "inbox.emptyHint",
     "inbox.evidencePending",
     "inbox.fieldsLabel",
+    "inbox.leavingHint",
+    "inbox.leavingLabel",
+    "inbox.leavingPaused",
     "inbox.legacyBanner",
     "inbox.noteEmpty",
     "inbox.position",

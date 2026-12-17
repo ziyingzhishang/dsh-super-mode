@@ -890,6 +890,7 @@ function makeRenderHarness(client, React, state) {
   const values = [];
   let cursor = 0;
   let sequence = [];
+  let pendingEffects = [];
 
   React.useState = (initial) => {
     const index = cursor++;
@@ -915,6 +916,20 @@ function makeRenderHarness(client, React, state) {
     if (!(index in values)) values[index] = { current: initial };
     return values[index];
   };
+  React.useEffect = (effect, deps) => {
+    const index = cursor++;
+    sequence.push("useEffect");
+    const previous = values[index];
+    const changed = !previous || !Array.isArray(previous.deps) || !Array.isArray(deps)
+      || previous.deps.length !== deps.length
+      || previous.deps.some((dep, i) => dep !== deps[i]);
+    if (!changed) return;
+    pendingEffects.push(() => {
+      if (previous && typeof previous.cleanup === "function") previous.cleanup();
+      const cleanup = effect();
+      values[index] = { deps: Array.isArray(deps) ? deps.slice() : deps, cleanup };
+    });
+  };
 
   let current = { state };
   const props = { t: KEY_T, useProjection: () => current.state };
@@ -923,7 +938,12 @@ function makeRenderHarness(client, React, state) {
     render() {
       cursor = 0;
       sequence = [];
-      return client.SamWorkitemDock(props);
+      pendingEffects = [];
+      const tree = client.SamWorkitemDock(props);
+      const effects = pendingEffects;
+      pendingEffects = [];
+      effects.forEach((run) => run());
+      return tree;
     },
     sequence() { return sequence.slice(); },
     lastSequence: () => sequence.slice(),

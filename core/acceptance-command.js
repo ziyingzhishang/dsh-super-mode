@@ -89,10 +89,18 @@ export function createAcceptanceCommand(store, options = {}) {
         }
       }
       if (publication?.ok === true) {
-        return {
+        const result = {
           kind: "success",
           text: fill(t.recorded, { id: review.id, verdict: review.verdict, revision: review.basedOnRevision, commandId }),
         };
+        // The remote command result may carry the authoritative domain event
+        // that owns the refreshed presentation. Forward the publication seq so
+        // the dock can distinguish a verified in-place refresh from the
+        // "recorded but projection not refreshed" warning path below.
+        if (typeof publication.seq === "number" && Number.isFinite(publication.seq)) {
+          result.sourceEventSeq = publication.seq;
+        }
+        return result;
       }
       const reason = publication?.code ?? publication?.error ?? t.unknownReason;
       return {
