@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T02:53:10.206Z",
+  "generatedAt": "2026-12-17T02:54:24.238Z",
   "harness": "chrome-headless-shell over CDP with real pointer events and dynamic DOM measurement (no screenshot-coordinate assertions)",
   "source": "client.js (served unchanged; synthetic host harness with composer-card and conversation-scroll geometry)",
   "storageKey": "superagent-mode:sam-panel-height.v1",

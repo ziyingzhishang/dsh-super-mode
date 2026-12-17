@@ -1044,23 +1044,23 @@ window.__ModuleLoader__.load({
     gap: 3px;
     padding: 1px 6px;
     border: 1px solid var(--sam-ok-border);
-      border-radius: 999px;
-      background: var(--sam-ok-bg);
-      color: var(--sam-ok-ink);
-      font-size: 12px;
-      font-weight: 600;
-      line-height: 1.5;
-      white-space: nowrap;
-    }
-    .sam-panel .artifact-badge-mark { color: var(--sam-tick); font-size: 12px; line-height: 1; }
+    border-radius: 999px;
+    background: var(--sam-ok-bg);
+    color: var(--sam-ok-ink);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+  .sam-panel .artifact-badge-mark { color: var(--sam-tick); font-size: 12px; line-height: 1; }
   .sam-panel .artifact-feedback {
     margin: -1px 8px 4px 46px;
     padding: 4px 7px;
     border: 1px solid var(--sam-err-border);
-      border-radius: 6px;
-      background: var(--sam-err-bg);
-      color: var(--sam-err-ink);
-      font-size: 12px;
+    border-radius: 6px;
+    background: var(--sam-err-bg);
+    color: var(--sam-err-ink);
+    font-size: 12px;
     line-height: 1.45;
     overflow-wrap: anywhere;
   }
