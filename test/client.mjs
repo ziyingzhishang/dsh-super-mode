@@ -348,6 +348,12 @@ function openRow(runtime, id) {
   assert.equal(findAttr(view, "data-sam-review-form"), undefined, "the list never renders an acceptance form");
   assert.equal(findAttr(view, "data-sam-back"), undefined);
   assert.equal(findAttr(view, "data-sam-detail-tab"), undefined);
+  const resizer = findAttr(view, "data-sam-resizer");
+  assert.equal(resizer.props.role, "separator", "S-01: the resizer keeps its separator role");
+  assert.equal(resizer.props.tabIndex, 0, "S-01: the resizer is keyboard focusable");
+  assert.equal(resizer.props["aria-orientation"], "horizontal");
+  assert.equal(resizer.props["aria-valuenow"], 160, "S-01: the resizer exposes its height as a range value");
+  assert.ok(resizer.props["aria-label"], "S-01: the resizer has a localised label");
 
   const activeIds = findAllAttr(view, "data-sam-open").map((row) => String(row.props["data-sam-workitem"]));
   assert.deepEqual([...activeIds].sort(), ["WI-101", "WI-103", "WI-105", "WI-106", "WI-107", "WI-108"].sort());
@@ -726,6 +732,9 @@ console.log("ok: the evidence tab keeps host snapshot truth, dynamic numbering a
   assert.ok(compact(view).includes(zh["inbox.empty.active"]));
   assert.ok(compact(view).includes(hostText), "the host result text, including any projection warning, is surfaced");
   assert.ok(compact(findAttr(view, "data-sam-feedback")).includes(hostText));
+  const feedbackNode = findAttr(view, "data-sam-feedback");
+  assert.equal(feedbackNode.props.role, "status", "S-21: success feedback is a polite status region");
+  assert.equal(feedbackNode.props["aria-live"], undefined, "S-21: role=status/alert already implies a live region; aria-live is redundant");
   assert.equal(findAttr(view, "data-sam-review-verdict"), undefined, "the form closes after success");
   assert.equal(findAttr(view, "data-sam-review-note"), undefined);
 
@@ -1356,8 +1365,8 @@ console.log("ok: apply wires the optional sidebar service and supplies props wit
 
 assert.equal(typeof client.STYLE_TEXT, "string");
 assert.ok(client.STYLE_TEXT.includes(".sam-panel"));
-assert.ok(client.STYLE_TEXT.includes(".sam-panel .workitem"));
-assert.equal(/^\s*\.workitem\s*\{/m.test(client.STYLE_TEXT), false, "generic prototype selectors must be scoped under .sam-panel");
+  assert.equal(client.STYLE_TEXT.includes(".sam-panel .workitem"), false, "S-04: the dead prototype row styles are removed");
+  assert.equal(/^\s*\.workitem\s*\{/m.test(client.STYLE_TEXT), false, "generic prototype selectors must be scoped under .sam-panel");
 assert.ok(client.STYLE_TEXT.includes("@keyframes"), "the prototype entrance animation is retained");
 assert.ok(client.STYLE_TEXT.includes("prefers-reduced-motion"));
 assert.ok(client.STYLE_TEXT.includes("body[data-ds-dark-theme] .sam-panel"), "the host dark attribute selects the dark palette");
@@ -1380,6 +1389,55 @@ assert.match(client.MESSAGES.zh["panel.collapseHint"] || "", /保持底边位置
 assert.match(client.MESSAGES.en["panel.collapseHint"] || "", /bottom edge/);
 assert.ok(/\.sam-panel\.is-collapsed\s+\.sam-body,[\s\S]{0,120}?display:\s*none/.test(client.STYLE_TEXT),
   "the collapsed surface hides the body without unmounting its state");
-console.log("ok: prototype CSS is embedded and scoped under .sam-panel");
+  console.log("ok: prototype CSS is embedded and scoped under .sam-panel");
+
+  // -------------------------------------------------------------------------
+  // W1 remediation assertions (S-04 / S-08 / S-15 / S-16 / S-22)
+  // -------------------------------------------------------------------------
+
+  {
+    // S-04: dead prototype renderers are no longer exported.
+    for (const deadFn of ["renderDecision", "renderWorkitem", "chevronIcon", "rowNoteText"]) {
+      assert.equal(typeof client[deadFn], "undefined", "S-04: dead renderer removed: " + deadFn);
+    }
+    // S-04: their dedicated styles are gone; the live surface stays.
+    for (const deadSel of [".workitem-head", ".row-status", ".row-note", ".row-title", ".row-copy", ".detail-grid", ".eyebrow", ".chevron", ".btn-end"]) {
+      assert.equal(client.STYLE_TEXT.includes(deadSel), false, "S-04: dead selector removed: " + deadSel);
+    }
+    assert.equal(/\.sam-panel \.decision\s*\{/.test(client.STYLE_TEXT), false, "S-04: the decision aside rule is removed");
+    assert.ok(client.STYLE_TEXT.includes(".sam-panel .detail"), "S-04: the live details panel surface is retained");
+    assert.ok(client.STYLE_TEXT.includes(".decision-result"), "S-04: the live decision-result summary is retained");
+  }
+
+  {
+    // S-08: breakpoints are a single exported constant that JS and CSS both read.
+    assert.deepEqual(client.BREAKPOINTS, { narrow: 700, medium: 760, compact: 620, small: 500, tiny: 360 });
+    assert.ok(client.STYLE_TEXT.includes(`@media (max-width: ${client.BREAKPOINTS.medium}px)`), "S-08: STYLE_TEXT medium breakpoint tracks BREAKPOINTS");
+    assert.ok(client.STYLE_TEXT.includes(`@media (max-width: ${client.BREAKPOINTS.compact}px)`), "S-08: STYLE_TEXT compact breakpoint tracks BREAKPOINTS");
+    assert.ok(client.INBOX_STYLE.includes(`@media (max-width: ${client.BREAKPOINTS.narrow}px)`), "S-08: INBOX_STYLE narrow breakpoint tracks BREAKPOINTS");
+    assert.ok(client.INBOX_STYLE.includes(`@media (max-width: ${client.BREAKPOINTS.small}px)`), "S-08: INBOX_STYLE small breakpoint tracks BREAKPOINTS");
+    assert.ok(client.INBOX_STYLE.includes(`@media (max-width: ${client.BREAKPOINTS.tiny}px)`), "S-08: INBOX_STYLE tiny breakpoint tracks BREAKPOINTS");
+  }
+
+  {
+    // S-15: locale resolution is deterministic; unknown locales fall back to zh.
+    assert.equal(client.resolveLocale("en-US"), "en");
+    assert.equal(client.resolveLocale("zh-CN"), "zh");
+    assert.equal(client.resolveLocale("fr-FR"), "zh");
+    assert.ok(["en", "zh"].includes(client.resolveLocale("")), "S-15: an empty locale resolves to a supported locale");
+  }
+
+  {
+    // S-16: the sort key is parsed once and exported; ordering is unchanged.
+    assert.equal(client.timestampKey("2026-12-15T05:00:00.000Z"), Date.parse("2026-12-15T05:00:00.000Z"));
+    assert.equal(client.timestampKey(undefined), 0);
+    assert.equal(client.timestampKey("garbage"), 0);
+  }
+
+  {
+    // S-22: forced-colors and increased-contrast support are present.
+    assert.ok(client.INBOX_STYLE.includes("@media (forced-colors: active)"), "S-22: forced-colors palette is present");
+    assert.ok(client.INBOX_STYLE.includes("@media (prefers-contrast: more)"), "S-22: increased-contrast focus is present");
+  }
 
 console.log("\nclient checks passed");
