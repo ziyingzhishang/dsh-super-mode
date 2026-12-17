@@ -7,9 +7,21 @@
  * their real implementations live in apply()/createArtifactOpener().
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { parseAcceptanceInput } from "../core/acceptance-command.js";
 import { parseEndInput } from "../core/end-command.js";
+import {
+  ACCEPTANCE_COMMAND,
+  END_COMMAND,
+  ACCEPTANCE_VERDICTS,
+  COMMAND_CONTRACT,
+  formatAcceptanceInput,
+  formatEndInput,
+  validateAcceptancePayload,
+  validateEndPayload,
+} from "../lib/command-contract.js";
+import { renderClientContract, CLIENT_MARKERS } from "../tools/generate-command-contract.mjs";
 
 const priorWindow = globalThis.window;
 let specification;
@@ -1260,10 +1272,10 @@ console.log("ok: the client bridge submits a parseable sam-review line and propa
 
   const invalidId = await submitEnd({ id: "WI 42", reason: "Why" });
   assert.equal(invalidId.ok, false);
-  assert.match(invalidId.error, /id must be non-empty/);
+  assert.match(invalidId.error, /不能为空/);
   const invalidReason = await submitEnd({ id: "WI-42", reason: { text: "Why" } });
   assert.equal(invalidReason.ok, false);
-  assert.match(invalidReason.error, /reason must be a string/);
+  assert.match(invalidReason.error, /必须是字符串/);
   assert.equal(executed.length, 2, "invalid requests never reach the host command bridge");
 
   nextResponse = { ok: true, value: { commandId: "cmd-9", result: { kind: "error", text: "No such work item." } } };
@@ -1486,5 +1498,91 @@ assert.ok(/\.sam-panel\.is-collapsed\s+\.sam-body,[\s\S]{0,120}?display:\s*none/
     assert.ok(runtime.memoRuns() > before, "S-05: a real input change (new items) must recompute derived data");
     assert.ok(findAttr(view, "data-sam-panel"), "the panel stays mounted through the input change");
   }
+
+// ---------------------------------------------------------------------------
+// S-12b: the client command construction is driven by the shared contract
+// (lib/command-contract.js), inlined as a generated copy. The inlined region
+// must be byte-identical to the generator output and behaviorally identical to
+// the lib module, and the client bridges must emit the same bytes.
+// ---------------------------------------------------------------------------
+
+{
+  // 1. The inlined region equals the generator output (single source of truth).
+  const clientSource = readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  const lines = clientSource.split("\n");
+  const beginIdx = lines.findIndex((line) => line.includes(CLIENT_MARKERS.begin));
+  const endIdx = lines.findIndex((line) => line.includes(CLIENT_MARKERS.end));
+  assert.ok(beginIdx !== -1 && endIdx !== -1 && endIdx > beginIdx, "client.js carries the command-contract marker pair");
+  const inlined = lines.slice(beginIdx + 1, endIdx)
+    .map((line) => (line.startsWith("    ") ? line.slice(4) : line))
+    .join("\n").trimEnd() + "\n";
+  assert.equal(inlined, renderClientContract(), "inlined client contract is byte-identical to the generator output");
+
+  // 2. The generated copy is behaviorally identical to lib/command-contract.js.
+  const copy = new Function(
+    renderClientContract()
+    + "\nreturn { ACCEPTANCE_COMMAND, END_COMMAND, ACCEPTANCE_VERDICTS, COMMAND_CONTRACT, parseAcceptanceInput, formatAcceptanceInput, validateAcceptancePayload, parseEndInput, formatEndInput, validateEndPayload };",
+  )();
+  assert.equal(copy.ACCEPTANCE_COMMAND, ACCEPTANCE_COMMAND);
+  assert.equal(copy.END_COMMAND, END_COMMAND);
+  assert.deepEqual(copy.ACCEPTANCE_VERDICTS, ACCEPTANCE_VERDICTS);
+  assert.deepEqual(copy.COMMAND_CONTRACT, COMMAND_CONTRACT);
+
+  const reviews = [
+    { id: "WI-42", verdict: "accepted", basedOnRevision: 3, note: "Checked line one\nline two" },
+    { id: "WI-42", verdict: "rejected", basedOnRevision: 3 },
+    { id: "WI-7", verdict: "accepted", basedOnRevision: 12, note: "" },
+    { id: "WI-1", verdict: "accepted", basedOnRevision: 3, note: "  spaced  " },
+  ];
+  const ends = [
+    { id: "WI-42", reason: " No longer needed " },
+    { id: "WI-42" },
+    { id: "WI-7", reason: "multi\nline  " },
+  ];
+  for (const review of reviews) {
+    assert.equal(copy.formatAcceptanceInput(review), formatAcceptanceInput(review));
+    assert.deepEqual(copy.parseAcceptanceInput(copy.formatAcceptanceInput(review)), parseAcceptanceInput(formatAcceptanceInput(review)));
+    assert.deepEqual(copy.validateAcceptancePayload(review), validateAcceptancePayload(review));
+  }
+  for (const request of ends) {
+    assert.equal(copy.formatEndInput(request), formatEndInput(request));
+    assert.deepEqual(copy.parseEndInput(copy.formatEndInput(request)), parseEndInput(formatEndInput(request)));
+    assert.deepEqual(copy.validateEndPayload(request), validateEndPayload(request));
+  }
+  for (const bad of [
+    { verdict: "accepted", basedOnRevision: 1 },
+    { id: "WI-1", basedOnRevision: 1 },
+    { id: "WI-1", verdict: "maybe", basedOnRevision: 1 },
+    { id: "WI-1", verdict: "accepted", basedOnRevision: -1 },
+    { id: "WI-1", verdict: "accepted", basedOnRevision: 1, note: 42 },
+  ]) {
+    assert.throws(() => copy.validateAcceptancePayload(bad));
+    assert.throws(() => validateAcceptancePayload(bad));
+  }
+  for (const bad of [{ reason: "x" }, { id: "WI-1", reason: 42 }]) {
+    assert.throws(() => copy.validateEndPayload(bad));
+    assert.throws(() => validateEndPayload(bad));
+  }
+
+  // 3. The client bridges emit lines byte-identical to the contract format.
+  let capturedAcceptance;
+  const submit = client.createAcceptanceSubmitter(async (_sessionId, line) => {
+    capturedAcceptance = line;
+    return { ok: true, value: { commandId: "c1", result: { kind: "success", text: "ok" } } };
+  }, "session-A");
+  const acceptancePayload = { id: "WI-42", verdict: "accepted", basedOnRevision: 3, note: "hi there" };
+  await submit(acceptancePayload);
+  assert.equal(capturedAcceptance, "/" + ACCEPTANCE_COMMAND + " " + formatAcceptanceInput(acceptancePayload));
+
+  let capturedEnd;
+  const endSubmit = client.createEndSubmitter(async (_sessionId, line) => {
+    capturedEnd = line;
+    return { ok: true, value: { commandId: "c2", result: { kind: "success", text: "ok" } } };
+  }, "session-A");
+  const endPayload = { id: "WI-42", reason: "done now" };
+  await endSubmit(endPayload);
+  assert.equal(capturedEnd, "/" + END_COMMAND + " " + formatEndInput(endPayload));
+}
+console.log("ok: the client command construction is driven by the shared contract (byte-identical generated copy)");
 
 console.log("\nclient checks passed");
