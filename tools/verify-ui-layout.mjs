@@ -159,6 +159,38 @@ async function runViewport(page, viewport) {
   check("detail.fonts", "labels stay at >=12px and primary copy at >=14px in the detail", detail.fonts.small.length === 0 && detail.fonts.bodySmall.length === 0, detail.fonts);
   check("detail.overflow", "no document, panel or child horizontal overflow in the detail", detail.docOverflow <= 1 && detail.panelOverflow <= 1 && detail.overflowing.length === 0, { docOverflow: detail.docOverflow, panelOverflow: detail.panelOverflow, overflowing: detail.overflowing });
 
+  await page.evaluate("document.querySelector('[data-sam-artifact]').click()");
+  await page.waitFor("document.querySelector('[data-sam-artifact-row=\"0\"]') && document.querySelector('[data-sam-artifact-row=\"0\"]').getAttribute('data-sam-artifact-state') === 'opened'", { label: `${name} artifact opened` });
+  const artifact = await page.evaluate(`(() => {
+    const panel = document.querySelector("[data-sam-panel]");
+    const rows = Array.from(panel.querySelectorAll("[data-sam-artifact-row]"));
+    const first = rows[0];
+    const badge = first ? first.querySelector("[data-sam-artifact-badge]") : null;
+    const panelRect = panel.getBoundingClientRect();
+    const rowRect = first ? first.getBoundingClientRect() : null;
+    const badgeRect = badge ? badge.getBoundingClientRect() : null;
+    return {
+      states: rows.map((row) => row.getAttribute("data-sam-artifact-state")),
+      badgeText: badge ? badge.innerText.trim().replace(/\\s+/g, " ") : null,
+      badgeRole: badge ? badge.getAttribute("role") : null,
+      badgeFont: badge ? parseFloat(getComputedStyle(badge).fontSize) : null,
+      panelTip: panel.querySelectorAll("[data-sam-feedback]").length,
+      rowErrors: panel.querySelectorAll("[data-sam-artifact-feedback]").length,
+      badgeInsideRow: Boolean(rowRect && badgeRect && badgeRect.left >= rowRect.left - 1 && badgeRect.right <= rowRect.right + 1 && badgeRect.top >= rowRect.top - 1 && badgeRect.bottom <= rowRect.bottom + 1),
+      docOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      panelOverflow: panel.scrollWidth - panel.clientWidth,
+      harnessErrors: (window.__samHarness && window.__samHarness.errors) || [],
+    };
+  })()`);
+  check("artifact.inline", "opening a preview adds a badge only to its own row, removes the panel tip, and stays inside the row",
+    artifact.states[0] === "opened" && artifact.states[1] === "idle" && artifact.badgeRole === "status"
+      && Boolean(artifact.badgeText && artifact.badgeText.includes("已打开"))
+      && artifact.badgeFont >= 12
+      && artifact.panelTip === 0 && artifact.rowErrors === 0 && artifact.badgeInsideRow
+      && artifact.docOverflow <= 1 && artifact.panelOverflow <= 1
+      && artifact.harnessErrors.length === 0 && page.errors.length === 0,
+    artifact);
+
   await page.evaluate("(() => { const scroller = document.querySelector('[data-sam-detail-scroll]'); scroller.scrollTop = scroller.scrollHeight; })()");
   await sleep(120);
   const scrolled = await facts(page);
@@ -191,6 +223,15 @@ async function runViewport(page, viewport) {
   await sleep(200);
   const afterEscape = await page.evaluate("(() => ({ view: document.querySelector('[data-sam-panel]').getAttribute('data-view'), rows: document.querySelectorAll('[data-sam-open]').length, active: String(document.activeElement && document.activeElement.className || '') }))()");
   check("keyboard.escape", "Escape returns from detail to the list", afterEscape.view === "list" && afterEscape.rows === 3, afterEscape);
+
+  const expandedArrow = await page.evaluate("(() => { const path = document.querySelector('[data-sam-panel] [data-sam-panel-collapse] path'); return { d: path && path.getAttribute('d'), expanded: document.querySelector('[data-sam-panel] [data-sam-panel-collapse]').getAttribute('aria-expanded') }; })()");
+  check("collapse.arrowExpanded", "the expanded header shows a downward chevron to collapse", expandedArrow.expanded === "true" && expandedArrow.d === "M3.4 6.2L8 10.8l4.6-4.6", expandedArrow);
+  await page.evaluate("document.querySelector('[data-sam-panel] [data-sam-panel-collapse]').click()");
+  await page.waitFor("document.querySelector('[data-sam-panel]').getAttribute('data-sam-collapsed') === 'true'", { label: `${name} collapsed` });
+  const collapsedArrow = await page.evaluate("(() => { const path = document.querySelector('[data-sam-panel] [data-sam-panel-collapse] path'); return { d: path && path.getAttribute('d'), expanded: document.querySelector('[data-sam-panel] [data-sam-panel-collapse]').getAttribute('aria-expanded') }; })()");
+  check("collapse.arrowCollapsed", "the collapsed row shows an upward chevron to expand", collapsedArrow.expanded === "false" && collapsedArrow.d === "M3.4 9.8L8 5.2l4.6 4.6", collapsedArrow);
+  await page.evaluate("document.querySelector('[data-sam-panel] [data-sam-panel-collapse]').click()");
+  await page.waitFor("document.querySelector('[data-sam-panel]').getAttribute('data-sam-collapsed') === 'false'", { label: `${name} expanded again` });
 
   return {
     name, width, height, stack,

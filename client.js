@@ -396,7 +396,7 @@ window.__ModuleLoader__.load({
         "end.failed": "结束失败：{error}",
         "end.noHost": "当前宿主没有提供手动结束能力。",
         "accept.localBy": "本机",
-        "artifact.opened": "已打开 {name}",
+        "artifact.opened": "已打开",
         "artifact.preview": "预览",
         "artifact.open": "打开",
         "artifact.error.noCwd": "缺少工作目录，无法定位这个文件产物。",
@@ -469,7 +469,7 @@ window.__ModuleLoader__.load({
         "end.failed": "End failed: {error}",
         "end.noHost": "This host does not provide manual end.",
         "accept.localBy": "local user",
-        "artifact.opened": "Opened {name}",
+        "artifact.opened": "Opened",
         "artifact.preview": "Preview",
         "artifact.open": "Open",
         "artifact.error.noCwd": "The file artifact has no workspace directory to resolve.",
@@ -1027,6 +1027,44 @@ window.__ModuleLoader__.load({
       outline-offset: 2px;
     }
   }
+
+  /* Artifact feedback is row-local: a badge on the opened artifact row and
+     an inline error beneath a failed row. It never uses the panel tip strip. */
+  .sam-panel .artifact-entry { display: flex; flex-direction: column; min-width: 0; }
+  .sam-panel .artifact-actions {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+  .sam-panel .artifact-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 6px;
+    border: 1px solid var(--sam-ok-border);
+      border-radius: 999px;
+      background: var(--sam-ok-bg);
+      color: var(--sam-ok-ink);
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.5;
+      white-space: nowrap;
+    }
+    .sam-panel .artifact-badge-mark { color: var(--sam-tick); font-size: 12px; line-height: 1; }
+  .sam-panel .artifact-feedback {
+    margin: -1px 8px 4px 46px;
+    padding: 4px 7px;
+    border: 1px solid var(--sam-err-border);
+      border-radius: 6px;
+      background: var(--sam-err-bg);
+      color: var(--sam-err-ink);
+      font-size: 12px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .sam-panel .artifact[aria-busy="true"] { opacity: .55; cursor: progress; }
 `;
 
     const BUCKETS = ["review", "rejected", "blocked", "failed", "cancelled", "working", "legacy", "accepted"];
@@ -1565,6 +1603,12 @@ window.__ModuleLoader__.load({
       return t("row." + bucket);
     }
 
+    function artifactFeedbackKey(item, index) {
+      const id = item && item.id !== undefined && item.id !== null ? String(item.id) : "";
+      const revision = item && item.revision !== undefined && item.revision !== null ? String(item.revision) : "";
+      return id + "\u0000" + revision + "\u0000" + String(index);
+    }
+
     function renderArtifactRow(artifact, index, item, view) {
       const t = view.t;
       const kind = artifact && artifact.kind;
@@ -1577,14 +1621,36 @@ window.__ModuleLoader__.load({
         return h("div", { className: "artifact artifact-static", key: "static-" + index }, icon, copy);
       }
       const action = kind === "url" ? t("artifact.open") : t("artifact.preview");
-      return h("button", {
-        type: "button",
+      const status = view.artifactStatusFor ? view.artifactStatusFor(item, index) : null;
+      const opening = Boolean(status && status.state === "opening");
+      const opened = Boolean(status && status.state === "opened");
+      const error = status && status.state === "error" ? String(status.text || "") : "";
+      const badge = opened
+        ? h("span", {
+          className: "artifact-badge",
+          role: "status",
+          "data-sam-artifact-badge": "opened",
+        },
+        h("span", { className: "artifact-badge-mark", "aria-hidden": "true" }, "✓"),
+        t("artifact.opened"))
+        : null;
+      return h("div", {
         key: "open-" + index,
+        className: "artifact-entry",
+        "data-sam-artifact-row": String(index),
+        "data-sam-artifact-state": status && status.state ? status.state : "idle",
+      },
+      h("button", {
+        type: "button",
         className: "artifact",
         "data-sam-artifact": kind,
-        disabled: !view.canOpenArtifacts,
-        onClick: () => view.openArtifact(item, artifact),
-      }, icon, copy, h("span", { className: "artifact-open" }, action));
+        disabled: !view.canOpenArtifacts || opening,
+        "aria-busy": opening ? "true" : undefined,
+        onClick: () => view.openArtifact(item, artifact, index),
+      }, icon, copy, h("span", { className: "artifact-actions" }, badge, h("span", { className: "artifact-open" }, action))),
+      error
+        ? h("p", { className: "artifact-feedback", role: "alert", "data-sam-artifact-feedback": "" }, error)
+        : null);
     }
 
     function renderSelfReport(item, view, startNumber) {
@@ -2671,6 +2737,9 @@ window.__ModuleLoader__.load({
       const [drafts, setDrafts] = React.useState({});
       const [busyId, setBusyId] = React.useState(null);
       const [feedback, setFeedback] = React.useState(null);
+      // Artifact open feedback lives next to the clicked artifact row: the
+      // panel-level feedback strip is reserved for acceptance/end actions.
+      const [artifactStatuses, setArtifactStatuses] = React.useState({});
       const [noteOpenId, setNoteOpenId] = React.useState(null);
       const [collapsed, setCollapsed] = React.useState(() => (
         readPanelCollapsedPreference(typeof window !== "undefined" ? window : null)
@@ -2703,8 +2772,8 @@ window.__ModuleLoader__.load({
 
       const rawState = typeof useProjection === "function" ? useProjection(PROJECTION_KEY) : null;
       // S-33: keep every hook unconditional. A null first projection must run
-      // the same 11 useState + 4 useRef + 4 useMemo as a later object
-      // projection, so the empty-state early return happens only after the
+      // the same hook sequence as a later object projection, so the empty-state
+      // early return happens only after the
       // last hook below.
       const state = rawState && typeof rawState === "object" ? rawState : {};
       const sourceItems = Array.isArray(state.items) ? state.items : [];
@@ -2805,6 +2874,7 @@ window.__ModuleLoader__.load({
           if (scroller) scrollMemory.listTop = scroller.scrollTop;
         }
         setFeedback(null);
+        setArtifactStatuses({});
         setNoteOpenId(null);
         setOpenId(id);
         setDetailTab("summary");
@@ -2833,6 +2903,7 @@ window.__ModuleLoader__.load({
         const lastId = openId;
         const restoreTop = scrollMemory.listTop;
         setFeedback(null);
+        setArtifactStatuses({});
         setNoteOpenId(null);
         setOpenId(null);
         setDetailTab("summary");
@@ -2845,6 +2916,7 @@ window.__ModuleLoader__.load({
         scrollMemory.listTop = 0;
         scrollMemory.detailTop = 0;
         setFeedback(null);
+        setArtifactStatuses({});
         setFilter(next);
         afterRender((node) => {
           const scroller = node.querySelector("[data-sam-list-scroll]");
@@ -2929,8 +3001,25 @@ window.__ModuleLoader__.load({
         setDrafts((previous) => ({ ...previous, [id]: value }));
       }
 
-      async function handleDiagnosticOpen(item, artifact) {
-        if (!canOpenArtifacts) return { ok: false, errorKey: "artifact.error.openFailed" };
+      function artifactStatusFor(item, index) {
+        return artifactStatuses[artifactFeedbackKey(item, index)] || null;
+      }
+
+      async function handleDiagnosticOpen(item, artifact, index) {
+        const statusKey = artifactFeedbackKey(item, index);
+        if (!canOpenArtifacts) {
+          const errorKey = "artifact.error.openFailed";
+          setArtifactStatuses((previous) => ({
+            ...previous,
+            [statusKey]: { state: "error", text: t(errorKey) },
+          }));
+          return { ok: false, errorKey };
+        }
+        setFeedback(null);
+        setArtifactStatuses((previous) => ({
+          ...previous,
+          [statusKey]: { state: "opening" },
+        }));
         let result;
         try {
           result = await openArtifact(item, artifact);
@@ -2938,12 +3027,18 @@ window.__ModuleLoader__.load({
           result = { ok: false, errorKey: "artifact.error.openFailed" };
         }
         if (result && result.ok === true) {
-          setFeedback({ ok: true, text: t("artifact.opened", { name: artifactName(artifact) }) });
+          setArtifactStatuses((previous) => ({
+            ...previous,
+            [statusKey]: { state: "opened" },
+          }));
         } else {
           const key = result && ARTIFACT_ERROR_KEYS.indexOf(result.errorKey) !== -1
             ? result.errorKey
             : "artifact.error.openFailed";
-          setFeedback({ ok: false, text: t(key) });
+          setArtifactStatuses((previous) => ({
+            ...previous,
+            [statusKey]: { state: "error", text: t(key) },
+          }));
         }
         return result;
       }
@@ -3067,6 +3162,7 @@ window.__ModuleLoader__.load({
         submitReview,
         endWorkitem,
         openArtifact: handleDiagnosticOpen,
+        artifactStatusFor,
       };
 
       const collapseButton = h("button", {
@@ -3078,7 +3174,7 @@ window.__ModuleLoader__.load({
         "aria-label": t(collapsed ? "panel.expand" : "panel.collapse"),
         title: t(collapsed ? "panel.expandHint" : "panel.collapseHint"),
         onClick: toggleCollapsed,
-      }, collapsed ? inboxChevronDown() : inboxChevronUp());
+      }, collapsed ? inboxChevronUp() : inboxChevronDown());
 
       const brand = h("div", { className: "samx-brand" },
         h("span", { className: "samx-mark", "aria-hidden": "true" }, samIcon()),

@@ -615,6 +615,8 @@ console.log("ok: list and detail tabs expose a roving-tabindex keyboard model wi
     assert.equal(collapse.props["aria-controls"], "sam-panel-body");
     assert.equal(collapse.props["aria-label"], zh["panel.collapse"]);
     assert.equal(collapse.props.title, zh["panel.collapseHint"]);
+    assert.equal(findAttr(collapse, "d").props.d, "M3.4 6.2L8 10.8l4.6-4.6",
+      "the expanded panel's collapse control points down");
     assert.ok(findAttr(view, "id", "sam-panel-body"));
 
     collapse.props.onClick();
@@ -626,6 +628,8 @@ console.log("ok: list and detail tabs expose a roving-tabindex keyboard model wi
     assert.equal(collapse.props["aria-expanded"], "false");
     assert.equal(collapse.props["aria-label"], zh["panel.expand"]);
     assert.equal(collapse.props.title, zh["panel.expandHint"]);
+    assert.equal(findAttr(collapse, "d").props.d, "M3.4 9.8L8 5.2l4.6 4.6",
+      "the collapsed panel's expand control points up");
     assert.equal(storage.get("superagent-mode:sam-panel-collapsed.v1"), "1", "collapsed state is persisted");
     assert.equal(findAttr(view, "data-sam-tab"), undefined, "the collapsed header shows no tab strip");
     assert.ok(findAttr(view, "data-sam-list-scroll"), "the list body stays mounted so its scroll and drafts survive collapse");
@@ -1015,7 +1019,8 @@ console.log("ok: failed and unavailable submissions retain drafts, explain error
 console.log("ok: manual end is available on active detail items, disables while busy, reconciles failures and keeps truth");
 
 // ---------------------------------------------------------------------------
-// Artifact buttons call the injected opener; results and failures stay visible
+// Artifact buttons call the injected opener; results and failures stay on the
+// clicked artifact row instead of replacing the panel header with a tip strip.
 // ---------------------------------------------------------------------------
 
 {
@@ -1037,7 +1042,14 @@ console.log("ok: manual end is available on active detail items, disables while 
   assert.equal(opened.length, 1);
   assert.equal(opened[0].item.id, "WI-101");
   assert.equal(opened[0].artifact.path, "docs/guide.md");
-  assert.ok(compact(view).includes(fill("artifact.opened", { name: "guide.md" })));
+  assert.equal(findAttr(view, "data-sam-feedback"), undefined, "opening a preview never renders the panel-level tip");
+  assert.equal(findAttr(view, "data-sam-artifact-row", "0").props["data-sam-artifact-state"], "opened");
+  assert.equal(findAttr(view, "data-sam-artifact-row", "1").props["data-sam-artifact-state"], "idle",
+    "only the clicked artifact row gets the success badge");
+  const badge = findAttr(findAttr(view, "data-sam-artifact-row", "0"), "data-sam-artifact-badge", "opened");
+  assert.ok(badge, "the opened row exposes its status badge");
+  assert.equal(badge.props.role, "status");
+  assert.ok(compact(badge).includes(t("artifact.opened")));
   assert.equal(findAttr(view, "data-sam-panel").props["data-sam-detail"], "WI-101", "opening an artifact keeps detail open");
 
   nextOpenResult = { ok: false, errorKey: "artifact.error.noCwd" };
@@ -1045,7 +1057,15 @@ console.log("ok: manual end is available on active detail items, disables while 
   await buttons[1].props.onClick();
   view = runtime.render();
   assert.equal(opened.length, 2);
-  assert.ok(compact(view).includes(t("artifact.error.noCwd")));
+  assert.equal(findAttr(view, "data-sam-feedback"), undefined, "a failed open also stays out of the panel-level tip");
+  assert.equal(findAttr(view, "data-sam-artifact-row", "0").props["data-sam-artifact-state"], "opened",
+    "the earlier success badge stays on its own row");
+  const failureRow = findAttr(view, "data-sam-artifact-row", "1");
+  assert.equal(failureRow.props["data-sam-artifact-state"], "error");
+  const failure = findAttr(failureRow, "data-sam-artifact-feedback");
+  assert.ok(failure, "a failed open shows its error under the same artifact row");
+  assert.equal(failure.props.role, "alert");
+  assert.ok(compact(failure).includes(t("artifact.error.noCwd")));
   assert.equal(findAttr(view, "data-sam-panel").props["data-sam-detail"], "WI-101");
 }
 
@@ -1058,7 +1078,7 @@ console.log("ok: manual end is available on active detail items, disables while 
   assert.equal(findAttr(view, "data-sam-artifact-static", undefined), undefined,
     "non-openable artifacts never become fake buttons");
 }
-console.log("ok: artifact buttons call the host seam, keep the detail open, and surface failure text");
+console.log("ok: artifact buttons call the host seam, keep the detail open, and surface row-local success/failure state");
 // ---------------------------------------------------------------------------
 // Pure address and target helpers mirror @deepseek-ai/dsh-util-workspace-path
 // ---------------------------------------------------------------------------

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T02:42:29.817Z",
+  "generatedAt": "2026-12-17T02:53:04.041Z",
   "harness": "chrome-headless-shell over CDP (dynamic DOM measurement; no screenshot-coordinate assertions)",
   "source": "client.js (served unchanged; React 18.3.1 UMD vendored in tools/vendor/react)",
   "viewports": [
@@ -153,6 +153,26 @@
           }
         },
         {
+          "id": "artifact.inline",
+          "label": "opening a preview adds a badge only to its own row, removes the panel tip, and stays inside the row",
+          "ok": true,
+          "evidence": {
+            "states": [
+              "opened",
+              "idle"
+            ],
+            "badgeText": "✓ 已打开",
+            "badgeRole": "status",
+            "badgeFont": 12,
+            "panelTip": 0,
+            "rowErrors": 0,
+            "badgeInsideRow": true,
+            "docOverflow": 0,
+            "panelOverflow": 0,
+            "harnessErrors": []
+          }
+        },
+        {
           "id": "detail.footerWhileScrolled",
           "label": "the decision bar stays at the same viewport position after the detail scrolls to its end",
           "ok": true,
@@ -250,6 +270,24 @@
             "view": "list",
             "rows": 3,
             "active": "samx-row status-review"
+          }
+        },
+        {
+          "id": "collapse.arrowExpanded",
+          "label": "the expanded header shows a downward chevron to collapse",
+          "ok": true,
+          "evidence": {
+            "d": "M3.4 6.2L8 10.8l4.6-4.6",
+            "expanded": "true"
+          }
+        },
+        {
+          "id": "collapse.arrowCollapsed",
+          "label": "the collapsed row shows an upward chevron to expand",
+          "ok": true,
+          "evidence": {
+            "d": "M3.4 9.8L8 5.2l4.6 4.6",
+            "expanded": "false"
           }
         }
       ]
@@ -404,6 +442,26 @@
           }
         },
         {
+          "id": "artifact.inline",
+          "label": "opening a preview adds a badge only to its own row, removes the panel tip, and stays inside the row",
+          "ok": true,
+          "evidence": {
+            "states": [
+              "opened",
+              "idle"
+            ],
+            "badgeText": "✓ 已打开",
+            "badgeRole": "status",
+            "badgeFont": 12,
+            "panelTip": 0,
+            "rowErrors": 0,
+            "badgeInsideRow": true,
+            "docOverflow": 0,
+            "panelOverflow": 0,
+            "harnessErrors": []
+          }
+        },
+        {
           "id": "detail.footerWhileScrolled",
           "label": "the decision bar stays at the same viewport position after the detail scrolls to its end",
           "ok": true,
@@ -501,6 +559,24 @@
             "view": "list",
             "rows": 3,
             "active": "samx-row status-review"
+          }
+        },
+        {
+          "id": "collapse.arrowExpanded",
+          "label": "the expanded header shows a downward chevron to collapse",
+          "ok": true,
+          "evidence": {
+            "d": "M3.4 6.2L8 10.8l4.6-4.6",
+            "expanded": "true"
+          }
+        },
+        {
+          "id": "collapse.arrowCollapsed",
+          "label": "the collapsed row shows an upward chevron to expand",
+          "ok": true,
+          "evidence": {
+            "d": "M3.4 9.8L8 5.2l4.6 4.6",
+            "expanded": "false"
           }
         }
       ]
@@ -655,6 +731,26 @@
           }
         },
         {
+          "id": "artifact.inline",
+          "label": "opening a preview adds a badge only to its own row, removes the panel tip, and stays inside the row",
+          "ok": true,
+          "evidence": {
+            "states": [
+              "opened",
+              "idle"
+            ],
+            "badgeText": "✓ 已打开",
+            "badgeRole": "status",
+            "badgeFont": 12,
+            "panelTip": 0,
+            "rowErrors": 0,
+            "badgeInsideRow": true,
+            "docOverflow": 0,
+            "panelOverflow": 0,
+            "harnessErrors": []
+          }
+        },
+        {
           "id": "detail.footerWhileScrolled",
           "label": "the decision bar stays at the same viewport position after the detail scrolls to its end",
           "ok": true,
@@ -752,6 +848,24 @@
             "view": "list",
             "rows": 3,
             "active": "samx-row status-review"
+          }
+        },
+        {
+          "id": "collapse.arrowExpanded",
+          "label": "the expanded header shows a downward chevron to collapse",
+          "ok": true,
+          "evidence": {
+            "d": "M3.4 6.2L8 10.8l4.6-4.6",
+            "expanded": "true"
+          }
+        },
+        {
+          "id": "collapse.arrowCollapsed",
+          "label": "the collapsed row shows an upward chevron to expand",
+          "ok": true,
+          "evidence": {
+            "d": "M3.4 9.8L8 5.2l4.6 4.6",
+            "expanded": "false"
           }
         }
       ]
@@ -906,6 +1020,26 @@
           }
         },
         {
+          "id": "artifact.inline",
+          "label": "opening a preview adds a badge only to its own row, removes the panel tip, and stays inside the row",
+          "ok": true,
+          "evidence": {
+            "states": [
+              "opened",
+              "idle"
+            ],
+            "badgeText": "✓ 已打开",
+            "badgeRole": "status",
+            "badgeFont": 12,
+            "panelTip": 0,
+            "rowErrors": 0,
+            "badgeInsideRow": true,
+            "docOverflow": 0,
+            "panelOverflow": 0,
+            "harnessErrors": []
+          }
+        },
+        {
           "id": "detail.footerWhileScrolled",
           "label": "the decision bar stays at the same viewport position after the detail scrolls to its end",
           "ok": true,
@@ -1003,6 +1137,24 @@
             "view": "list",
             "rows": 3,
             "active": "samx-row status-review"
+          }
+        },
+        {
+          "id": "collapse.arrowExpanded",
+          "label": "the expanded header shows a downward chevron to collapse",
+          "ok": true,
+          "evidence": {
+            "d": "M3.4 6.2L8 10.8l4.6-4.6",
+            "expanded": "true"
+          }
+        },
+        {
+          "id": "collapse.arrowCollapsed",
+          "label": "the collapsed row shows an upward chevron to expand",
+          "ok": true,
+          "evidence": {
+            "d": "M3.4 9.8L8 5.2l4.6 4.6",
+            "expanded": "false"
           }
         }
       ]
@@ -1157,12 +1309,32 @@
           }
         },
         {
+          "id": "artifact.inline",
+          "label": "opening a preview adds a badge only to its own row, removes the panel tip, and stays inside the row",
+          "ok": true,
+          "evidence": {
+            "states": [
+              "opened",
+              "idle"
+            ],
+            "badgeText": "✓ 已打开",
+            "badgeRole": "status",
+            "badgeFont": 12,
+            "panelTip": 0,
+            "rowErrors": 0,
+            "badgeInsideRow": true,
+            "docOverflow": 0,
+            "panelOverflow": 0,
+            "harnessErrors": []
+          }
+        },
+        {
           "id": "detail.footerWhileScrolled",
           "label": "the decision bar stays at the same viewport position after the detail scrolls to its end",
           "ok": true,
           "evidence": {
-            "scrollTop": 281,
-            "maxScroll": 281,
+            "scrollTop": 294,
+            "maxScroll": 294,
             "footerBefore": {
               "x": 29,
               "y": 555,
@@ -1255,6 +1427,24 @@
             "rows": 3,
             "active": "samx-row status-review"
           }
+        },
+        {
+          "id": "collapse.arrowExpanded",
+          "label": "the expanded header shows a downward chevron to collapse",
+          "ok": true,
+          "evidence": {
+            "d": "M3.4 6.2L8 10.8l4.6-4.6",
+            "expanded": "true"
+          }
+        },
+        {
+          "id": "collapse.arrowCollapsed",
+          "label": "the collapsed row shows an upward chevron to expand",
+          "ok": true,
+          "evidence": {
+            "d": "M3.4 9.8L8 5.2l4.6 4.6",
+            "expanded": "false"
+          }
         }
       ]
     }
@@ -1262,7 +1452,7 @@
   "passed": true,
   "summary": {
     "viewports": 5,
-    "checks": 110,
+    "checks": 125,
     "failures": 0
   }
 }

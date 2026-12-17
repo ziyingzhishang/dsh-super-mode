@@ -38,6 +38,7 @@
 - 列表默认内容自适应高度，顶部拖拽柄仍支持指针、方向键、Home/End 与双击复位，手动高度与 50% 上限持久化逻辑保留。打开详情时隐藏拖拽柄，并把高度预算提升到 `min(610px, 70vh)`（≤700px 为 `min(620px, 76vh)`），不受列表上限约束；返回列表恢复手动高度。两个页签组都采用 `role=tab`、roving `tabIndex`、方向键/Home/End 激活；Enter/Space 打开行，Esc 返回并还原焦点，选填意见控件带 `aria-expanded`/`aria-controls`，反馈使用 live region。
 - 新增 `tools/verify-ui-layout.mjs`：在真实 `client.js` + 真实样式下用 CDP 动态测量 5 个视口（1440×900、1024×768、760×900、375×812、320×720），每个 22 项检查，共 110 项，覆盖样式挂载与 console 清洁度、无横向溢出、控件/字号下限、列表与详情几何、详情高度预算、滚动到底后决定条不位移、页签切换、选填意见与 Esc。`tools/verify-workitem-dock.mjs` 保留并结合既有交互能力扩到 57 项，覆盖 composer 对齐、审批接管/冷启动 settling、拖拽与持久化、详情高度约束、六档宽度折叠底边几何、主题对比度与空态首次出现。两份报告分别写入 `docs/ui-layout-report.json` 与 `docs/ui-workitem-dock-report.json`，当前均为 0 失败。
 - 重出四张合成数据效果图：新增 `docs/effect-workitem-list.{en,zh-CN}.png`（收件箱列表），`docs/effect-workitem-dock.{en,zh-CN}.png` 改为详情页签与固定决定条；README 双语、`docs/reference.md` 与 `docs/reference.zh-CN.md` 同步新交互、键盘/无障碍合同、折叠计数断点（500px）与审计数字，并删除旧的六视口号与 `details` 结构描述。
+- **UI 反馈细节修正**：折叠态的展开按钮改为朝上箭头，展开态的折叠按钮改为朝下箭头；打开产物后的状态改在对应产物行内展示——成功在行内增加「已打开」徽章，失败在行下显示错误信息，不再占用面板顶部的 feedback tip 条。`test/client.mjs` 增补箭头方向、行级状态隔离与顶部 tip 缺席断言。
 
 ## 1.1.0 — 2026-12-16
 
