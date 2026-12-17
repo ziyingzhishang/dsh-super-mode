@@ -367,11 +367,28 @@ var BREAKPOINTS = styles.BREAKPOINTS;
         // childList mutations (streaming input, live timestamps) are ignored
         // before scheduling, so unrelated content changes never force a layout
         // read (getBoundingClientRect) on the geometry hot path.
+        // `is-resizing` only changes the handle's cursor/hover chrome; it never
+        // moves panel geometry, so its class toggle must not schedule an align.
+        // Without this, pointerdown's class add schedules an align rAF that lands
+        // in the S-10 move window (+2 reads), and pointerup's class removal does
+        // the same in the next S-11 window (+2 reads).
+        function isResizingClassOnly(record) {
+          if (!record || record.type !== "attributes" || record.attributeName !== "class") return false;
+          const target = record.target;
+          if (!target || typeof target.getAttribute !== "function") return false;
+          const normalize = (value) => String(value || "")
+            .split(/\s+/)
+            .filter((name) => name && name !== "is-resizing")
+            .join(" ");
+          return normalize(record.oldValue) === normalize(target.getAttribute("class"));
+        }
+
         function isRelevantMutation(records) {
           for (let i = 0; i < records.length; i += 1) {
             const record = records[i];
             if (!record) continue;
             if (record.type === "attributes") {
+              if (isResizingClassOnly(record)) continue;
               // Ignore self-originated inline-style writes on our own panel:
               // each drag move writes --sam-panel-height (style.setProperty),
               // which would otherwise re-align every move and form a feedback
@@ -421,6 +438,7 @@ var BREAKPOINTS = styles.BREAKPOINTS;
                   childList: true,
                   subtree: true,
                   attributes: true,
+                  attributeOldValue: true,
                   attributeFilter: ["class", "style", "hidden", "open"],
                 });
               } catch (error) {
@@ -434,10 +452,13 @@ var BREAKPOINTS = styles.BREAKPOINTS;
             phaseObserver = null;
             phaseRoot = nextPhaseRoot;
             if (phaseRoot && typeof win.MutationObserver === "function") {
-              phaseObserver = new win.MutationObserver(scheduleAlign);
+              phaseObserver = new win.MutationObserver((records) => {
+                if (!records.every(isResizingClassOnly)) scheduleAlign();
+              });
               try {
                 phaseObserver.observe(phaseRoot, {
                   attributes: true,
+                  attributeOldValue: true,
                   attributeFilter: [HOST_ANCHORS.phase, HOST_ANCHORS.contentPhase, "class", "style", "hidden"],
                 });
               } catch (error) {

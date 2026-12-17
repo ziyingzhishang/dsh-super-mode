@@ -8,10 +8,10 @@
     "cpuModel": "Apple M4 Max",
     "cpuCount": 16,
     "chrome": "chrome-headless-shell",
-    "head": "8ef07aa-s10s11",
+    "head": "64dc421+is-resizing-filter",
     "run": "2",
     "root": "dsh-super-mode",
-    "ts": "2026-12-17T02:38:30.672Z"
+    "ts": "2026-12-17T03:29:18.070Z"
   },
   "config": {
     "viewport": {
@@ -23,7 +23,7 @@
     "mutations": 100,
     "mutationRafWait": 2
   },
-  "totalMs": 5067.138,
+  "totalMs": 5066.581,
   "s10_drag": {
     "startHeight": 250,
     "finalHeight": 370,
@@ -45,12 +45,12 @@
     "avgGbcrPerMove": 1,
     "metricsDelta": {
       "LayoutCount": 69,
-      "LayoutDuration": 0.007,
+      "LayoutDuration": 0.004,
       "RecalcStyleCount": 124,
-      "RecalcStyleDuration": 0.044,
-      "ScriptDuration": 0.01,
-      "TaskDuration": 0.136,
-      "JSHeapUsedSize": 192812
+      "RecalcStyleDuration": 0.024,
+      "ScriptDuration": 0.006,
+      "TaskDuration": 0.092,
+      "JSHeapUsedSize": 202164
     }
   },
   "s11_mutation": {
