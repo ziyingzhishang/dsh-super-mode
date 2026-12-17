@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "commands": {
+    "sam-review": {
+      "name": "sam-review",
+      "grammar": "<workitem id> <accepted|rejected> <revision> [note]",
+      "fields": [
+        "id",
+        "verdict",
+        "basedOnRevision",
+        "note"
+      ],
+      "required": [
+        "id",
+        "verdict",
+        "basedOnRevision"
+      ],
+      "verdicts": [
+        "accepted",
+        "rejected"
+      ],
+      "trailingField": "note"
+    },
+    "sam-end": {
+      "name": "sam-end",
+      "grammar": "<workitem id> [reason]",
+      "fields": [
+        "id",
+        "reason"
+      ],
+      "required": [
+        "id"
+      ],
+      "trailingField": "reason"
+    }
+  }
+}

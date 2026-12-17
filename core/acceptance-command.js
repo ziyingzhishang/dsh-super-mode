@@ -6,7 +6,9 @@
  * keeps its done/evidence/CAS checks authoritative.
  */
 
-export const ACCEPTANCE_COMMAND = "sam-review";
+import { ACCEPTANCE_COMMAND, formatAcceptanceInput, parseAcceptanceInput } from "../lib/command-contract.js";
+
+export { ACCEPTANCE_COMMAND, formatAcceptanceInput, parseAcceptanceInput };
 
 const COPY = {
   zh: {
@@ -35,38 +37,6 @@ function copyFor(locale) {
 
 function fill(template, values) {
   return template.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ""));
-}
-
-/**
- * Parse the raw input DSH hands the command handler. The note is optional;
- * when present it is the remainder of the line, so it may contain spaces and
- * newlines. The first three grammar tokens and any revision conflict checks
- * remain strict.
- */
-export function parseAcceptanceInput(rawInput) {
-  const text = typeof rawInput === "string" ? rawInput.trim() : "";
-  const match = /^(\S+)\s+(accepted|rejected)\s+(\d+)(?:\s+([\s\S]*))?$/.exec(text);
-  if (!match) {
-    throw new TypeError("需要 <工单 id> <accepted|rejected> <revision> [备注]；备注选填。");
-  }
-  const basedOnRevision = Number(match[3]);
-  if (!Number.isSafeInteger(basedOnRevision)) {
-    throw new TypeError("revision 必须是安全整数。");
-  }
-  const note = (match[4] ?? "").trim();
-  return { id: match[1], verdict: match[2], basedOnRevision, note };
-}
-
-/** Build the argument text sent after `/sam-review` by the dock. */
-export function formatAcceptanceInput(review) {
-  if (!review || typeof review !== "object") throw new TypeError("缺少验收参数。");
-  if (typeof review.id !== "string" || !review.id.trim() || /\s/.test(review.id)) {
-    throw new TypeError("工单 id 不能为空，也不能含空白。");
-  }
-  const note = String(review.note ?? "").trim();
-  const body = `${review.id} ${review.verdict} ${review.basedOnRevision}${note ? ` ${note}` : ""}`;
-  const normalized = parseAcceptanceInput(body);
-  return `${normalized.id} ${normalized.verdict} ${normalized.basedOnRevision}${normalized.note ? ` ${normalized.note}` : ""}`;
 }
 
 /**

@@ -7,7 +7,9 @@
  * agent's last known revision being current.
  */
 
-export const END_COMMAND = "sam-end";
+import { END_COMMAND, formatEndInput, parseEndInput } from "../lib/command-contract.js";
+
+export { END_COMMAND, formatEndInput, parseEndInput };
 
 const COPY = {
   zh: {
@@ -42,29 +44,6 @@ function copyFor(locale) {
 
 function fill(template, values) {
   return template.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ""));
-}
-
-/** Parse `/sam-end` input: the id is one token, the optional reason is the remainder. */
-export function parseEndInput(rawInput) {
-  const text = typeof rawInput === "string" ? rawInput.trim() : "";
-  const match = /^(\S+)(?:\s+([\s\S]+))?$/.exec(text);
-  if (!match) {
-    throw new TypeError("需要 <工单 id> [原因]；原因选填。");
-  }
-  return { id: match[1], reason: (match[2] ?? "").trim() };
-}
-
-/** Build the argument text sent after `/sam-end` by the dock. */
-export function formatEndInput(request) {
-  if (!request || typeof request !== "object") throw new TypeError("缺少结束参数。");
-  const id = typeof request.id === "string" ? request.id.trim() : "";
-  if (!id || /\s/.test(id)) {
-    throw new TypeError("工单 id 不能为空，也不能含空白。");
-  }
-  const reason = String(request.reason ?? "").trim();
-  const body = `${id}${reason ? ` ${reason}` : ""}`;
-  const normalized = parseEndInput(body);
-  return `${normalized.id}${normalized.reason ? ` ${normalized.reason}` : ""}`;
 }
 
 /**
