@@ -51,6 +51,21 @@ function parseArgs(argv) {
   return { langs, outDir };
 }
 
+// The docs variant is an illustration, not a host shell: it deliberately has
+// no composer card, conversation scroller, or phase ancestor for
+// HostGeometryAdapter to bind. Its S-02 degradation diagnostics are expected
+// here; every other console or harness error remains fatal.
+const DOCS_GEOMETRY_DIAGNOSTICS = new Set([
+  "sam.geometry.missingAnchor:card",
+  "sam.geometry.missingAnchor:phaseRoot",
+  "sam.geometry.missingAnchor:scroller",
+]);
+
+function unexpectedErrors(page, state) {
+  return [...new Set([...page.errors, ...(state.harnessErrors || [])])]
+    .filter((error) => !DOCS_GEOMETRY_DIAGNOSTICS.has(error));
+}
+
 const FACTS = `(() => {
   const round = (value) => Math.round(value * 100) / 100;
   const rect = (element) => {
@@ -207,7 +222,7 @@ async function renderLanguage(page, baseUrl, lang, outDir) {
   await page.waitFor("Boolean(document.querySelector('[data-sam-panel]'))", { label: "docs panel" });
   await sleep(300);
   let state = await facts(page);
-  const errors0 = [...new Set([...page.errors, ...(state.harnessErrors || [])])];
+  const errors0 = unexpectedErrors(page, state);
   if (errors0.length) throw new Error(`Console or harness errors on docs load for ${lang}: ${JSON.stringify(errors0)}`);
   if (!state.styleLoaded) throw new Error(`Client stylesheet missing for ${lang}`);
   if (state.view !== "list") throw new Error(`Docs harness did not start in list view for ${lang}`);
@@ -238,7 +253,7 @@ async function renderLanguage(page, baseUrl, lang, outDir) {
   state = fitted.final;
   await assertPageChrome(page, state, fitted.height, lang);
   state = await facts(page);
-  const errors = [...new Set([...page.errors, ...(state.harnessErrors || [])])];
+  const errors = unexpectedErrors(page, state);
   if (errors.length) throw new Error(`Console or harness errors while rendering ${lang}: ${JSON.stringify(errors)}`);
 
   const detailSummary = {

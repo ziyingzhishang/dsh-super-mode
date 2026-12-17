@@ -78,7 +78,9 @@ An **in progress** or **blocked** item also offers **End task** in its detail vi
 
 The dock follows the host theme: its light palette is the default, and `body[data-ds-dark-theme]` switches the panel, detail tabs, acceptance form and collapsed header to the matching dark palette. The header's collapse button turns the dock into a single 42px row that keeps the title, summary counts where width allows and the expand control. Its bottom edge stays exactly where the expanded panel's bottom edge was: the row moves down as the bottom-anchored composer absorbs the change, so it never covers the composer. It hides its body, resizer and feedback while keeping the list or detail mounted. The `superagent-mode:sam-panel-collapsed.v1` preference survives reload; expanding clears it, and reopening in the same mount keeps the current view and scroll positions. Counts are hidden in the collapsed row at 500px and below.
 
-Synthetic-data CDP audits cover the dock. The layout audit measures five viewports (1440×900, 1024×768, 760×900, 375×812 and 320×720) for 25 checks each: real stylesheet mount, no overflow, primary target and text sizes, list and detail geometry, the detail height budget, the fixed decision bar staying put when the detail scrolls to its end, evidence and records tab switches, the optional note, Escape, both collapse-chevron directions and the artifact row-local "Opened" badge with no panel tip. The interaction audit adds 64 checks for composer alignment, approval takeover and cold-boot settling, drag/keyboard/reset resizing and persisted height, detail-cap lifting and restoration, collapse bottom-edge geometry at six widths, theme palettes and contrast, empty first-item transitions, the rework area's empty-note disablement, id-only request, success receipt and two-way linked projection, and console cleanliness. A dedicated acceptance-departure audit adds 16 real-timer checks for in-place accepted styling, pointer and keyboard pauses, remaining-time resume, focus restoration and the polite live region. See [ui-layout-report.json](docs/ui-layout-report.json), [ui-workitem-dock-report.json](docs/ui-workitem-dock-report.json) and [ui-acceptance-departure-report.json](docs/ui-acceptance-departure-report.json).
+The dock derives its corners from the live host radius tokens. Five semantic aliases map the outer dock to `--dsw-radius-lg` (never `--dsw-radius-panel`), blocks and actions to `--dsw-radius-md`, controls to `--dsw-radius-sm`, and chips to `--dsw-radius-xs`, falling back to 16/12/8/4px when the host has no radius tokens. The expanded and collapsed dock share the same four `lg` corners. Pills and dots keep `corner-shape: round`, while the remaining surfaces inherit the host's `superellipse(1.5)`; the 2px tab indicator and the adjacent-row seam keep their original geometry.
+
+Synthetic-data CDP audits now cover the dock in seven suites. The layout audit measures eight viewports (1440×900, 1024×768, 760×900, 699×900, 700×900, 701×900, 375×812 and 320×720) for 25 checks each: real stylesheet mount, no overflow, primary target and text sizes, list and detail geometry, the detail height budget, the fixed decision bar staying put when the detail scrolls to its end, evidence and records tab switches, the optional note, Escape, both collapse-chevron directions and the artifact row-local "Opened" badge with no panel tip. The interaction audit adds 64 checks for composer alignment, approval takeover and cold-boot settling, drag/keyboard/reset resizing and persisted height, detail-cap lifting and restoration, collapse bottom-edge geometry at six widths, theme palettes and contrast, empty first-item transitions, the rework area's empty-note disablement, id-only request, success receipt and two-way linked projection, and console cleanliness. An accessibility audit adds 43 checks for keyboard/ARIA and forced-colors/prefers-contrast; a scrollbar audit adds 65; the 15-step panel state-transition table adds 82 assertions; an acceptance-departure audit adds 16 real-timer checks for in-place accepted styling, pointer and keyboard pauses, remaining-time resume, focus restoration and the polite live region; and a radius-token audit adds 25 checks across three live host token scales (standard / sharp / soft), list/detail/evidence and collapsed states, tokenless fallback, and same-page/same-node stability. See [ui-testing.md](docs/ui-testing.md), [ui-layout-report.json](docs/ui-layout-report.json), [ui-workitem-dock-report.json](docs/ui-workitem-dock-report.json), [ui-a11y-report.json](docs/ui-a11y-report.json) and [ui-acceptance-departure-report.json](docs/ui-acceptance-departure-report.json).
 
 ![The SAM work-item list with Open, Accepted and Legacy tabs](docs/effect-workitem-list.en.png)
 
@@ -88,14 +90,14 @@ Diagrams (SVG): [architecture](docs/architecture.svg) · [workflow](docs/flow.sv
 
 ## Install
 
-Install `@ziyingzhishang/dsh-super-mode@1.1.0` from npm into the desktop profile.
+Install `@ziyingzhishang/dsh-super-mode@1.2.0` from npm into the desktop profile.
 
 1. In `~/.dsh/profiles/desktop/package.json`, add the dependency and register the bundle. Keep the profile's existing keys:
 
    ```jsonc
    {
      "dependencies": {
-       "@ziyingzhishang/dsh-super-mode": "^1.1.0"
+       "@ziyingzhishang/dsh-super-mode": "^1.2.0"
      },
      "dsh": {
        "profile": {
@@ -136,14 +138,14 @@ This localizes the agent-facing prose. Stored JSON keys, tool names, and status 
 - The review baseline is **1 user, 2 working directories, ~14.6 days, 92 of 291 work items retained, and done:failed = 87:0.** This is not large-sample evidence of effectiveness.
 - It is for multi-step work with dependencies and an acceptance edge that resumes across turns. For short, read-only, or one-shot tasks it is pure overhead; do not use it just to use it.
 - `attention` means **human-action attention**, a different object from Resido's context "attention budget".
-- The SAM work ledger does not absorb DSH todos, team tasks, or board tasks. v1.1.0 does not provide a unified ledger or automatic mirroring.
+- The SAM work ledger does not absorb DSH todos, team tasks, or board tasks. v1.2.0 does not provide a unified ledger or automatic mirroring.
 - Do not describe this as broadly applicable, multi-user, a team-permission system, a compliance audit, or tamper-proof. `verified:false` means no host proof was obtained locally.
 
 ## Verify and develop
 
 ```bash
 npm test                                             # smoke + projection/publication + client render tests (no Chrome needed)
-npm run test:ui                                      # dynamic DOM checks: 8 viewports + inbox/decision bar interaction, keyboard/ARIA, forced-colors/prefers-contrast, standard scrollbars and panel state table (needs Chrome)
+npm run test:ui                                      # 7 dynamic DOM suites: 8 viewports, inbox/decision-bar interaction, keyboard/ARIA, scrollbars, state table, acceptance departure and radius tokens (needs Chrome)
 npm run verify:ui                                    # alias of test:ui
 npm run verify -- ~/.dsh/superagent-mode            # read-only event-chain validation
 npm run verify -- ~/.dsh/superagent-mode --state    # chain + byte-level state-digest reconciliation

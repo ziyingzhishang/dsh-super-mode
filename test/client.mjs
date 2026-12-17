@@ -915,15 +915,24 @@ console.log("ok: accept submits a trimmed optional note, archives optimistically
   const clock = installFakeClock();
   try {
     const state = dockState(leavingQueue());
+    // Drive the real client bridge from a host command envelope, not a fake
+    // submitAcceptance result: this is the seam that originally dropped
+    // sourceEventSeq before the panel could enter the in-place departure path.
+    const submitAcceptance = client.createAcceptanceSubmitter(async () => ({
+      ok: true,
+      value: {
+        commandId: "cmd-leave-1",
+        result: {
+          kind: "success",
+          sourceEventSeq: 77,
+          text: "Human acceptance recorded for WI-302: accepted at revision 3. Command cmd-leave-1.",
+        },
+      },
+    }), "owner-A");
     const runtime = makeHookRenderer({
       useProjection: () => state,
       t,
-      submitAcceptance: async () => ({
-        ok: true,
-        commandId: "cmd-leave-1",
-        sourceEventSeq: 77,
-        text: "Human acceptance recorded for WI-302: accepted at revision 3. Command cmd-leave-1.",
-      }),
+      submitAcceptance,
     });
     let view = openRow(runtime, "WI-302");
     await findAttr(view, "data-sam-review-verdict", "accepted").props.onClick();
@@ -1533,6 +1542,32 @@ console.log("ok: artifacts open in the right sidebar (files and URLs), with a wi
     note: "",
   });
 
+  const refreshed = client.createAcceptanceSubmitter(async () => ({
+    ok: true,
+    value: {
+      commandId: "cmd-89",
+      result: { kind: "success", text: "Recorded.", sourceEventSeq: 1234 },
+    },
+  }), "owner-A");
+  assert.deepEqual(
+    await refreshed({ id: "WI-42", verdict: "accepted", basedOnRevision: 3, note: "" }),
+    { ok: true, commandId: "cmd-89", text: "Recorded.", sourceEventSeq: 1234 },
+    "the bridge forwards the host's authoritative projection refresh marker",
+  );
+
+  const unmarked = client.createAcceptanceSubmitter(async () => ({
+    ok: true,
+    value: {
+      commandId: "cmd-90",
+      result: { kind: "success", text: "Recorded.", sourceEventSeq: "1234" },
+    },
+  }), "owner-A");
+  assert.deepEqual(
+    await unmarked({ id: "WI-42", verdict: "accepted", basedOnRevision: 3, note: "" }),
+    { ok: true, commandId: "cmd-90", text: "Recorded." },
+    "an invalid marker is never forwarded as verified refresh evidence",
+  );
+
   const handlerError = client.createAcceptanceSubmitter(async () => ({
     ok: true,
     value: { commandId: "cmd-79", result: { kind: "error", text: "Only done items can be accepted." } },
@@ -1774,7 +1809,8 @@ assert.ok(client.STYLE_TEXT.includes(".sam-panel"));
 assert.ok(client.STYLE_TEXT.includes("@keyframes"), "the prototype entrance animation is retained");
 assert.ok(client.STYLE_TEXT.includes("prefers-reduced-motion"));
 assert.ok(client.STYLE_TEXT.includes("body[data-ds-dark-theme] .sam-panel"), "the host dark attribute selects the dark palette");
-assert.equal([...client.STYLE_TEXT.matchAll(/--sam-[a-z0-9-]+:/g)].length, 140, "light and dark palettes declare the same 70 tokens");
+assert.equal([...client.STYLE_TEXT.matchAll(/--sam-(?!r-)[a-z0-9-]+:/g)].length, 140, "light and dark palettes declare the same 70 tokens");
+assert.equal([...client.STYLE_TEXT.matchAll(/--sam-r-[a-z0-9-]+:/g)].length, 5, "five shared radius aliases are declared once on .sam-panel");
 const declaredTokens = new Set([...client.STYLE_TEXT.matchAll(/(--sam-[a-z0-9-]+):/g)].map((match) => match[1]));
 const referencedTokens = new Set([...client.STYLE_TEXT.matchAll(/var\((--sam-[a-z0-9-]+)/g)]
   .map((match) => match[1])

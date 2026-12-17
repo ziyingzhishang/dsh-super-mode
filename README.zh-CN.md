@@ -78,7 +78,9 @@ Phase 1 只做影子观察：在 root 会话 `workitem open` 显式绑定 `autoA
 
 面板跟随宿主主题：默认使用亮色方案，宿主设置 `body[data-ds-dark-theme]` 时，面板、详情页签、验收表单与折叠后的标题行一起切换到对应的暗色方案。标题行的折叠按钮把面板收成单行 42px，保留标题、在宽度允许时显示摘要计数，并提供展开按钮。折叠行的下边沿与展开态的面板下边沿保持同一位置：底部锚定的 composer 吸收减少的高度，折叠行随之下移，因此不会遮挡输入框。折叠态隐藏主体、拖拽柄与反馈条，但列表或详情保持挂载。折叠偏好以 `superagent-mode:sam-panel-collapsed.v1` 跨刷新保存；展开即清除偏好，同一次挂载内折叠再展开会保留当前视图与滚动位置。500px 及以下宽度不显示折叠行的计数。
 
-多套合成数据 CDP 审计覆盖这套面板：布局审计在五个视口（1440×900、1024×768、760×900、375×812、320×720）各做 25 项检查，覆盖真实样式挂载、无横向溢出、主控件尺寸与字号、列表与详情几何、详情高度预算、详情滚到底时固定决定条仍在原位、证据与记录页签切换、选填意见、Esc 返回、折叠/展开两种箭头方向，以及产物行内「已打开」徽章且不出现面板顶部 tip。交互审计另做 64 项检查，覆盖与 composer 对齐、审批接管与冷启动 settling、拖拽/键盘/重置调高与高度持久化、详情解除列表高度上限并在返回后恢复、六档宽度的折叠底边几何、两套主题调色板与对比度、首条工单出现时的过渡、返工区的空意见禁用／只发送工单 id／成功回执与投影后的双向关联，以及 console 清洁度。另有一套验收离场审计，用真实计时做 16 项检查：原地已验收样式、指针与键盘暂停、续跑剩余时间、焦点恢复和 polite 读屏区域。见 [ui-layout-report.json](docs/ui-layout-report.json)、[ui-workitem-dock-report.json](docs/ui-workitem-dock-report.json) 与 [ui-acceptance-departure-report.json](docs/ui-acceptance-departure-report.json)。
+面板圆角直接读取实时宿主 `--dsw-radius-*` 令牌并映射为五个语义别名：外层 dock 用 `--dsw-radius-lg`（不读取 `--dsw-radius-panel`），块与操作用 `--dsw-radius-md`，控件用 `--dsw-radius-sm`，标签用 `--dsw-radius-xs`；宿主没有圆角令牌时回退到 16/12/8/4px。展开态与折叠态共用同一组 `lg` 四角。胶囊与圆点保留 `corner-shape: round`，其余表面继承宿主的 `superellipse(1.5)`；2px 页签指示条与相邻行接缝保持原有几何。
+
+合成数据 CDP 审计现已覆盖七套。布局审计在八个视口（1440×900、1024×768、760×900、699×900、700×900、701×900、375×812、320×720）各做 25 项检查，覆盖真实样式挂载、无横向溢出、主控件尺寸与字号、列表与详情几何、详情高度预算、详情滚到底时固定决定条仍在原位、证据与记录页签切换、选填意见、Esc 返回、折叠/展开两种箭头方向，以及产物行内「已打开」徽章且不出现面板顶部 tip。交互审计另做 64 项检查，覆盖与 composer 对齐、审批接管与冷启动 settling、拖拽/键盘/重置调高与高度持久化、详情解除列表高度上限并在返回后恢复、六档宽度的折叠底边几何、两套主题调色板与对比度、首条工单出现时的过渡、返工区的空意见禁用／只发送工单 id／成功回执与投影后的双向关联，以及 console 清洁度。无障碍审计 43 项，覆盖键盘/ARIA 与 forced-colors/prefers-contrast；滚动条审计 65 项；面板状态转换表 15 步、82 项断言；验收离场审计用真实计时做 16 项检查：原地已验收样式、指针与键盘暂停、续跑剩余时间、焦点恢复和 polite 读屏区域；圆角令牌审计 25 项，覆盖三档实时宿主 token（标准 / 硬朗 / 柔和）下列表、详情、证据与折叠态、无宿主 token 回退以及同页同节点的稳定性。见 [ui-testing.md](docs/ui-testing.md)、[ui-layout-report.json](docs/ui-layout-report.json)、[ui-workitem-dock-report.json](docs/ui-workitem-dock-report.json)、[ui-a11y-report.json](docs/ui-a11y-report.json) 与 [ui-acceptance-departure-report.json](docs/ui-acceptance-departure-report.json)。
 
 ![SAM 工作项列表，待处理、已验收与旧记录分栏显示](docs/effect-workitem-list.zh-CN.png)
 
@@ -88,14 +90,14 @@ Phase 1 只做影子观察：在 root 会话 `workitem open` 显式绑定 `autoA
 
 ## 安装
 
-从 npm 安装 `@ziyingzhishang/dsh-super-mode@1.1.0` 到 desktop profile。
+从 npm 安装 `@ziyingzhishang/dsh-super-mode@1.2.0` 到 desktop profile。
 
 1. 在 `~/.dsh/profiles/desktop/package.json` 里加入依赖并登记 bundle。保留 profile 原有的其他字段：
 
    ```jsonc
    {
      "dependencies": {
-       "@ziyingzhishang/dsh-super-mode": "^1.1.0"
+       "@ziyingzhishang/dsh-super-mode": "^1.2.0"
      },
      "dsh": {
        "profile": {
@@ -136,14 +138,14 @@ Phase 1 只做影子观察：在 root 会话 `workitem open` 显式绑定 `autoA
 - 评审基线：**1 个用户、2 个 cwd、约 14.6 天磨合期、92/291 条 WI 留存、done:failed = 87:0**。这不是大样本效果证据。
 - 只推荐给跨多次续跑、多步骤、有依赖和验收边的长任务。**短任务、只读任务、一次性任务是净开销**，不要为了用它而用它。
 - `attention` 是 **human-action attention（待人关注项）**，与 Resido 的上下文 attention budget 不是同一个对象。
-- SAM 的 workitem 不吞并 DSH todo / team task / board task；v1.1.0 不做统一账本，也不做自动镜像。
+- SAM 的 workitem 不吞并 DSH todo / team task / board task；v1.2.0 不做统一账本，也不做自动镜像。
 - 不支持「大范围适用」「多用户」「团队权限」「合规审计」「防篡改」的宣传。`verified:false` 的意思是本机没有宿主证明。
 
 ## 校验与开发
 
 ```bash
 npm test                                             # 冒烟 + 投影/发布 + 客户端渲染测试
-npm run verify:ui                                    # 动态 DOM 断言：8 视口布局 + 收件箱/决定条交互、键盘/ARIA、forced-colors/prefers-contrast、标准滚动条与面板状态转换表
+npm run verify:ui                                    # 7 套动态 DOM 审计：8 视口布局、收件箱/决定条交互、键盘/ARIA、滚动条、状态转换表、验收离场与圆角令牌
 npm run verify -- ~/.dsh/superagent-mode            # 只读校验事件链
 npm run verify -- ~/.dsh/superagent-mode --state    # 事件链 + 当前状态逐文件对账
 npm run bootstrap -- ~/.dsh/superagent-mode         # 旧链的一次性迁移

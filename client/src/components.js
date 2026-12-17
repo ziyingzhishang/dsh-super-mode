@@ -520,7 +520,17 @@ var writePanelCollapsedPreference = geometry.writePanelCollapsedPreference;
         }
         const commandId = typeof envelope.commandId === "string" ? envelope.commandId : "";
         if (!commandId) return { ok: false, error: "The host returned no commandId." };
-        return { ok: true, commandId, text };
+        const sourceEventSeq = envelope.result.sourceEventSeq;
+        return {
+          ok: true,
+          commandId,
+          text,
+          // Forward the host's authoritative projection refresh marker. The
+          // panel must not guess an in-place departure from the free-form text.
+          ...(typeof sourceEventSeq === "number" && Number.isFinite(sourceEventSeq)
+            ? { sourceEventSeq }
+            : {}),
+        };
       };
     }
 

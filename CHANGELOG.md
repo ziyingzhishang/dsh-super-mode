@@ -1,9 +1,14 @@
 # Changelog
 
-## Unreleased — 2026-12-17
+## 1.2.0 — 2026-12-17
+
+### 圆角令牌（2026-12-17）
+
+- **SAM 面板圆角改由宿主 `--dsw-radius-*` 令牌派生**：将写死的 15px/14px 圆角收敛为 5 个 `--sam-r-*` 语义别名（dock → `--dsw-radius-lg`，block/action → md，control → sm，chip → xs），并保留 16/12/8/4px 回退值；dock 不接受 `--dsw-radius-panel`，展开与折叠共用同一组四角。pill、圆点等 10 处显式 `corner-shape: round` 保持全圆，2px 页签指示条、相邻行 0px 接缝及其余元素的宿主 `superellipse(1.5)` 保持原设计；语义 token 覆盖 list / detail / evidence 的 42 条圆角规则 / 43 条声明。新增 `test/radius-tokens.mjs` 锁定别名、全量规则分类与无折叠态覆盖；新增 `tools/verify-radius-tokens.mjs`（CDP 25 项：三档 host token × list/detail/evidence × 展开/折叠，含无 token fallback、无 reload/remount 与 6 张临时截图），两者接入 `npm test` 与 `test:ui` / `verify:ui`。验证：`npm test` exit 0；`npm run verify:ui` exit 0（布局 200/200、交互 64/64、a11y 43/43、滚动条 65/65、状态表 82/82、离场 16/16、圆角 25/25）。
 
 ### 缺陷修复
 
+- **验收离场桥接透传 `sourceEventSeq`（WI-343 · 2026-12-17）**：`createAcceptanceSubmitter` 从宿主命令回执中透传有限数值的 `sourceEventSeq`，修复真实桥接丢失投影刷新标记后误走顶部 banner 回退路径的问题；`test/client.mjs` 增加跨桥接透传与缺失回退回归。验证：`npm test` exit 0（1101 checks）。
 - **验收反馈改为原地离场（WI-342 · 2026-12-17）**：普通验收成功不再在列表顶部弹绿色 banner；带宿主确认 `sourceEventSeq` 的验收成功让该行原地变为「已验收」+ 删除线，5 秒后自动离场。悬停或键盘聚焦可暂停倒计时，恢复后只续跑剩余时间；验收后焦点落到下一活动行，离场行 `role="group"` / `tabIndex=0`，并由 `aria-live="polite"` 区域播报。缺少 `sourceEventSeq` 时保留原来的投影未刷新提示路径。新增 `tools/verify-acceptance-departure.mjs`（CDP，16 项，覆盖真实 5 秒计时、悬停/焦点暂停与恢复、键盘焦点、删除线/动画和 ARIA）；`test/client.mjs` 增补假时钟计时、暂停、键盘与清理回归；`test:ui` / `verify:ui` 接入第 6 套 UI 审计。验证：`npm test` exit 0；`npm run verify:ui` exit 0（布局 200/200、交互 64/64、a11y 43/43、滚动条 65/65、状态表 82/82、离场 16/16）。
 - **工作项 loading 图标（2026-12-17）**：`working` 状态的 `.status-mark` 增加 `data-state="ongoing"`，命中 `dsh-codex-style` `KEEP_MOTION` 的 ongoing 豁免，修复手动「动效减弱」下 spinner 被压成静态的问题；`test/client.mjs` 增加仅 working 行携带该标记的回归断言。
 

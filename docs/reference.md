@@ -10,7 +10,7 @@ The full contract: state store, schema, authorization, event chain, transactions
 - Recommended only for multi-step work with dependencies and an acceptance edge that resumes across turns. **Short tasks, read-only tasks, and one-shot tasks are net overhead**; do not use it just to use it.
 - Do not claim broad applicability, multi-user support, team permissions, compliance auditing, or tamper resistance. `verified:false` means no host proof was obtained locally.
 - SAM's **attention means human-action attention**; it is not Resido's context-budget attention.
-- Ledger boundary: SAM work items do not absorb DSH todos, team tasks, or board tasks. v1.1.0 does not provide a unified ledger or automatic mirroring.
+- Ledger boundary: SAM work items do not absorb DSH todos, team tasks, or board tasks. v1.2.0 does not provide a unified ledger or automatic mirroring.
 
 ## What ships
 
@@ -56,6 +56,8 @@ Both superagent presets mount `@deepseek-ai/dsh-tool-todo`, so the native Todo a
 - Keyboard and announcement contract: the inbox tablist and the detail tablist use `role="tab"` / `role="tabpanel"` with roving `tabIndex`; ArrowLeft/ArrowRight wrap, Home/End jump to the ends, and moving activates the destination tab. A row opens with Enter/Space, focus moves to **Back**, and Escape closes a detail and returns focus to the originating row with the list scroll position restored. The optional-note disclosure exposes `aria-expanded` and `aria-controls`; feedback is a polite `status` on success and an assertive `alert` on error. The layout audit requires every visible control to be at least 32px in each direction (44px at 700px and below), labels at least 12px and primary copy at least 14px.
 - The header's collapse control carries `aria-expanded` and `aria-controls="sam-panel-body"` and toggles `.is-collapsed`. The expanded header shows a downward chevron (click to collapse), and the collapsed row shows an upward chevron (click to expand). The collapsed dock is 42px high, follows the composer's width and centre, and keeps the expanded panel's bottom edge exactly in place. It has `margin-bottom: 0` and no negative offset: the bottom-anchored composer absorbs the removed height as space above itself, so the row moves down and the normal stack gap is preserved with no overlap. It hides the body, `.samx-detail`, feedback and resizer while keeping the current list or detail mounted; the collapsed summary shows active and accepted counts. Counts are hidden in the collapsed row at 500px and below. The preference is stored as `"1"` under `superagent-mode:sam-panel-collapsed.v1` and removed on expansion. Collapsing and reopening in the same mount keeps the current view and scroll positions, while expanding after a reload starts in the list at automatic list height. The manual height preference remains separate under `superagent-mode:sam-panel-height.v1`.
 
+- Corner geometry follows the live host radius tokens through five semantic aliases: `--sam-r-dock` → `--dsw-radius-lg` (never `--dsw-radius-panel`), `--sam-r-block` and `--sam-r-action` → `--dsw-radius-md`, `--sam-r-control` → `--dsw-radius-sm`, and `--sam-r-chip` → `--dsw-radius-xs`; absent host tokens fall back to 16/12/8/4px. The expanded and collapsed dock share the same four `lg` corners. Ten pill/dot rules keep `corner-shape: round` while other surfaces inherit the host's `superellipse(1.5)`; the 2px tab indicator and the 0px adjacent-row seam keep their existing geometry.
+
 ### Human acceptance command
 
 `/sam-review <workitem id> <accepted|rejected> <revision> [note]` is registered by `superagent-mode-core` only when the host exposes a `commands` service. The first three arguments are required. The note is optional and may contain multiple words; when omitted or whitespace-only it is recorded as `note: ""`. It is a host slash command, not an agent tool or an HTTP route. A button click and typing the command in the composer reach the same handler.
@@ -74,11 +76,11 @@ The store requires the source to be `done` with `acceptance.verdict:"rejected"`,
 
 ## Install
 
-Install `@ziyingzhishang/dsh-super-mode@1.1.0` from npm into the desktop profile's `~/.dsh/profiles/desktop/package.json`:
+Install `@ziyingzhishang/dsh-super-mode@1.2.0` from npm into the desktop profile's `~/.dsh/profiles/desktop/package.json`:
 
 ```jsonc
 {
-  "dependencies": { "@ziyingzhishang/dsh-super-mode": "^1.1.0" },
+  "dependencies": { "@ziyingzhishang/dsh-super-mode": "^1.2.0" },
   "dsh": { "profile": { "bundles": ["@ziyingzhishang/dsh-super-mode"] } }
 }
 ```
@@ -196,7 +198,7 @@ SAM's patch **no longer configures** `tool-result-pruner`'s `thresholdChars / he
 npm test                         # smoke + projection/publication + dependency-free client render tests
 node test/projection.mjs         # projection fold, publication and optional registration
 node test/client.mjs             # dock rendering, acceptance submitter, and command wiring
-npm run verify:ui                 # 8-viewport layout + inbox interaction + keyboard/ARIA + forced-colors/prefers-contrast + scrollbar + panel state-table audits (needs chrome-headless-shell)
+npm run verify:ui                 # 7 CDP suites: 8-viewport layout, interaction, keyboard/ARIA + forced-colors/prefers-contrast, scrollbars, 15-step state table, acceptance departure, radius tokens (needs chrome-headless-shell)
 npm run verify -- <stateDir>      # read-only event-chain validation
 npm run verify -- <stateDir> --state  # chain + byte-level current-state reconciliation
 npm run bootstrap -- <stateDir>   # first migration / add a state.checkpoint to an old chain

@@ -36,14 +36,14 @@ function syntheticSnapshot(lang) {
   const focus = lang === "en"
     ? [
         { id: "WI-1", status: "working", title: "Write the bilingual README" },
-        { id: "WI-2", status: "open", title: "Publish the v1.16.0 notes" },
+        { id: "WI-2", status: "open", title: "Publish the v1.2.0 notes" },
         { id: "WI-3", status: "done", title: "Ship the evidence badges" },
         { id: "WI-4", status: "done", title: "Archive the legacy ledger" },
         { id: "WI-5", status: "done", title: "Keep the collapsed dock anchored" },
       ]
     : [
         { id: "WI-1", status: "working", title: "写作双语文档入口" },
-        { id: "WI-2", status: "open", title: "发布 v1.16.0 说明" },
+        { id: "WI-2", status: "open", title: "发布 v1.2.0 说明" },
         { id: "WI-3", status: "done", title: "交付证据徽章" },
         { id: "WI-4", status: "done", title: "归档旧记录账本" },
         { id: "WI-5", status: "done", title: "保持折叠态底边对齐" },

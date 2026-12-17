@@ -27,7 +27,7 @@ const tmp = () => mkdtempSync(path.join(os.tmpdir(), "sam-smoke-"));
 function testManifest() {
   const pkg = JSON.parse(read("package.json"));
   pkg.name === "@ziyingzhishang/dsh-super-mode" ? ok("package name") : fail(`package name ${pkg.name}`);
-  pkg.version === "1.1.0" ? ok("version 1.1.0") : fail(`version ${pkg.version}`);
+  pkg.version === "1.2.0" ? ok("version 1.2.0") : fail(`version ${pkg.version}`);
   pkg.dsh?.bundle?.patch === "./cordis.patch.yml" ? ok("dsh.bundle.patch") : fail("dsh.bundle.patch");
   pkg.exports?.["./core"] === "./core/index.js" ? ok("exports ./core") : fail("exports ./core");
   pkg.exports?.["./client"] === "./client.js" ? ok("exports ./client") : fail("exports ./client");

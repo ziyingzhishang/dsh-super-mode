@@ -10,7 +10,7 @@
 - 只推荐给需要跨多次续跑、多步骤、有依赖和验收边的长任务。**短任务、只读任务、一次性任务是净开销**，不要为了用它而用它。
 - 不支持「大范围适用」「多用户」「团队权限」「合规审计」或「防篡改」的任何宣传。`verified:false` 的意思是本机没有宿主证明。
 - SAM 的 **attention 是 human-action attention（待人关注项）**，与 Resido 的 attention budget（上下文预算）不是同一个对象。
-- 账本边界：SAM workitem 不吞并 DSH todo / team task / board task；v1.1.0 不做统一账本，也不做自动镜像。
+- 账本边界：SAM workitem 不吞并 DSH todo / team task / board task；v1.2.0 不做统一账本，也不做自动镜像。
 
 ## 装了什么
 
@@ -56,6 +56,8 @@
 - 键盘与播报合同：收件箱页签组与详情页签组使用 `role="tab"` / `role="tabpanel"` 与 roving `tabIndex`；ArrowLeft/ArrowRight 循环移动，Home/End 跳到两端，移动即激活目标页签。行按键 Enter/Space 打开，焦点移到**返回**；Esc 关闭详情，把焦点放回原行并恢复列表滚动位置。选填意见控件带 `aria-expanded` 与 `aria-controls`；反馈在成功时用礼貌 `status`，错误时用坚决 `alert`。布局审计要求每个可见控件在每个方向至少 32px（700px 及以下至少 44px），可见标签至少 12px，主要文案至少 14px。
 - 标题行的折叠控件带 `aria-expanded` 与 `aria-controls="sam-panel-body"`，切换 `.is-collapsed`。展开态显示朝下箭头（点击折叠），折叠态显示朝上箭头（点击展开）。折叠后的面板高 42px，仍跟随 composer 宽度与中心，并使展开态面板的下边沿保持在原位。折叠规则使用 `margin-bottom: 0`，没有负偏移：底部锚定的 composer 吸收减少的高度，折叠行随之下移，原有堆叠间距保留且不发生遮挡。折叠态隐藏主体、`.samx-detail`、反馈条与拖拽柄，但保留当前列表或详情挂载；折叠摘要显示待处理与已验收计数。500px 及以下隐藏折叠行计数。偏好以 `"1"` 写入 `superagent-mode:sam-panel-collapsed.v1`，展开时移除。同一次挂载内折叠再展开保留当前视图与滚动位置；刷新后再展开则回到列表、使用自动列表高度。手动高度偏好仍单独保存在 `superagent-mode:sam-panel-height.v1`。
 
+- 面板圆角按五个语义别名跟随实时宿主圆角令牌：`--sam-r-dock` → `--dsw-radius-lg`（不读取 `--dsw-radius-panel`），`--sam-r-block` 与 `--sam-r-action` → `--dsw-radius-md`，`--sam-r-control` → `--dsw-radius-sm`，`--sam-r-chip` → `--dsw-radius-xs`；宿主未提供令牌时回退到 16/12/8/4px。展开态与折叠态共用同一组 `lg` 四角。十条胶囊／圆点规则保留 `corner-shape: round`，其余表面继承宿主的 `superellipse(1.5)`；2px 页签指示条与 0px 相邻行接缝保持原有几何。
+
 ### 人工验收命令
 
 `/sam-review <工单 id> <accepted|rejected> <revision> [备注]` 由 `superagent-mode-core` 仅在宿主提供 `commands` 服务时注册。前三个参数必填。备注选填，可以包含多个词；省略或只有空白时记为 `note: ""`。它是宿主斜杠命令，不是 agent 工具，也不是 HTTP 路由。点击面板按钮和直接在输入框键入这条命令走同一个处理器。
@@ -74,11 +76,11 @@ store 要求原单为 `done`、`acceptance.verdict:"rejected"`、意见非空，
 
 ## 安装
 
-从 npm 安装 `@ziyingzhishang/dsh-super-mode@1.1.0` 到桌面 profile 的 `~/.dsh/profiles/desktop/package.json`：
+从 npm 安装 `@ziyingzhishang/dsh-super-mode@1.2.0` 到桌面 profile 的 `~/.dsh/profiles/desktop/package.json`：
 
 ```jsonc
 {
-  "dependencies": { "@ziyingzhishang/dsh-super-mode": "^1.1.0" },
+  "dependencies": { "@ziyingzhishang/dsh-super-mode": "^1.2.0" },
   "dsh": { "profile": { "bundles": ["@ziyingzhishang/dsh-super-mode"] } }
 }
 ```
@@ -194,7 +196,7 @@ SAM 的 patch **不再配置** `tool-result-pruner` 的 `thresholdChars / headCh
 npm test                         # 冒烟 + 投影/发布 + 无依赖客户端渲染测试
 node test/projection.mjs         # 投影折叠、发布与可选注册
 node test/client.mjs             # 面板渲染、验收提交器与命令接线
-npm run verify:ui                # 8 视口布局 + 收件箱交互 + 键盘/ARIA + forced-colors/prefers-contrast + 滚动条 + 面板状态转换表审计（需要 chrome-headless-shell）
+npm run verify:ui                # 7 套 CDP 审计：8 视口布局、收件箱交互、键盘/ARIA + forced-colors/prefers-contrast、滚动条、15 步状态转换表、验收离场、圆角令牌（需要 chrome-headless-shell）
 npm run verify -- <stateDir>      # 只读校验事件链
 npm run verify -- <stateDir> --state  # 链 + 当前状态摘要逐文件对账
 npm run bootstrap -- <stateDir>   # 首次迁移/旧链补 state.checkpoint
