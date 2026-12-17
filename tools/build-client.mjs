@@ -1,45 +1,295 @@
 /**
- * Zero-dependency build/plan/check tool for the S-03 client split (ADR-0004).
+ * Zero-dependency client assembler for the S-03 split (ADR-0004).
  *
- * This is a prototype, not a build: it does NOT touch client.js. It offers
- *   --check   lock the current single-file contract (registration shape +
- *             the exact set of require specifiers the entry factory uses);
- *   --plan    print the module manifest and the files each build mode emits.
+ * This is a real build, not a plan: it reads CommonJS-style module bodies from a
+ * source directory (client/src by default) and assembles them into either
  *
- * The real assembler (--mode single|chunks) lands in S-03 proper, after the
- * split sources exist in client/src/. Its contract is specified here and in
- * docs/adr/0004-client-split-build.md.
+ *   --mode single   one client.js — every module inlined as an IIFE behind a
+ *                   local `__samRequire` shim. The OUTER factory `require` is
+ *                   invoked only for "react", so the current single-file contract
+ *                   (require == ["react"]) is preserved exactly;
  *
- * Usage: node tools/build-client.mjs [--check|--plan]
+ *   --mode chunks   client.js (entry, eager deps) + one client.<name>.js per
+ *                   module, each self-registering via window.__ModuleLoader__.load
+ *                   with the `chunk` field (the host's named-chunk protocol).
+ *
+ *   --check         lock the CURRENT single-file contract (registration shape,
+ *                   the require specifiers the entry factory uses, and the exact
+ *                   export set). Does not need client/src.
+ *
+ * Before emitting, every module body is evaluated with node's built-in `Function`
+ * (zero npm deps) and checked against the manifest's declared `exports` — a
+ * missing export is a hard error, so a future split can never silently drop an
+ * export or break the entry wiring.
+ *
+ * Determinism: the emitted text carries no timestamp/Date/random and modules are
+ * emitted in the manifest's topological (dependency) order, so a rebuild is
+ * byte-identical.
+ *
+ * Usage:
+ *   node tools/build-client.mjs --check
+ *   node tools/build-client.mjs --mode single [--manifest client/client.manifest.json] [--src client/src] [--out .]
+ *   node tools/build-client.mjs --mode chunks [...]
  */
 import assert from "node:assert/strict";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-// ADR-0004 module boundaries (order matters: i18n → styles → geometry → components).
-const MANIFEST = [
-  { name: "i18n", file: "client.i18n.mjs", chunk: "client.i18n.js", exports: ["MESSAGES", "resolveLocale"] },
-  { name: "styles", file: "client.styles.mjs", chunk: "client.styles.js", exports: ["STYLE_TEXT", "INBOX_STYLE", "BREAKPOINTS"] },
-  { name: "geometry", file: "client.geometry.mjs", chunk: "client.geometry.js", exports: ["SamPanelGeometry"] },
-  {
-    name: "components",
-    file: "client.components.mjs",
-    chunk: "client.components.js",
+// ---------------------------------------------------------------------------
+// Default manifest (ADR-0004 module boundaries). `deps` are MODULE names;
+// `file` is relative to srcDir; `chunk` is the host chunk filename.
+// ---------------------------------------------------------------------------
+const DEFAULT_MANIFEST = {
+  id: "@ziyingzhishang/dsh-super-mode",
+  srcDir: "client/src",
+  modules: [
+    { name: "i18n", file: "i18n.js", chunk: "client.i18n.js", deps: [], exports: ["MESSAGES", "resolveLocale"] },
+    { name: "styles", file: "styles.js", chunk: "client.styles.js", deps: [], exports: ["STYLE_TEXT", "INBOX_STYLE", "BREAKPOINTS"] },
+    { name: "geometry", file: "geometry.js", chunk: "client.geometry.js", deps: [], exports: ["SamPanelGeometry"] },
+    {
+      name: "components",
+      file: "components.js",
+      chunk: "client.components.js",
+      deps: ["i18n", "styles", "geometry"],
+      exports: [
+        "SamWorkitemDock", "SamWorkitemDetails", "workitemBucket", "sortedWorkitems",
+        "dockSummary", "timestampKey", "createAcceptanceSubmitter", "createEndSubmitter",
+        "createArtifactOpener", "artifactTarget", "fileAddressFor", "PROJECTION_KEY",
+      ],
+    },
+  ],
+  entry: {
+    file: "entry.js",
+    chunk: "client.js",
+    deps: ["i18n", "styles", "geometry", "components"],
     exports: [
-      "SamWorkitemDock", "SamWorkitemDetails", "workitemBucket", "sortedWorkitems",
-      "dockSummary", "timestampKey", "createAcceptanceSubmitter", "createEndSubmitter",
-      "createArtifactOpener", "artifactTarget", "fileAddressFor", "PROJECTION_KEY",
+      "inject", "apply", "MESSAGES", "PROJECTION_KEY", "STYLE_TEXT", "INBOX_STYLE", "BREAKPOINTS",
+      "resolveLocale", "timestampKey", "workitemBucket", "sortedWorkitems", "dockSummary",
+      "SamWorkitemDock", "SamWorkitemDetails", "createAcceptanceSubmitter", "createEndSubmitter",
+      "createArtifactOpener", "artifactTarget", "fileAddressFor",
     ],
   },
-];
+};
 
-const ENTRY_EXPORTS = [
-  "inject", "apply", "MESSAGES", "PROJECTION_KEY", "STYLE_TEXT", "INBOX_STYLE", "BREAKPOINTS",
-  "resolveLocale", "timestampKey", "workitemBucket", "sortedWorkitems", "dockSummary",
-  "SamWorkitemDock", "SamWorkitemDetails", "createAcceptanceSubmitter", "createEndSubmitter",
-  "createArtifactOpener", "artifactTarget", "fileAddressFor",
-];
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+function normalizeBody(text) {
+  return String(text).replace(/\r\n/g, "\n").trim();
+}
 
-async function checkCurrentContract() {
+function indentLines(text, level) {
+  const pad = "  ".repeat(level);
+  return text.split("\n").map((line) => pad + line);
+}
+
+function chunkSpec(chunk) {
+  return `./${chunk}`;
+}
+
+function moduleIndex(modules) {
+  return new Map(modules.map((m) => [m.name, m]));
+}
+
+function topoOrder(modules) {
+  const byName = moduleIndex(modules);
+  const ordered = [];
+  const visiting = new Set();
+  const visited = new Set();
+  const visit = (name) => {
+    if (visited.has(name)) return;
+    if (visiting.has(name)) throw new Error(`build-client: circular dependency at module "${name}"`);
+    visiting.add(name);
+    const mod = byName.get(name);
+    if (!mod) throw new Error(`build-client: unknown dependency "${name}"`);
+    for (const dep of mod.deps || []) visit(dep);
+    visiting.delete(name);
+    visited.add(name);
+    ordered.push(mod);
+  };
+  for (const mod of modules) visit(mod.name);
+  return ordered;
+}
+
+// ---------------------------------------------------------------------------
+// Source loading
+// ---------------------------------------------------------------------------
+function loadModule(srcDir, mod) {
+  const filePath = join(srcDir, mod.file);
+  let body;
+  try {
+    body = readFileSync(filePath, "utf8");
+  } catch (err) {
+    if (err && err.code === "ENOENT") {
+      throw new Error(`build-client: missing source ${filePath} (module "${mod.name || "entry"}")`);
+    }
+    throw err;
+  }
+  return { ...mod, body: normalizeBody(body) };
+}
+
+function loadSources(manifest, srcDir) {
+  const modules = manifest.modules.map((mod) => loadModule(srcDir, mod));
+  const entry = loadModule(srcDir, { ...manifest.entry, name: "entry" });
+  return { modules, entry };
+}
+
+// ---------------------------------------------------------------------------
+// Emission
+// ---------------------------------------------------------------------------
+function emitChunkFile({ id, chunk, deps, body }) {
+  const specList = (deps || []).map((s) => `\`${s}\``).join(", ");
+  return [
+    `window.__ModuleLoader__.load({`,
+    `  id: \`${id}\`,`,
+    `  chunk: \`${chunk}\`,`,
+    `  deps: [${specList}],`,
+    `  factory: (require) => {`,
+    `    var module = { exports: {} };`,
+    `    var exports = module.exports;`,
+    ...indentLines(body, 2),
+    `    return module.exports;`,
+    `  },`,
+    `});`,
+    ``,
+  ].join("\n");
+}
+
+function emitEntryFile({ id, deps, body }) {
+  const specList = (deps || []).map((s) => `\`${s}\``).join(", ");
+  return [
+    `window.__ModuleLoader__.load({`,
+    `  id: \`${id}\`,`,
+    `  deps: [${specList}],`,
+    `  factory: (require) => {`,
+    `    var module = { exports: {} };`,
+    `    var exports = module.exports;`,
+    ...indentLines(body, 2),
+    `    return module.exports;`,
+    `  },`,
+    `});`,
+    ``,
+  ].join("\n");
+}
+
+function emitSingleFile({ id, modules, entry }) {
+  const ordered = topoOrder(modules);
+  const chunkOf = (name) => moduleIndex(modules).get(name).chunk;
+  const lines = [
+    `window.__ModuleLoader__.load({`,
+    `  id: \`${id}\`,`,
+    `  factory: (require) => {`,
+    `    var __samChunks = Object.create(null);`,
+    `    var __samRequire = (spec) => (spec === "react" ? require("react") : __samChunks[spec]);`,
+    ``,
+  ];
+  for (const mod of ordered) {
+    const spec = chunkSpec(chunkOf(mod.name));
+    lines.push(`    __samChunks[\`${spec}\`] = (function () {`);
+    lines.push(`      var module = { exports: {} };`);
+    lines.push(`      var exports = module.exports;`);
+    lines.push(`      var require = __samRequire;`);
+    lines.push(...indentLines(mod.body, 3));
+    lines.push(`      return module.exports;`);
+    lines.push(`    })();`);
+    lines.push(``);
+  }
+  lines.push(`    var __samEntry = (function () {`);
+  lines.push(`      var module = { exports: {} };`);
+  lines.push(`      var exports = module.exports;`);
+  lines.push(`      var require = __samRequire;`);
+  lines.push(...indentLines(entry.body, 3));
+  lines.push(`      return module.exports;`);
+  lines.push(`    })();`);
+  lines.push(`    return __samEntry;`);
+  lines.push(`  },`);
+  lines.push(`});`);
+  lines.push(``);
+  return lines.join("\n");
+}
+
+// ---------------------------------------------------------------------------
+// Export-contract validation (evaluates the real bodies, zero deps)
+// ---------------------------------------------------------------------------
+function evaluateBody(body, deps, reactStub) {
+  const module = { exports: {} };
+  const localRequire = (spec) => {
+    if (spec === "react") return reactStub;
+    if (Object.prototype.hasOwnProperty.call(deps, spec)) return deps[spec];
+    throw new Error(`unresolved require("${spec}")`);
+  };
+  // eslint-disable-next-line no-new-func
+  const factory = new Function("require", "module", "exports", body);
+  factory(localRequire, module, module.exports);
+  return module.exports;
+}
+
+function assertDeclaredExports(kind, name, exported, declared) {
+  const keys = exported !== null && typeof exported === "object" ? Object.keys(exported) : [];
+  for (const key of declared || []) {
+    if (keys.indexOf(key) < 0) {
+      throw new Error(`build-client: export contract violation — ${kind} "${name}" is missing declared export "${key}"`);
+    }
+  }
+}
+
+function validateExports({ id, modules, entry }, reactStub) {
+  const byName = moduleIndex(modules);
+  const chunkOf = (name) => byName.get(name).chunk;
+  const react = reactStub || { createElement: () => ({}), Fragment: Symbol("Fragment") };
+  const evaluated = new Map();
+  for (const mod of topoOrder(modules)) {
+    const deps = {};
+    for (const depName of mod.deps || []) deps[chunkSpec(chunkOf(depName))] = evaluated.get(depName);
+    let exported;
+    try {
+      exported = evaluateBody(mod.body, deps, react);
+    } catch (err) {
+      throw new Error(`build-client: failed to evaluate module "${mod.name}" (${mod.chunk}): ${err.message}`);
+    }
+    assertDeclaredExports("module", `${mod.name} (${mod.chunk})`, exported, mod.exports);
+    evaluated.set(mod.name, exported);
+  }
+  const entryDeps = {};
+  for (const depName of entry.deps || []) entryDeps[chunkSpec(chunkOf(depName))] = evaluated.get(depName);
+  let entryExported;
+  try {
+    entryExported = evaluateBody(entry.body, entryDeps, react);
+  } catch (err) {
+    throw new Error(`build-client: failed to evaluate entry (${entry.chunk}): ${err.message}`);
+  }
+  assertDeclaredExports("entry", entry.chunk, entryExported, entry.exports);
+  return { modules: evaluated, entry: entryExported };
+}
+
+// ---------------------------------------------------------------------------
+// Build entry points
+// ---------------------------------------------------------------------------
+function buildSingle(manifest, srcDir) {
+  const { modules, entry } = loadSources(manifest, srcDir);
+  validateExports({ id: manifest.id, modules, entry });
+  return emitSingleFile({ id: manifest.id, modules, entry });
+}
+
+function buildChunks(manifest, srcDir) {
+  const { modules, entry } = loadSources(manifest, srcDir);
+  validateExports({ id: manifest.id, modules, entry });
+  const chunkOf = (name) => moduleIndex(modules).get(name).chunk;
+  const files = {};
+  for (const mod of modules) {
+    const deps = (mod.deps || []).map((n) => chunkSpec(chunkOf(n)));
+    files[mod.chunk] = emitChunkFile({ id: manifest.id, chunk: mod.chunk, deps, body: mod.body });
+  }
+  const entryDeps = (entry.deps || []).map((n) => chunkSpec(chunkOf(n)));
+  files[entry.chunk] = emitEntryFile({ id: manifest.id, deps: entryDeps, body: entry.body });
+  return files;
+}
+
+// ---------------------------------------------------------------------------
+// Current-contract lock (--check)
+// ---------------------------------------------------------------------------
+async function checkCurrentContract(entryExports) {
   const clientPath = pathToFileURL(new URL("../client.js", import.meta.url).pathname).href;
   const priorWindow = globalThis.window;
   const priorDocument = globalThis.document;
@@ -64,7 +314,8 @@ async function checkCurrentContract() {
   console.log(`deps              : ${JSON.stringify(specification.deps ?? [])}`);
   console.log(`require specifiers: ${JSON.stringify([...new Set(required)])}`);
 
-  for (const key of ENTRY_EXPORTS) {
+  const exports = entryExports || DEFAULT_MANIFEST.entry.exports;
+  for (const key of exports) {
     assert.ok(key in client, `entry exports must expose ${key} (ADR-0004 export contract)`);
   }
   assert.deepEqual(
@@ -72,27 +323,110 @@ async function checkCurrentContract() {
     ["react"],
     "current single-file contract: the entry factory must require exactly 'react'",
   );
-  console.log(`ok: single-file contract locked — ${ENTRY_EXPORTS.length} exports present, require() == ["react"]`);
+  console.log(`ok: single-file contract locked — ${exports.length} exports present, require() == ["react"]`);
 }
 
-function plan() {
-  console.log("ADR-0004 split plan (S-03 proper will implement the assembler):\n");
-  for (const m of MANIFEST) {
-    console.log(`  [${m.name.padEnd(10)}] ${m.file.padEnd(22)} -> chunk ${m.chunk}`);
-    console.log(`               exports: ${m.exports.join(", ")}`);
+function loadManifest(path) {
+  return JSON.parse(readFileSync(path, "utf8"));
+}
+
+function plan(manifest) {
+  const byName = moduleIndex(manifest.modules);
+  console.log(`ADR-0004 split plan (id ${manifest.id}):\n`);
+  for (const mod of topoOrder(manifest.modules)) {
+    console.log(`  [${mod.name.padEnd(10)}] ${mod.file.padEnd(14)} -> chunk ${mod.chunk}`);
+    console.log(`               exports: ${mod.exports.join(", ")}`);
+    if (mod.deps && mod.deps.length) console.log(`               deps   : ${mod.deps.map((d) => byName.get(d).chunk).join(", ")}`);
   }
-  console.log(`\n  [entry     ] client.entry.mjs      -> client.js`);
-  console.log(`               deps: [${MANIFEST.map((m) => `"./${m.chunk}"`).join(", ")}]`);
-  console.log(`               exports: ${ENTRY_EXPORTS.join(", ")}`);
+  console.log(`\n  [entry     ] ${manifest.entry.file.padEnd(14)} -> ${manifest.entry.chunk}`);
+  console.log(`               deps: [${manifest.entry.deps.map((d) => byName.get(d).chunk).map((c) => `"./${c}"`).join(", ")}]`);
+  console.log(`               exports: ${manifest.entry.exports.join(", ")}`);
   console.log("\n  modes:");
   console.log("    single  concat all modules into one client.js; require('react') stays the only external");
   console.log("    chunks  emit client.js (entry, eager deps) + one client.<name>.js per module");
 }
 
-const mode = process.argv[2];
-if (mode === "--check") await checkCurrentContract();
-else if (mode === "--plan") plan();
-else {
-  console.error("usage: node tools/build-client.mjs [--check|--plan]");
-  process.exitCode = 2;
+// ---------------------------------------------------------------------------
+// CLI
+// ---------------------------------------------------------------------------
+function parseArgs(argv) {
+  const args = { mode: null, check: false, plan: false, manifest: null, src: null, out: null, unknown: null };
+  for (let i = 0; i < argv.length; i += 1) {
+    const a = argv[i];
+    if (a === "--check") args.check = true;
+    else if (a === "--plan") args.plan = true;
+    else if (a === "--mode") args.mode = argv[++i];
+    else if (a === "--manifest") args.manifest = argv[++i];
+    else if (a === "--src") args.src = argv[++i];
+    else if (a === "--out") args.out = argv[++i];
+    else args.unknown = a;
+  }
+  return args;
+}
+
+function usage() {
+  console.error("usage: node tools/build-client.mjs [--check|--plan|--mode single|chunks]");
+  console.error("       [--manifest <json>] [--src <dir>] [--out <dir>]");
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  if (args.unknown) {
+    console.error(`build-client: unknown argument ${args.unknown}`);
+    usage();
+    process.exitCode = 2;
+    return;
+  }
+  if (args.check) {
+    await checkCurrentContract();
+    return;
+  }
+  if (args.plan) {
+    plan(DEFAULT_MANIFEST);
+    return;
+  }
+  if (!args.mode) {
+    usage();
+    process.exitCode = 2;
+    return;
+  }
+  const manifest = args.manifest ? loadManifest(resolve(args.manifest)) : DEFAULT_MANIFEST;
+  const srcDir = resolve(args.src || manifest.srcDir || "client/src");
+  const outDir = resolve(args.out || process.cwd());
+  if (args.mode === "single") {
+    const text = buildSingle(manifest, srcDir);
+    writeFileSync(join(outDir, manifest.entry.chunk), text);
+    console.log(`built ${manifest.entry.chunk} (single mode, ${text.length} bytes)`);
+  } else if (args.mode === "chunks") {
+    const files = buildChunks(manifest, srcDir);
+    mkdirSync(outDir, { recursive: true });
+    for (const [name, text] of Object.entries(files)) writeFileSync(join(outDir, name), text);
+    console.log(`built ${Object.keys(files).length} files (chunks mode)`);
+  } else {
+    console.error(`build-client: unknown mode ${args.mode} (expected single|chunks)`);
+    usage();
+    process.exitCode = 2;
+  }
+}
+
+export {
+  DEFAULT_MANIFEST,
+  loadManifest,
+  loadSources,
+  topoOrder,
+  emitChunkFile,
+  emitEntryFile,
+  emitSingleFile,
+  buildSingle,
+  buildChunks,
+  validateExports,
+  checkCurrentContract,
+};
+
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isMain) {
+  main().catch((err) => {
+    console.error(err && err.stack ? err.stack : String(err));
+    process.exitCode = 1;
+  });
 }

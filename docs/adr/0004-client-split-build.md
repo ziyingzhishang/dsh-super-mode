@@ -200,6 +200,26 @@ window.__ModuleLoader__.load({
 4. **可回退**：`--mode single` 产出与拆分前行为等价的单文件 `client.js`；git 仅改动 `client.js`（产物）
    与 `client/src`、`tools/build-client.mjs`，回退即还原 `client.js` 单文件即可。
 
+## 实施注记（2026-12-17 · S-03 前置装配器已落地）
+
+`tools/build-client.mjs` 已从「计划原型」升级为真实装配器，`test/build-client.mjs` 用合成 fixture 验证。
+落地时对装配协议做了两处收紧，正式拆分（S-03）以此为准：
+
+1. **源文件为 CommonJS 模块体（`.js`），非 ESM `.mjs`**。理由：宿主 chunk 的既有样板（ADR 证据里的
+   `rolldown` 产物）就是 CJS 体——`var module={exports:{}}; var exports=module.exports;` 包一层、
+   末尾 `return module.exports`。零依赖装配器把源码体**逐字节包裹**即可，无需 ESM→CJS 转译器。源文件约定：
+   - 对外 API 用 `module.exports = { … }`；
+   - 跨模块引用用 `require("./client.<name>.js")`（固定 chunk specifier）；
+   - 外部依赖只有 `require("react")`；
+   - **模块体仅声明、无顶层副作用**（因为 `--check`/契约校验会用 node `Function` 求值每个模块体）。
+2. **single 模式的跨模块接线 = 本地 `__samRequire` shim + 模块 IIFE 表**，不产生任何 `./` 相对 require：
+   `__samRequire = (spec) => (spec === "react" ? require("react") : __samChunks[spec])`，每个模块按拓扑序
+   求值为 `__samChunks["./client.x.js"]`，入口也作为末位 IIFE 求值并 `return __samEntry`。外层 factory 的
+   `require` 因此**只被 "react" 命中**，`test/client.mjs` 的既有断言无需改动即可通过。
+3. **导出契约校验是硬门禁**：发射前用 node 内置 `Function` 按拓扑序求值每个模块体，逐模块比对
+   manifest 声明的 `exports`，缺一个导出即报 `export contract violation`（合成 fixture 已覆盖）。
+4. **确定性**：产物不含时间戳/随机数，模块按 manifest 拓扑序发射，重复构建字节一致。
+
 ## 相关决策
 
 - S-03 正式实施 = 按本 ADR 落地拆分 + 构建脚本 + 测试 require mock 升级 + `files` 增补 chunk。
