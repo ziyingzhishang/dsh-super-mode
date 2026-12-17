@@ -1,0 +1,77 @@
+{
+  "benchmark": "eventlog-append (S-28)",
+  "env": {
+    "node": "v24.14.1",
+    "platform": "darwin",
+    "arch": "arm64",
+    "release": "27.3.0",
+    "cpuModel": "Apple M4 Max",
+    "cpuCount": 16,
+    "head": "791109c",
+    "run": "1",
+    "ts": "2026-12-17T00:55:21.832Z"
+  },
+  "config": {
+    "events": 5000
+  },
+  "totalMs": 67477.584,
+  "avgMsPerEvent": 13.496,
+  "checkpoints": [
+    {
+      "events": 500,
+      "elapsedMs": 723.487,
+      "batchMs": 723.487
+    },
+    {
+      "events": 1000,
+      "elapsedMs": 2748.262,
+      "batchMs": 2024.776
+    },
+    {
+      "events": 1500,
+      "elapsedMs": 6103.791,
+      "batchMs": 3355.529
+    },
+    {
+      "events": 2000,
+      "elapsedMs": 10734.001,
+      "batchMs": 4630.21
+    },
+    {
+      "events": 2500,
+      "elapsedMs": 16732.169,
+      "batchMs": 5998.168
+    },
+    {
+      "events": 3000,
+      "elapsedMs": 24129.861,
+      "batchMs": 7397.691
+    },
+    {
+      "events": 3500,
+      "elapsedMs": 32884.403,
+      "batchMs": 8754.543
+    },
+    {
+      "events": 4000,
+      "elapsedMs": 42873.275,
+      "batchMs": 9988.871
+    },
+    {
+      "events": 4500,
+      "elapsedMs": 54477.217,
+      "batchMs": 11603.942
+    },
+    {
+      "events": 5000,
+      "elapsedMs": 67477.24,
+      "batchMs": 13000.023
+    }
+  ],
+  "verification": {
+    "ok": true,
+    "total": 5000,
+    "lastSeq": 5000,
+    "errors": 0
+  }
+}

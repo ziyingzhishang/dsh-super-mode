@@ -1,0 +1,92 @@
+# 性能基线（D0 · S-27 / S-28）
+
+本目录保存 S-27（证据哈希）与 S-28（事件追加）在基线 `791109c`（生产代码未改）上的可复现基准结果。
+脚本只读生产代码的公开入口，不改生产代码、不放宽任何校验。
+
+## 运行命令
+
+```bash
+# S-27：20 × 1MiB file 证据走 done，量测同步 readFileSync+sha256 阻塞
+node tools/bench-evidence-hash.mjs
+BENCH_FILES=20 BENCH_SIZE_MIB=1 BENCH_HEAD=$(git rev-parse HEAD) BENCH_RUN=1 \
+  node tools/bench-evidence-hash.mjs > docs/benchmarks/s27-evidence-hash.runN.json
+
+# S-28：从空链追加 5000 条事件，量测全量重验链 + 全量重哈希
+node tools/bench-eventlog-append.mjs
+BENCH_EVENTS=5000 BENCH_HEAD=$(git rev-parse HEAD) BENCH_RUN=1 \
+  node tools/bench-eventlog-append.mjs > docs/benchmarks/s28-eventlog-append.runN.json
+```
+
+脚本输出机器可读 JSON（stdout）；S-28 的进度写 stderr。临时目录结束时清理。
+
+## 环境
+
+- node `v24.14.1`，darwin/arm64（Apple M4 Max，16 核），release 27.3.0
+- 基线 `HEAD=791109c`；所有结果均在其它并行改动触及 `lib/store.js`/`lib/eventlog.js` 之前测得
+
+## 基线数字（HEAD=791109c）
+
+### S-27 证据哈希（3 次）
+
+| 指标 | run1 | run2 | run3 |
+|---|---|---|---|
+| hashed 总耗时（20×1MiB done） | 11.75 ms | 12.22 ms | 13.21 ms |
+| 对照（同 20 file 无 sha256） | 3.41 ms | 3.99 ms | 3.82 ms |
+| 哈希增量 `hashDeltaMs` | 8.34 ms | 8.23 ms | 9.39 ms |
+| 单文件哈希 `hashPerFileMs` | 0.42 ms | 0.41 ms | 0.47 ms |
+| 事件循环延迟 `max` | 13.06 ms | 13.53 ms | 14.57 ms |
+
+`hashMatches=20`（20/20 全部核对通过）。**主指标 = `hashed.totalMs` / `hashDeltaMs` / `hashPerFileMs`**；
+`maxEventLoopDelay` ≈ 总耗时，印证同步阻塞时长。
+
+### S-28 事件追加（2 次）
+
+| 指标 | run1 | run2 |
+|---|---|---|
+| 5000 条总耗时 | 67477.6 ms | 67012.8 ms |
+| 平均每条 | 13.50 ms | 13.40 ms |
+| 链校验 | ok=true，total=5000 | ok=true，total=5000 |
+
+每 500 条的批耗时（run2）：716 → 2006 → 3338 → 4708 → 6046 → 7395 → 8714 → 10062 → 11335 → 12691 ms，
+批耗时近似线性增长 = 总耗时 O(N²)，即 S-28 所指「每次追加全量重验链 + 全量重哈希」。
+
+## 修复后（HEAD=8ccf4af，S-28 增量尾校验已落地）
+
+### S-28 事件追加（2 次，同一脚本/参数/机器）
+
+| 指标 | run3 | run4 |
+|---|---|---|
+| 5000 条总耗时 | 246.4 ms | 254.4 ms |
+| 平均每条 | 0.049 ms | 0.051 ms |
+| 链校验 | ok=true，total=5000 | ok=true，total=5000 |
+
+每 500 条的批耗时（run4）：29 → 25.6 → 24.7 → 22.9 → 21.5 → 22.4 → 22 → 40.8 → 22.5 → 22.9 ms，
+批耗时近似恒定 = 总耗时 O(N)，与基线 O(N²)（批耗时 716 → 13000 ms 线性增长）形成对照。
+
+**加速比 ≈ 67245 / 250 ≈ 268×**（远超 5× 目标）。
+
+实现要点：`appendEventUnlocked` 改为「可信链尾增量校验」——本进程内缓存已验证尾部
+（ino/size/mtime 三者一致则 O(1) 复用 head/lastSeq，不读不重哈希全链）；首次、文件替换、
+外部改动、损坏仍走全链 `verifyEventLog`；追加只进不退，检测到字节数收缩（截断）即 fail-closed
+拒绝。`verifyEventLog` 全链行为不变。独立回归见 `test/eventlog-incremental.mjs`。
+
+## 测量局限
+
+- **S-27 的 `p99EventLoopDelay`（≈1.26 ms）低估阻塞**：`monitorEventLoopDelay` 每 1 ms 采样一次，
+  单次 ~13 ms 同步阻塞只产生 ~1 个 ~13 ms 样本（其余为 ~1 ms 空闲间隔），故 99 分位被稀释；
+  `max`（≈13 ms）与 `hashed.totalMs`（≈12 ms）才是阻塞时长的准确刻画。比对时以 `totalMs`/`hashDeltaMs`/`hashPerFileMs` 为准。
+- **S-28 用 `appendEventUnlocked` 单进程直测**（不含 `withFileLock` 的 mkdir/rmdir 锁开销），
+  隔离 S-28 的链重验/重哈希成本；真实 store 写路径每写一次额外有锁与 `stateDigest` 常数开销。
+- 单机微基准受 GC/调度抖动影响，S-27 单次 `totalMs` 有 ~10% 抖动；已加预热并取多次样本留档。
+
+## W3c 修复后如何对比（目标判定方式）
+
+用**同一脚本、同一参数、同一台机器**重跑，对照本目录基线：
+
+- **S-27（异步预取哈希，同步锁内只比较）**：`hashed.totalMs` 应趋近 `controlNoSha256.totalMs`，
+  即 `hashDeltaMs → ~0`、`hashPerFileMs → ~0`；`maxEventLoopDelay` 应回落到接近空闲采样水平（不再出现 ~13 ms 峰值）。
+  若该方案无法无侵入落地而降级为「path+mtime+size 缓存」，则对比「命中缓存后的 done」耗时。
+- **S-28（链尾增量校验或分段）**：`s28-eventlog-append` 的每 500 条批耗时应从「线性增长」变为「近似恒定」，
+  5000 条总耗时应从 ~67 s 显著下降（量级应为 N × 单条常数，而非 N²）。
+
+结果文件：`s27-evidence-hash.run{1,2,3}.json`、`s28-eventlog-append.run{1,2}.json`。

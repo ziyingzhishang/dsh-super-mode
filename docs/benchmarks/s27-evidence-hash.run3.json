@@ -1,0 +1,37 @@
+{
+  "benchmark": "evidence-hash (S-27)",
+  "env": {
+    "node": "v24.14.1",
+    "platform": "darwin",
+    "arch": "arm64",
+    "release": "27.3.0",
+    "cpuModel": "Apple M4 Max",
+    "cpuCount": 16,
+    "head": "791109c",
+    "run": "3",
+    "ts": "2026-12-17T00:54:11.384Z"
+  },
+  "config": {
+    "files": 20,
+    "sizeMiB": 1,
+    "totalBytes": 20971520
+  },
+  "hashed": {
+    "totalMs": 13.207,
+    "p99EventLoopDelayNs": 1270783,
+    "p99EventLoopDelayMs": 1.271,
+    "meanEventLoopDelayNs": 1257150.7924528301,
+    "maxEventLoopDelayNs": 14573567,
+    "monitorSamples": 106,
+    "hashMatches": 20
+  },
+  "controlNoSha256": {
+    "totalMs": 3.82,
+    "p99EventLoopDelayNs": 5091327,
+    "p99EventLoopDelayMs": 5.091,
+    "monitorSamples": 97,
+    "evidenceWithoutHash": 20
+  },
+  "hashDeltaMs": 9.387,
+  "hashPerFileMs": 0.469
+}
