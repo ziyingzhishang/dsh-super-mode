@@ -17,7 +17,7 @@
     "./icon": "./icon.svg",
     "./locale/*.json": "./locale/*.json"
   },
-  "files": ["index.js", "core/", "lib/", "client.js", "icon.svg", "test/", "tools/", "cordis.patch.yml", "README.md", "README.zh-CN.md", "docs/", "locale/*.json", "CHANGELOG.md", "HISTORY-GAPS.md"],
+  "files": ["index.js", "core/", "lib/", "client.js", "client/src/", "icon.svg", "test/", "tools/", "cordis.patch.yml", "README.md", "README.zh-CN.md", "docs/", "locale/*.json", "CHANGELOG.md", "HISTORY-GAPS.md"],
   "peerDependencies": {
     "@resido/dsh": ">=0.2.0",
     "@deepseek-ai/dsh-session-store": ">=0.2.3-alpha.4"
@@ -28,7 +28,7 @@
   },
   "devDependencies": { "@deepseek-ai/dsh-session-store": ">=0.2.3-alpha.4" },
   "scripts": {
-    "test": "node test/smoke.mjs && node test/projection.mjs && node test/acceptance.mjs && node test/auto-accept.mjs && node test/end.mjs && node test/client.mjs && node test/i18n-keys.mjs && node test/hook-first-null.mjs",
+    "test": "node test/smoke.mjs && node test/projection.mjs && node test/acceptance.mjs && node test/auto-accept.mjs && node test/end.mjs && node test/client.mjs && node test/i18n-keys.mjs && node test/hook-first-null.mjs && node test/geometry-adapter.mjs && node test/state-source.mjs && node test/projection-boundary.mjs && node test/archive-partition.mjs && node test/eventlog-incremental.mjs && node test/evidence-hash.mjs && node test/command-contract.mjs && node test/lock-reclaim-race.mjs && node test/lock-race.mjs && node test/build-client.mjs",
     "test:ui": "node tools/verify-ui-layout.mjs && node tools/verify-workitem-dock.mjs",
     "verify": "node core/cli.js verify",
     "bootstrap": "node core/cli.js bootstrap",
