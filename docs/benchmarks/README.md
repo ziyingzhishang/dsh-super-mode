@@ -181,3 +181,59 @@ seat 上 `subtree` 的 `MutationObserver`（filter 含 `class`/`style`）→ `sc
   （相关 mutation 仍会刷新，观察器不被误收缩）。
 
 结果文件：`s10-s11-ui-hotpaths.run{1,2,3}.json`。
+
+## W3a 修复后（S-10 / S-11 已落地 · 工作树 HEAD=8ef07aa-s10s11）
+
+同一脚本/参数/机器重跑 3 次，对照上方 W3a 基线（HEAD=dfb9ec4）。结果文件已覆盖为
+`s10-s11-ui-hotpaths.run{1,2,3}.json`。
+
+### S-10 拖拽热路径（60 步 pointermove，向上 2px/步）
+
+| 指标 | 基线 | run1 | run2 | run3 |
+|---|---|---|---|---|
+| `gbcrDuringMoves` | 180 | 60 | 60 | 60 |
+| `avgGbcrPerMove` | 3.0 | 1.0 | 1.0 | 1.0 |
+| 全程 `LayoutCount` 增量 | 130 | 69 | 69 | 69 |
+| 全程 `RecalcStyleCount` 增量 | 186 | 124 | 124 | 124 |
+| 跟手 `followsPointer` | true | true | true | true |
+| 钳制上界 `clampUp.ok` | true | true | true | true |
+| 钳制下界 `clampDown.ok` | true | true | true | true |
+
+`gbcrDuringMoves` 180 → 60（↓67%）、`avgGbcrPerMove` 3 → 1，命中目标 `≤1`；`LayoutCount` 130 → 69
+（↓47%）、`RecalcStyleCount` 186 → 124（↓33%）。几何断言（跟手/上钳/下钳）全部保持 `true`，性能不以牺牲
+跟手或钳制为代价。剩余「每步 1 次回读」来自 `movePointer` 帧内 flush 的 `updateHandle()`（读
+`panel.getBoundingClientRect()` 同步 `aria-valuenow`），属必要的无障碍同步，非可消除的样式写入反馈。
+
+### S-11 mutation 热路径（100 次无关文本 mutation，逐帧散布）
+
+| 指标 | 基线 | run1 | run2 | run3 |
+|---|---|---|---|---|
+| MutationObserver 回调 `moCallbacks` | 100 | 100 | 100 | 100 |
+| `getBoundingClientRect` 回读 `gbcrReads` | 300 | 0 | 0 | 0 |
+| 每次 mutation 回读 | 3 | 0 | 0 | 0 |
+| 相关 mutation 正向检查（`data-phase` 切换） | fired | fired | fired | fired |
+| 正向检查面板几何有效 | true | true | true | true |
+
+`gbcrReads` 300 → 0，命中目标 `→ 0`（无关文本 mutation 不再触发 `alignAndObserve`）。正向检查仍 `fired`
+且面板几何有效——相关 mutation 未被误过滤，观察器未误收缩。
+
+### 实现要点（`client.js`）
+
+- **S-10 拖拽热路径**：`movePointer` 不再每事件同步「写样式 + 读布局」，而是把最新值缓存在
+  `pointer.value` 上，用 `moveScheduled` rAF 合并为「每帧至多一次写 + 一次读」，卸载时
+  `cancelRaf(moveScheduled)` 取消未决帧。`cardObserver` 加 `!pointer` 守卫，拖拽期间卡片
+  ResizeObserver 不触发 `applyWidth` 回读。
+- **S-11 mutation 热路径**：`domObserver` 回调改走 `scheduleAlignIfRelevant` → `isRelevantMutation`
+  过滤器，忽略 (a) 仅 text/comment 节点的 `childList` mutation（流式文本 / 时间戳），(b) 落在 `panel`
+  子树内的自产生写入（`--sam-panel-height`/width 的 `style.setProperty`、`is-resizing` class 切换、
+  React 子节点更新）。否则每次拖拽写样式都会形成「样式写入 → style mutation → 重新 align → 读布局」的
+  反馈环。`alignAndObserve` 把原 3 次 `syncPanel`（`applyWidth` + `syncScroller`→`updateCap` +
+  `applyHeight`）收敛为 `syncScroller` + 末尾单次 `syncPanel`，相关 mutation 的回读随之下降。
+
+### 无法进一步下降的项
+
+- `moCallbacks` 恒为 100：MutationObserver 的 `childList`/`subtree` 观察无法在配置层区分「text 节点」
+  与「element 节点」，回调对每条 text mutation 必然触发；但过滤器使回调成为 O(records) 的廉价空转，
+  实际布局成本已归零（`gbcrReads=0`）。该数字不随本次优化下降，属 API 固有限制而非未达标项。
+
+结果文件：`s10-s11-ui-hotpaths.run{1,2,3}.json`（HEAD=8ef07aa-s10s11）。

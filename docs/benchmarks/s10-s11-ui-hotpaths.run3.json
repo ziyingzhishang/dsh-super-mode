@@ -8,10 +8,10 @@
     "cpuModel": "Apple M4 Max",
     "cpuCount": 16,
     "chrome": "chrome-headless-shell",
-    "head": "dfb9ec4",
+    "head": "8ef07aa-s10s11",
     "run": "3",
-    "root": "sam-w3a-baseline",
-    "ts": "2026-12-17T01:34:58.834Z"
+    "root": "dsh-super-mode",
+    "ts": "2026-12-17T02:38:36.067Z"
   },
   "config": {
     "viewport": {
@@ -23,7 +23,7 @@
     "mutations": 100,
     "mutationRafWait": 2
   },
-  "totalMs": 5067.154,
+  "totalMs": 5067.844,
   "s10_drag": {
     "startHeight": 250,
     "finalHeight": 370,
@@ -41,30 +41,30 @@
       "expected": 160,
       "ok": true
     },
-    "gbcrDuringMoves": 180,
-    "avgGbcrPerMove": 3,
+    "gbcrDuringMoves": 60,
+    "avgGbcrPerMove": 1,
     "metricsDelta": {
-      "LayoutCount": 130,
+      "LayoutCount": 69,
       "LayoutDuration": 0.007,
-      "RecalcStyleCount": 185,
-      "RecalcStyleDuration": 0.038,
-      "ScriptDuration": 0.014,
-      "TaskDuration": 0.123,
-      "JSHeapUsedSize": 254408
+      "RecalcStyleCount": 124,
+      "RecalcStyleDuration": 0.043,
+      "ScriptDuration": 0.01,
+      "TaskDuration": 0.128,
+      "JSHeapUsedSize": 192788
     }
   },
   "s11_mutation": {
     "unrelatedMutations": 100,
     "moCallbacks": 100,
     "moRecords": 100,
-    "gbcrReads": 300,
+    "gbcrReads": 0,
     "perMutation": {
       "moCallbacks": 1,
-      "gbcrReads": 3,
+      "gbcrReads": 0,
       "minMo": 1,
       "maxMo": 1,
-      "minGbcr": 3,
-      "maxGbcr": 3
+      "minGbcr": 0,
+      "maxGbcr": 0
     }
   },
   "s11_positiveCheck": {
@@ -72,7 +72,7 @@
     "moCallbacksFired": true,
     "gbcrRead": true,
     "moCallbacks": 1,
-    "gbcr": 3,
+    "gbcr": 2,
     "panelStillValid": true
   },
   "errors": [],

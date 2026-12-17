@@ -159,6 +159,21 @@ window.__ModuleLoader__.load({
 
     const NS = "superagent-mode";
     const PROJECTION_KEY = "samWorkitems";
+    // S-19: host-facing slot/inject string keys live as frozen named constants so
+    // the registration contract has a single source of truth. They are module
+    // internal (not added to `exports`); tests assert the literal values through
+    // apply()/inject, keeping the export surface unchanged.
+    const HOST_KEYS = Object.freeze({
+      slotConversationInputDock: "conversation.input.dock",
+      slotIdSamWorkitems: "sam-workitems",
+      serviceSidebarRight: "sidebarRight",
+      serviceSidebarRightTabs: "sidebarRightTabs",
+      sidebarBrowserTab: "browser",
+      depSlots: "slots",
+      depLocale: "locale",
+      depRemote: "remote",
+      depRemoteCommands: "remote.commands",
+    });
 
     const MESSAGES = {
       zh: {
@@ -1036,8 +1051,14 @@ window.__ModuleLoader__.load({
       ));
     }
 
+    // S-17: the host UI locale, captured by apply() from the host locale
+    // service, outranks document/navigator — which can disagree with the
+    // interface (Node test process, webview first paint). An explicit
+    // `preferred` still wins; the slot defaults to "" (fall through).
+    let hostLocaleId = "";
     function resolveLocale(preferred) {
       const raw = preferred
+        || hostLocaleId
         || (typeof document !== "undefined" && document.documentElement && document.documentElement.lang)
         || (typeof navigator !== "undefined" && navigator.language)
         || "";
@@ -2041,6 +2062,7 @@ window.__ModuleLoader__.load({
         let scrollerObserver = null;
         let scheduled = 0;
         let releaseScheduled = 0;
+        let moveScheduled = 0;
         let destroyed = false;
         let pointer = null;
         // S-09: the single serializable panel state snapshot. Every source value
@@ -2192,7 +2214,6 @@ window.__ModuleLoader__.load({
               try { scrollerObserver.observe(scroller); } catch (error) { scrollerObserver = null; }
             }
           }
-          updateCap();
         }
 
         function scheduleAlign() {
@@ -2203,6 +2224,41 @@ window.__ModuleLoader__.load({
           });
         }
 
+        // S-11: a geometry-relevant mutation must move or change the visible
+        // structure — an element add/remove or a tracked attribute. Text-only
+        // childList mutations (streaming input, live timestamps) are ignored
+        // before scheduling, so unrelated content changes never force a layout
+        // read (getBoundingClientRect) on the geometry hot path.
+        function isRelevantMutation(records) {
+          for (let i = 0; i < records.length; i += 1) {
+            const record = records[i];
+            if (!record) continue;
+            if (record.type === "attributes") {
+              // Ignore self-originated inline-style writes on our own panel:
+              // each drag move writes --sam-panel-height (style.setProperty),
+              // which would otherwise re-align every move and form a feedback
+              // loop. Class toggles (is-resizing / is-collapsed) stay relevant
+              // so collapse still re-syncs the resizer's aria-valuenow.
+              if (record.attributeName === "style" && record.target && panel && panel.contains(record.target)) continue;
+              return true;
+            }
+            if (record.type !== "childList") continue;
+            const added = record.addedNodes;
+            const removed = record.removedNodes;
+            for (let j = 0; added && j < added.length; j += 1) {
+              if (added[j] && added[j].nodeType === 1) return true;
+            }
+            for (let k = 0; removed && k < removed.length; k += 1) {
+              if (removed[k] && removed[k].nodeType === 1) return true;
+            }
+          }
+          return false;
+        }
+
+        function scheduleAlignIfRelevant(records) {
+          if (isRelevantMutation(records)) scheduleAlign();
+        }
+
         function alignAndObserve() {
           if (destroyed) return;
           const nextCard = adapter.getCard(panel);
@@ -2211,18 +2267,17 @@ window.__ModuleLoader__.load({
             cardObserver = null;
             card = nextCard;
             if (card && typeof win.ResizeObserver === "function") {
-              cardObserver = new win.ResizeObserver(() => { if (!destroyed) applyWidth(); });
+              cardObserver = new win.ResizeObserver(() => { if (!destroyed && !pointer) applyWidth(); });
               try { cardObserver.observe(card); } catch (error) { cardObserver = null; }
             }
           }
-          applyWidth();
           const nextRoot = adapter.getObservedRoot(panel) || panel;
           if (nextRoot !== observedRoot) {
             if (domObserver) domObserver.disconnect();
             domObserver = null;
             observedRoot = nextRoot;
             if (observedRoot && typeof win.MutationObserver === "function") {
-              domObserver = new win.MutationObserver(scheduleAlign);
+              domObserver = new win.MutationObserver(scheduleAlignIfRelevant);
               try {
                 domObserver.observe(observedRoot, {
                   childList: true,
@@ -2253,7 +2308,7 @@ window.__ModuleLoader__.load({
             }
           }
           syncScroller();
-          applyHeight();
+          syncPanel();
           // S-02 degradation diagnostics: warn once per mount per structurally
           // missing anchor. A null card while a phase root exists is a normal
           // settling transient (the phase observer binds the card later), so
@@ -2335,11 +2390,21 @@ window.__ModuleLoader__.load({
           if (typeof event.clientY !== "number") return;
           const low = Math.min(PANEL_HEIGHT_MIN, pointer.cap > 0 ? pointer.cap : PANEL_HEIGHT_MIN);
           const next = Math.round(Math.max(low, Math.min(pointer.cap, pointer.startHeight + pointer.startY - event.clientY)));
+          // S-10: cache the latest value on `pointer` and flush at most once per
+          // animation frame. A burst of pointermove events between two frames
+          // collapses to one style write + one rect read instead of one per
+          // event, removing the per-move layout thrash on the drag hot path.
           pointer.value = next;
           if (Math.abs(next - pointer.startHeight) >= 0.5) pointer.changed = true;
-          geometry.height = next + "px";
-          setPanelVar("--sam-panel-height", geometry.height);
-          updateHandle();
+          if (!moveScheduled) {
+            moveScheduled = raf(() => {
+              moveScheduled = 0;
+              if (destroyed || !pointer) return;
+              geometry.height = pointer.value + "px";
+              setPanelVar("--sam-panel-height", geometry.height);
+              updateHandle();
+            });
+          }
         }
 
         function finishPointer(event, cancelled) {
@@ -2461,6 +2526,7 @@ window.__ModuleLoader__.load({
           destroyed = true;
           if (scheduled) cancelRaf(scheduled);
           if (releaseScheduled) cancelRaf(releaseScheduled);
+          if (moveScheduled) cancelRaf(moveScheduled);
           if (cardObserver) cardObserver.disconnect();
           if (domObserver) domObserver.disconnect();
           if (phaseObserver) phaseObserver.disconnect();
@@ -2620,6 +2686,18 @@ window.__ModuleLoader__.load({
       }).current;
       const geometryApi = useRef({ pinCurrentHeight() {}, queueAutoRelease() {}, releaseAutoHeight() {} }).current;
       const scrollMemory = useRef({ listTop: 0, detailTop: 0 }).current;
+      // S-24: O(1) row lookup keyed by the exact `data-sam-open` id. Rows
+      // register themselves through one stable ref callback, so ids containing
+      // any characters (slashes, quotes, spaces, control chars) stay exact keys
+      // and are never interpolated into a CSS selector. A stale entry only
+      // points at a detached element and is overwritten when its id remounts.
+      const rowIndex = useRef(null);
+      if (rowIndex.current === null) rowIndex.current = new Map();
+      const registerRow = useRef((node) => {
+        if (node && typeof node.getAttribute === "function") {
+          rowIndex.current.set(node.getAttribute("data-sam-open"), node);
+        }
+      }).current;
       const geometryEnabled = typeof window !== "undefined" && typeof document !== "undefined"
         && (typeof React.useLayoutEffect === "function" || typeof React.useEffect === "function");
 
@@ -2695,11 +2773,12 @@ window.__ModuleLoader__.load({
         }
       }
 
-      function findRow(root, id) {
-        const rows = root.querySelectorAll("[data-sam-open]");
-        for (let index = 0; index < rows.length; index += 1) {
-          if (String(rows[index].getAttribute("data-sam-open")) === String(id)) return rows[index];
-        }
+      // S-24: look rows up through the index populated by registerRow instead
+      // of a querySelectorAll linear scan; isConnected filters stale (detached)
+      // entries whose id has not yet remounted.
+      function findRow(id) {
+        const found = rowIndex.current.get(String(id));
+        if (found && (typeof found.isConnected !== "boolean" || found.isConnected)) return found;
         return null;
       }
 
@@ -2713,7 +2792,7 @@ window.__ModuleLoader__.load({
       function focusListTarget(root, preferredId, scrollTop) {
         const scroller = root.querySelector("[data-sam-list-scroll]");
         if (scroller) scroller.scrollTop = scrollTop;
-        let target = preferredId !== null && preferredId !== undefined ? findRow(root, preferredId) : null;
+        let target = preferredId !== null && preferredId !== undefined ? findRow(preferredId) : null;
         if (!target) target = root.querySelector("[data-sam-open]");
         if (!target) target = findTab(root, filter, false);
         if (target && typeof target.focus === "function") target.focus({ preventScroll: true });
@@ -2734,6 +2813,20 @@ window.__ModuleLoader__.load({
           const back = node.querySelector("[data-sam-back]");
           if (back && typeof back.focus === "function") back.focus({ preventScroll: true });
         });
+      }
+
+      // S-25: one delegated opener for the whole list instead of a per-row
+      // closure. A fixed `[data-sam-open]` attribute selector is safe — the
+      // id is never interpolated into it; the raw id is read off the element.
+      function openRowByEvent(event) {
+        const target = event && event.target;
+        const row = target && typeof target.closest === "function"
+          ? target.closest("[data-sam-open]")
+          : null;
+        if (row) {
+          const id = row.getAttribute && row.getAttribute("data-sam-open");
+          if (id !== null && id !== undefined) openItemDetail(id);
+        }
       }
 
       function closeDetail() {
@@ -3036,7 +3129,9 @@ window.__ModuleLoader__.load({
             className: "samx-row status-" + bucket,
             "data-sam-workitem": item.id,
             "data-sam-open": item.id,
-            onClick: () => openItemDetail(item.id),
+            // S-24: self-registers in the row index; S-25: no per-row closure —
+            // opening is delegated to one handler on the list section.
+            ref: registerRow,
           },
           h("span", { className: "samx-status " + tone }, statusMark(bucket)),
           h("span", { className: "samx-row-main" },
@@ -3063,6 +3158,7 @@ window.__ModuleLoader__.load({
           role: "region",
           "aria-label": t("panel.title"),
           onKeyDown: handleKeyDown,
+          onClick: openRowByEvent,
         },
         h("div", {
           className: "sam-resizer",
@@ -3252,17 +3348,32 @@ window.__ModuleLoader__.load({
     // -----------------------------------------------------------------------
 
     function apply(ctx) {
+      // S-17: capture the host UI locale from the locale service (fail-open) so
+      // Intl date formatting follows the host language, not document/navigator.
+      if (ctx && typeof ctx.get === "function") {
+        try {
+          const localeService = ctx.get(HOST_KEYS.depLocale, false);
+          const snapshot = localeService && typeof localeService.getSnapshot === "function"
+            ? localeService.getSnapshot()
+            : (localeService && typeof localeService.getLocale === "function" ? localeService.getLocale() : undefined);
+          hostLocaleId = snapshot && typeof snapshot === "object" && typeof snapshot.active === "string" && snapshot.active
+            ? snapshot.active
+            : "";
+        } catch (_error) {
+          hostLocaleId = "";
+        }
+      }
       ctx.effect(() => ctx.locale.register(NS, MESSAGES), "superagent-mode: client dictionaries");
 
       let sidebarRight = null;
       if (ctx && typeof ctx.inject === "function") {
-        ctx.inject(["sidebarRight"], (services) => {
+        ctx.inject([HOST_KEYS.serviceSidebarRight], (services) => {
           sidebarRight = services && services.sidebarRight ? services.sidebarRight : null;
         });
       }
       let sidebarRightTabs = null;
       if (ctx && typeof ctx.inject === "function") {
-        ctx.inject(["sidebarRightTabs"], (services) => {
+        ctx.inject([HOST_KEYS.serviceSidebarRightTabs], (services) => {
           sidebarRightTabs = services && services.sidebarRightTabs ? services.sidebarRightTabs : null;
         });
       }
@@ -3277,10 +3388,10 @@ window.__ModuleLoader__.load({
         };
       }, "superagent-mode: styles");
 
-      ctx.slots.inject("conversation.input.dock", () =>
+      ctx.slots.inject(HOST_KEYS.slotConversationInputDock, () =>
         ctx.slots.register({
-          name: "conversation.input.dock",
-          id: "sam-workitems",
+          name: HOST_KEYS.slotConversationInputDock,
+          id: HOST_KEYS.slotIdSamWorkitems,
           order: 10,
           locale: NS,
           inject: (sessionId) => ({
@@ -3295,7 +3406,7 @@ window.__ModuleLoader__.load({
             openArtifact: createArtifactOpener({
               getSidebarRight: () => sidebarRight,
               canOpenUrlInSidebar: () => Boolean(
-                sidebarRightTabs && typeof sidebarRightTabs.get === "function" && sidebarRightTabs.get("browser"),
+                sidebarRightTabs && typeof sidebarRightTabs.get === "function" && sidebarRightTabs.get(HOST_KEYS.sidebarBrowserTab),
               ),
               sessionId,
             }),
@@ -3304,7 +3415,7 @@ window.__ModuleLoader__.load({
     }
 
     const exports = {
-      inject: ["slots", "locale", "remote", "remote.commands"],
+      inject: [HOST_KEYS.depSlots, HOST_KEYS.depLocale, HOST_KEYS.depRemote, HOST_KEYS.depRemoteCommands],
       apply,
       // Exported for dependency-free client tests; DSH itself only uses inject/apply.
       MESSAGES,
@@ -3313,6 +3424,8 @@ window.__ModuleLoader__.load({
       INBOX_STYLE,
       BREAKPOINTS,
       resolveLocale,
+      timeText,
+      clockText,
       timestampKey,
       workitemBucket,
       sortedWorkitems,

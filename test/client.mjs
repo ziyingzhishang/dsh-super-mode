@@ -374,7 +374,12 @@ function openRow(runtime, id) {
   let view = runtime.render();
   const row = findAttr(view, "data-sam-open", id);
   assert.ok(row, `row ${id} is present`);
-  row.props.onClick();
+  // S-25: opening is delegated to the list section, not a per-row closure.
+  // Simulate event delegation: target.closest resolves the row element and the
+  // section handler reads the raw id off its data attribute.
+  const panel = findAttr(view, "data-sam-panel");
+  assert.ok(panel && typeof panel.props.onClick === "function", "the list section owns the delegated opener");
+  panel.props.onClick({ target: { closest: () => ({ getAttribute: (key) => (key === "data-sam-open" ? id : null) }) } });
   return runtime.render();
 }
 
@@ -1376,6 +1381,10 @@ console.log("ok: the end bridge submits /sam-end without a revision, validates i
     assert.equal(localeRegistration.namespace, "superagent-mode");
     assert.equal(localeRegistration.dictionary, client.MESSAGES);
     assert.deepEqual(injected, [["sidebarRight"], ["sidebarRightTabs"]]);
+    // S-19: the slot/inject string keys stay byte-identical to the frozen
+    // constants (module-internal; asserted through apply/inject, no new export).
+    assert.deepEqual(client.inject, ["slots", "locale", "remote", "remote.commands"],
+      "S-19: top-level inject dependencies keep the exact host keys");
     assert.ok(effects.some((label) => String(label).includes("styles")), "apply installs the scoped stylesheet");
     assert.equal(appended.length, 1);
     assert.ok(appended[0].textContent.includes(".sam-panel"));
@@ -1488,6 +1497,57 @@ assert.ok(/\.sam-panel\.is-collapsed\s+\.sam-body,[\s\S]{0,120}?display:\s*none/
   }
 
   {
+    // S-17: Intl date/time formatting follows the resolved locale. The
+    // fallback chain (document.lang when no host locale is captured) yields
+    // distinct, culture-correct zh vs en strings, and the clock stays 24-hour.
+    const previousDocument = globalThis.document;
+    const stamp = "2026-12-15T15:00:00.000Z";
+    try {
+      globalThis.document = { documentElement: { lang: "zh-CN" } };
+      const zhDate = client.timeText(stamp);
+      const zhClock = client.clockText(stamp);
+      globalThis.document = { documentElement: { lang: "en" } };
+      const enDate = client.timeText(stamp);
+      const enClock = client.clockText(stamp);
+      assert.notEqual(zhDate, enDate, "S-17: zh and en date formats differ through the fallback chain");
+      assert.match(zhClock, /\d{2}:\d{2}/, "S-17: zh clock stays 24-hour");
+      assert.match(enClock, /\d{2}:\d{2}/, "S-17: en clock stays 24-hour");
+      assert.ok(!/[AP]M/i.test(enClock), "S-17: en clock avoids 12-hour AM/PM");
+    } finally {
+      globalThis.document = previousDocument;
+    }
+  }
+
+  {
+    // S-17: the host UI locale service (ctx.get("locale").getSnapshot().active)
+    // outranks document.lang. After apply captures it, resolveLocale and the
+    // date formatter follow the host language, not document.lang.
+    const previousDocument = globalThis.document;
+    const stamp = "2026-12-15T15:00:00.000Z";
+    const minimalCtx = (localeService) => ({
+      get(name) { return name === "locale" ? localeService : undefined; },
+      effect() { return () => {}; },
+      locale: { register() { return () => {}; } },
+      slots: { inject() {}, register() { return () => {}; } },
+      inject() {},
+      remote: { commands: { execute: async () => ({ ok: true }) } },
+    });
+    try {
+      globalThis.document = { documentElement: { lang: "en" } };
+      const enDate = client.timeText(stamp);
+      globalThis.document = { documentElement: { lang: "zh-CN" } };
+      client.apply(minimalCtx({ getSnapshot: () => ({ active: "en" }) }));
+      assert.equal(client.resolveLocale(), "en", "S-17: the host locale service drives resolveLocale");
+      assert.equal(client.timeText(stamp), enDate, "S-17: host locale 'en' formats like document.lang 'en'");
+      // Reset the host-locale capture so later tests keep the document/navigator
+      // fallback: an apply whose snapshot has no `active` clears the slot.
+      client.apply(minimalCtx({ getSnapshot: () => ({}) }));
+    } finally {
+      globalThis.document = previousDocument;
+    }
+  }
+
+  {
     // S-22: forced-colors and increased-contrast support are present.
     assert.ok(client.INBOX_STYLE.includes("@media (forced-colors: active)"), "S-22: forced-colors palette is present");
     assert.ok(client.INBOX_STYLE.includes("@media (prefers-contrast: more)"), "S-22: increased-contrast focus is present");
@@ -1518,6 +1578,61 @@ assert.ok(/\.sam-panel\.is-collapsed\s+\.sam-body,[\s\S]{0,120}?display:\s*none/
     view = runtime.render();
     assert.ok(runtime.memoRuns() > before, "S-05: a real input change (new items) must recompute derived data");
     assert.ok(findAttr(view, "data-sam-panel"), "the panel stays mounted through the input change");
+  }
+
+  {
+    // S-24: special-character ids stay byte-exact in the data attributes the
+    // O(1) row index keys on. They must never be sanitized, and never be
+    // interpolated into a CSS selector (the lookup reads the attribute value
+    // verbatim as the Map key).
+    const tricky = [
+      makeItem({ id: 'WI 10/2 "quote" <tag> &', title: "带特殊字符" }),
+      makeItem({ id: "WI\u0000ctrl\u0001", title: "控制字符" }),
+    ];
+    const runtime = makeHookRenderer({ useProjection: () => dockState(tricky), t });
+    const view = runtime.render();
+    const ids = findAllAttr(view, "data-sam-open").map((row) => row.props["data-sam-open"]);
+    assert.equal(ids.length, 2, "S-24: two special-char rows render");
+    assert.ok(ids.includes('WI 10/2 "quote" <tag> &'), "S-24: quotes/slashes/tags survive verbatim as the row index key");
+    assert.ok(ids.includes("WI\u0000ctrl\u0001"), "S-24: control chars survive verbatim as the row index key");
+    const workitemIds = findAllAttr(view, "data-sam-workitem").map((row) => row.props["data-sam-workitem"]);
+    assert.ok(workitemIds.includes('WI 10/2 "quote" <tag> &') && workitemIds.includes("WI\u0000ctrl\u0001"),
+      "S-24: data-sam-workitem mirrors the exact id");
+  }
+
+  {
+    // S-25: rows carry no per-row click closure — one delegated handler on the
+    // list section owns opening. With a stable projection (the host reuses the
+    // same state object between unrelated re-renders) the render-count baseline
+    // proves a row open recomputes only the two detail memos (openItem +
+    // detailIndex), never the two list-derived memos (displayItems + buckets).
+    const items = [pending, rejected];
+    const runtime = makeHookRenderer({ useProjection: () => dockState(items), t });
+    const view = runtime.render();
+    const rows = findAllAttr(view, "data-sam-open");
+    assert.ok(rows.length >= 2, "two active rows are rendered");
+    assert.ok(rows.every((row) => row.props.onClick === undefined),
+      "S-25: rows have no per-row onClick (delegated to the section)");
+    const panel = findAttr(view, "data-sam-panel");
+    assert.equal(typeof panel.props.onClick, "function",
+      "S-25: the list section owns the single delegated opener");
+
+    // Filter toggling changes only the `filter` state, which is an input to no
+    // memo, so the derived-data factories must not re-run at all.
+    const beforeFilter = runtime.memoRuns();
+    const acceptedTab = findAllAttr(view, "data-sam-tab").find((tab) => tab.props["data-sam-tab"] === "accepted");
+    acceptedTab.props.onClick();
+    runtime.render();
+    assert.equal(runtime.memoRuns(), beforeFilter,
+      "S-25: a filter toggle recomputes no derived data");
+
+    const before = runtime.memoRuns();
+    panel.props.onClick({ target: { closest: () => ({ getAttribute: (key) => (key === "data-sam-open" ? "WI-101" : null) }) } });
+    const detail = runtime.render();
+    assert.equal(findAttr(detail, "data-sam-detail").props["data-sam-detail"], "WI-101",
+      "S-25: the delegated opener opens the targeted row");
+    assert.equal(runtime.memoRuns(), before + 2,
+      "S-25: a row open recomputes only the two detail memos, not the list-derived memos");
   }
 
 // ---------------------------------------------------------------------------
