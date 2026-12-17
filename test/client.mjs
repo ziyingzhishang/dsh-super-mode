@@ -106,8 +106,14 @@ function makeHookRenderer(props) {
   let cursor = 0;
   let expectedHooks = null;
   let memoRuns = 0;
+  // S-33: every hook call is recorded (in call order) for the current render,
+  // then snapshotted at the end of render() so a later tree walk cannot muddy
+  // it. hookSequence() returns that snapshot — the hook order contract.
+  let sequence = [];
+  let lastSequence = [];
   React.useState = (initial) => {
     const index = cursor++;
+    sequence.push("useState");
     if (!(index in values)) values[index] = typeof initial === "function" ? initial() : initial;
     return [values[index], (update) => {
       values[index] = typeof update === "function" ? update(values[index]) : update;
@@ -118,6 +124,7 @@ function makeHookRenderer(props) {
   // can prove an unrelated state change skips recompute.
   React.useMemo = (factory, deps) => {
     const index = cursor++;
+    sequence.push("useMemo");
     const previous = values[index];
     const depsChanged = !previous
       || !Array.isArray(previous.deps)
@@ -134,15 +141,18 @@ function makeHookRenderer(props) {
   return {
     render() {
       cursor = 0;
+      sequence = [];
       const resolved = typeof props === "function" ? props() : props;
       const tree = client.SamWorkitemDock(resolved);
       // A branch that skips hooks renders fine once and then corrupts the
       // host's hook list on the next projection update (the 0 -> 1 path).
       if (expectedHooks === null) expectedHooks = cursor;
       else assert.equal(cursor, expectedHooks, "every render must call the same number of hooks");
+      lastSequence = sequence.slice();
       return tree;
     },
     memoRuns: () => memoRuns,
+    hookSequence: () => lastSequence.slice(),
   };
 }
 
@@ -1584,5 +1594,65 @@ assert.ok(/\.sam-panel\.is-collapsed\s+\.sam-body,[\s\S]{0,120}?display:\s*none/
   assert.equal(capturedEnd, "/" + END_COMMAND + " " + formatEndInput(endPayload));
 }
 console.log("ok: the client command construction is driven by the shared contract (byte-identical generated copy)");
+
+// ---------------------------------------------------------------------------
+// S-33: hook order contract. React requires every render to call the same
+// hooks in the same order; a conditional hook (one that appears only in some
+// renders) corrupts the host's hook list on the next update. The recorded
+// sequence of hook calls — not just their count — must be identical between
+// the first (list) and second (detail) render of a real state transition.
+// ---------------------------------------------------------------------------
+
+{
+  const runtime = makeHookRenderer({ useProjection: () => dockState([pending, accepted]), t });
+  runtime.render();
+  const firstSequence = runtime.hookSequence();
+  assert.ok(firstSequence.length > 0, "the first render records a hook sequence");
+  assert.ok(firstSequence.includes("useState"), "the panel keeps its state hooks");
+  assert.ok(firstSequence.includes("useMemo"), "the panel keeps its memoized derivations");
+
+  // Opening a row is a real state transition (openId/detailTab), not a
+  // projection change: it must run the exact same hook order.
+  openRow(runtime, "WI-101");
+  const secondSequence = runtime.hookSequence();
+  assert.deepEqual(secondSequence, firstSequence,
+    "S-33: list and detail renders call the same hooks in the same order");
+
+  // A second, unrelated state change (typing a note) re-renders through the
+  // same order too, so the contract holds beyond a single open/close pair.
+  const note = findAttr(runtime.render(), "data-sam-review-note", "WI-101");
+  assert.ok(note, "the detail view exposes the note field");
+  note.props.onChange({ target: { value: "备注" } });
+  runtime.render();
+  assert.deepEqual(runtime.hookSequence(), firstSequence,
+    "S-33: a draft-only state change keeps the hook order intact");
+}
+console.log("ok: S-33 — every render runs the same hook sequence (order contract)");
+
+// S-33 self-check: a recorder with the same shape must catch a conditional
+// hook, proving the assertion above is not vacuous.
+{
+  const log = [];
+  const seen = [];
+  let cursor = 0;
+  const fakeUseState = (initial) => {
+    const index = cursor++;
+    log.push("useState");
+    if (!(index in seen)) seen[index] = initial;
+    return [seen[index], () => {}];
+  };
+  const render = (flag) => {
+    cursor = 0;
+    log.length = 0;
+    fakeUseState("a");
+    if (flag) fakeUseState("b");
+    fakeUseState("c");
+    return log.slice();
+  };
+  assert.deepEqual(render(true), ["useState", "useState", "useState"]);
+  assert.deepEqual(render(false), ["useState", "useState"]);
+  assert.notDeepEqual(render(true), render(false),
+    "S-33 self-check: a conditional hook changes the recorded sequence and would fail the contract");
+}
 
 console.log("\nclient checks passed");
