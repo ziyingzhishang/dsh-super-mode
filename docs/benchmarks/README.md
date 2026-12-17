@@ -1,4 +1,4 @@
-# 性能基线（D0 · S-27 / S-28）
+# 性能基线（D0 · S-27 / S-28 · W3a S-10 / S-11）
 
 本目录保存 S-27（证据哈希）与 S-28（事件追加）在基线 `791109c`（生产代码未改）上的可复现基准结果。
 脚本只读生产代码的公开入口，不改生产代码、不放宽任何校验。
@@ -15,6 +15,12 @@ BENCH_FILES=20 BENCH_SIZE_MIB=1 BENCH_HEAD=$(git rev-parse HEAD) BENCH_RUN=1 \
 node tools/bench-eventlog-append.mjs
 BENCH_EVENTS=5000 BENCH_HEAD=$(git rev-parse HEAD) BENCH_RUN=1 \
   node tools/bench-eventlog-append.mjs > docs/benchmarks/s28-eventlog-append.runN.json
+
+# S-10/S-11：60 步拖拽手柄 + 100 次无关 composer mutation，
+# 量测 getBoundingClientRect 回读次数与 MutationObserver 回调次数（CDP 动态测量）
+node tools/bench-ui-hotpaths.mjs
+BENCH_HEAD=$(git rev-parse HEAD) BENCH_RUN=1 \
+  node tools/bench-ui-hotpaths.mjs > docs/benchmarks/s10-s11-ui-hotpaths.runN.json
 ```
 
 脚本输出机器可读 JSON（stdout）；S-28 的进度写 stderr。临时目录结束时清理。
@@ -122,3 +128,56 @@ BENCH_EVENTS=5000 BENCH_HEAD=$(git rev-parse HEAD) BENCH_RUN=1 \
   5000 条总耗时应从 ~67 s 显著下降（量级应为 N × 单条常数，而非 N²）。
 
 结果文件：`s27-evidence-hash.run{1,2,3}.json`、`s28-eventlog-append.run{1,2}.json`。
+
+## W3a 基线（HEAD=dfb9ec4 · S-10 / S-11）
+
+`tools/bench-ui-hotpaths.mjs` 沿用 `tools/ui-cdp.mjs` 的离线 CDP harness（chrome-headless-shell +
+`--no-sandbox`，vendored React，无网络），通过 `Page.addScriptToEvaluateOnNewDocument` 在 `client.js`
+之前注入探针，不改 `client.js` / `test/client.mjs`。默认服务脚本所在仓库的 `client.js`（可用
+`BENCH_ROOT` 指向干净 worktree）。视口 1440×900，`variant=host`，先 `goto` 稳定 3 帧再测。
+
+### S-10 拖拽热路径（60 步 pointermove，向上 2px/步）
+
+| 指标 | run1 | run2 | run3 |
+|---|---|---|---|
+| pointermove 期间 `getBoundingClientRect` 回读 `gbcrDuringMoves` | 180 | 180 | 180 |
+| 每步回读 `avgGbcrPerMove` | 3.0 | 3.0 | 3.0 |
+| 全程 `LayoutCount` 增量 | 130 | 130 | 130 |
+| 全程 `RecalcStyleCount` 增量 | 186 | 186 | 186 |
+| 跟手 `followsPointer`（250→370，expected 370） | true | true | true |
+| 钳制上界 `clampUp.ok`（cap=427） | true | true | true |
+| 钳制下界 `clampDown.ok`（min=160） | true | true | true |
+
+**每步 3 次回读的构成**：`movePointer` 自身 `updateHandle()` 直读 `panel.getBoundingClientRect()` 1 次；
+另 2 次来自同一步对 `panel` 的 `--sam-panel-height` 样式写入（+ 按下时 `is-resizing` class）触发
+seat 上 `subtree` 的 `MutationObserver`（filter 含 `class`/`style`）→ `scheduleAlign` → `alignAndObserve`
+→ `applyWidth`（读 card rect）1 次 + `applyHeight`→`updateHandle`（读 panel rect）1 次。`LayoutCount`
+≈ 2 次/步，印证每次样式写入后都强制同步回读布局。
+
+### S-11 mutation 热路径（100 次无关文本 mutation，逐帧散布）
+
+| 指标 | run1 | run2 | run3 |
+|---|---|---|---|
+| MutationObserver 回调 `moCallbacks` | 100 | 100 | 100 |
+| `getBoundingClientRect` 回读 `gbcrReads` | 300 | 300 | 300 |
+| 每次 mutation 回调 | 1 | 1 | 1 |
+| 每次 mutation 回读 | 3 | 3 | 3 |
+| 相关 mutation 正向检查（`data-phase` 切换） | fired | fired | fired |
+
+**每次无关 mutation 3 次回读的构成**：`domObserver`（`[data-composer-seat]` `subtree` `childList`）
+收到 1 条 text 变更 → `scheduleAlign` → `alignAndObserve` → `applyWidth` 1 次 + `syncScroller`→
+`updateCap`→`updateHandle` 1 次 + `applyHeight`→`updateHandle` 1 次。正向检查：`data-phase: active→hero`
+仍触发 1 次回调 + 3 次回读且面板几何有效（相关 mutation 未被误过滤）。
+
+### W3a 修复后如何对比
+
+同一脚本/参数/机器重跑，对照本目录基线：
+
+- **S-10（拖拽每步 3 次回读）**：目标 `avgGbcrPerMove → ≤1`、`gbcrDuringMoves → ≤60`（拖拽期间用
+  缓存高度 / rAF 批处理 / 避免每步写样式触发 observer，仅在收尾 commit 一次）；`LayoutCount` 增量应同步
+  回落。`followsPointer` / `clampUp` / `clampDown` 三项几何断言必须保持 `true`（不能以牺牲跟手/钳制换性能）。
+- **S-11（无关 mutation 每步 1 回调 + 3 回读）**：目标 `gbcrReads → 0`（与 dock 几何无关的 text/属性
+  mutation 不触发 `alignAndObserve`），或至少 `avgGbcrPerMutation` 显著下降；同时正向检查必须仍为 `fired`
+  （相关 mutation 仍会刷新，观察器不被误收缩）。
+
+结果文件：`s10-s11-ui-hotpaths.run{1,2,3}.json`。
