@@ -16,22 +16,29 @@
 
 **派生列表记忆化（S-05）**：`client.js` 用 `useMemo` 记忆化派生列表数据，减少重复计算。
 
-**i18n 字典契约（S-18）**：新增 `test/i18n-keys.mjs` 与 `docs/i18n-keys.snapshot.json`（183 键快照 + 冲突检测），zh/en 双语锁步。
+**i18n 字典契约（S-18）**：新增 `test/i18n-keys.mjs` 与 `docs/i18n-keys.snapshot.json`（键集合快照 + 冲突检测），zh/en 双语锁步。
 
 **Hook 顺序契约（S-33）**：`test/client.mjs` 增加 hook 调用顺序契约；随后修复 null 首帧条件 hook 早退，并新增 `test/hook-first-null.mjs` 证明 null→对象两帧 hook 序列一致（修前红：首帧 15 / 次帧 19；修后绿：两帧各 19），已挂入 `npm test`。
 
-**几何适配与边界（S-02/S-09/S-20）**：`client.js` 引入 HostGeometryAdapter 注入（S-02）、派生几何来源（S-09，第一版仅 derive，单一状态源收口仍在进行）与 projection 只读边界守卫（S-20）；新增 `test/geometry-adapter.mjs`、`test/projection-boundary.mjs`、`test/state-source.mjs`。
+**几何适配与边界（S-02/S-09/S-20）**：`client.js` 引入 HostGeometryAdapter 注入（S-02）、单一 geometry 状态快照与 `syncPanel` 单向派生（S-09，收口完成）与 projection 只读边界守卫（S-20）；新增 `test/geometry-adapter.mjs`、`test/projection-boundary.mjs`、`test/state-source.mjs`。
+
+**Store 域拆分（S-13）**：`lib/store.js` 从单一 god-object 拆为 `lib/store/{core,state,view,workitems,evidence,attention,rules,paths,util,constants}.js` 十个域模块，facade 保持原 API 与调用方零改动；smoke/acceptance/auto-accept 全绿，提交 `d71711b`。
+
+**S-26 派生列表比较**：`core/projection.js` 的 `sameItem` 改为只比较影响显示的字段切片，不再对整条工单 `JSON.stringify`；显示相关字段变更仍重建、内部冗余字段变更不刷新，`test/projection.mjs` 两类用例覆盖。
 
 **归档分桶确定性（S-29）**：`lib/store.js` 对非法/未知时间戳改用确定性归档分桶，`test/archive-partition.mjs`。
 
-**性能（S-27/S-28/S-10/S-11 基线）**：
+**性能（S-27/S-28/S-10/S-11）**：
 - S-28 事件追加由全量重验链 O(N²) 改为可信链尾增量校验 O(N)：5000 条 67 s → 250 ms（约 268×），`test/eventlog-incremental.mjs`。
 - S-27 证据 sha256 移出同步锁为有界异步预哈希：锁内 done 12.39 ms → 5.14 ms（↓58%），最坏事件循环阻塞 13.72 ms → 6.18 ms（↓55%），`test/evidence-hash.mjs`（69 checks）。
-- S-10/S-11 建立 CDP 热路径基线：拖拽每步 3 次 `getBoundingClientRect` 回读（`gbcrDuringMoves=180`）、无关 mutation 每次 1 回调 + 3 回读（`gbcrReads=300`）；`tools/bench-ui-hotpaths.mjs` + `docs/benchmarks/s10-s11-ui-hotpaths.run{1,2,3}.json`，W3a 修复后对照基线判定。
+- S-10/S-11 建立 CDP 热路径基线：拖拽每步 3 次 `getBoundingClientRect` 回读（`gbcrDuringMoves=180`）、无关 mutation 每次 1 回调 + 3 回读（`gbcrReads=300`）；`tools/bench-ui-hotpaths.mjs` + `docs/benchmarks/s10-s11-ui-hotpaths.run{1,2,3}.json`。
+- **W3a 修复后（最终 `f99780b`，三次实测）**：S-10 拖拽 `gbcrDuringMoves` 180→60、`avgGbcrPerMove` 3→1（命中 `≤60`/`≤1`）；`LayoutCount` 130→69/69/68（↓47%）、`LayoutDuration` 均值 0.0077→0.0047 s（↓39%）——两项降幅未达计划里 ≥50% 的强化目标，已如实写进基准文档；`RecalcStyleCount` 186→124（↓33%）。S-11 `gbcrReads` 300→0、`perMutation=0`，相关 `data-phase` 正向检查仍 fired。跟手、上钳、下钳三项几何断言全 `true`。实现含 S-10 rAF 合并、S-11 窄化 mutation 过滤与 `is-resizing` 单类过滤（保留 `is-collapsed` 触发，折叠 aria 同步不回归）。
+
+**客户端渲染与卫生收尾（W3a/W3b · S-06/10/11/17/19/24/25/30）**：S-06 可变槽改 `useRef`；S-19 宿主/命令/inject 字符串键收敛为冻结常量；S-24 列表行用 ref Map 索引直接恢复焦点（不拼 CSS 选择器）；S-17 日期/时间跟随宿主 locale；S-25 传给子组件的 view 对象与回调稳定化；S-30 删除 stale-acceptance 的 store/core/UI/i18n/test 残留并把字典快照更新为 178 键（返工闭环新增键随后单独计入）。`test/client.mjs` 已补对应断言，`npm test` 与 `npm run verify:ui` 全绿。
 
 **CI 浏览器 UI 车道（S-31/S-32）**：新增 `.github/workflows/ui.yml` 浏览器 UI 车道与 `docs/ui-testing.md`，补 `tools/repro-lock-race.mjs` 竞态复现。
 
-基准数字出处：`docs/benchmarks/README.md`（D0 基线 `791109c`，修复后分别测于 `8ccf4af`/`a8de17a`）。
+基准数字出处：`docs/benchmarks/README.md`（D0 基线 `791109c`，S-27/S-28 修复后测于 `8ccf4af`/`a8de17a`，S-10/S-11 最终测于 `f99780b`）。
 
 ### Phase16 — SAM 工作项面板 A 方向：三态收件箱、阅读式详情与固定决定条
 - 列表由“逐项折叠的长页”改为三页签收件箱：**待处理**（含验收过期）/ **已验收** / **旧记录**，页签各自计数；待处理按等待人工处理优先排序（待验收、已退回、进行中、受阻、失败、已取消），同状态内按更新时间倒序。旧记录保持只读，不再占据活动列表。
