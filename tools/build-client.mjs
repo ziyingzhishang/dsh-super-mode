@@ -44,17 +44,34 @@ const DEFAULT_MANIFEST = {
   id: "@ziyingzhishang/dsh-super-mode",
   srcDir: "client/src",
   modules: [
-    { name: "i18n", file: "i18n.js", chunk: "client.i18n.js", deps: [], exports: ["MESSAGES", "resolveLocale"] },
+    {
+      name: "i18n",
+      file: "i18n.js",
+      chunk: "client.i18n.js",
+      deps: [],
+      exports: ["MESSAGES", "resolveLocale", "asTranslator", "timeText", "clockText", "setHostLocaleId"],
+    },
     { name: "styles", file: "styles.js", chunk: "client.styles.js", deps: [], exports: ["STYLE_TEXT", "INBOX_STYLE", "BREAKPOINTS"] },
-    { name: "geometry", file: "geometry.js", chunk: "client.geometry.js", deps: [], exports: ["SamPanelGeometry"] },
+    {
+      name: "geometry",
+      file: "geometry.js",
+      chunk: "client.geometry.js",
+      deps: ["styles"],
+      exports: [
+        "SamPanelGeometry", "derivePanelGeometry", "HostGeometryAdapter", "PANEL_HEIGHT_MIN",
+        "PANEL_HEIGHT_STORAGE_KEY", "PANEL_COLLAPSED_STORAGE_KEY",
+        "readPanelHeightPreference", "writePanelHeightPreference",
+        "readPanelCollapsedPreference", "writePanelCollapsedPreference",
+      ],
+    },
     {
       name: "components",
       file: "components.js",
       chunk: "client.components.js",
-      deps: ["i18n", "styles", "geometry"],
+      deps: ["i18n", "geometry"],
       exports: [
         "SamWorkitemDock", "SamWorkitemDetails", "workitemBucket", "sortedWorkitems",
-        "dockSummary", "timestampKey", "createAcceptanceSubmitter", "createEndSubmitter",
+        "dockSummary", "timestampKey", "createAcceptanceSubmitter", "createEndSubmitter", "createReworkSubmitter",
         "createArtifactOpener", "artifactTarget", "fileAddressFor", "PROJECTION_KEY",
       ],
     },
@@ -65,9 +82,13 @@ const DEFAULT_MANIFEST = {
     deps: ["i18n", "styles", "geometry", "components"],
     exports: [
       "inject", "apply", "MESSAGES", "PROJECTION_KEY", "STYLE_TEXT", "INBOX_STYLE", "BREAKPOINTS",
-      "resolveLocale", "timestampKey", "workitemBucket", "sortedWorkitems", "dockSummary",
-      "SamWorkitemDock", "SamWorkitemDetails", "createAcceptanceSubmitter", "createEndSubmitter",
+      "resolveLocale", "timeText", "clockText", "timestampKey", "workitemBucket", "sortedWorkitems", "dockSummary",
+      "SamWorkitemDock", "SamWorkitemDetails", "createAcceptanceSubmitter", "createEndSubmitter", "createReworkSubmitter",
       "createArtifactOpener", "artifactTarget", "fileAddressFor",
+      "HostGeometryAdapter", "SamPanelGeometry", "derivePanelGeometry",
+      "PANEL_HEIGHT_STORAGE_KEY", "PANEL_COLLAPSED_STORAGE_KEY",
+      "readPanelHeightPreference", "writePanelHeightPreference",
+      "readPanelCollapsedPreference", "writePanelCollapsedPreference",
     ],
   },
 };
@@ -79,9 +100,12 @@ function normalizeBody(text) {
   return String(text).replace(/\r\n/g, "\n").trim();
 }
 
-function indentLines(text, level) {
-  const pad = "  ".repeat(level);
-  return text.split("\n").map((line) => pad + line);
+// Module bodies are emitted VERBATIM (no per-line re-indent). Re-indenting would
+// shift the content of multi-line template literals — notably INBOX_STYLE, whose
+// CSS lines are flush-left — and change the injected CSS bytes. Correctness of the
+// injected styles therefore beats pretty-printing here.
+function bodyLines(text) {
+  return text.split("\n");
 }
 
 function chunkSpec(chunk) {
@@ -148,7 +172,7 @@ function emitChunkFile({ id, chunk, deps, body }) {
     `  factory: (require) => {`,
     `    var module = { exports: {} };`,
     `    var exports = module.exports;`,
-    ...indentLines(body, 2),
+    ...bodyLines(body),
     `    return module.exports;`,
     `  },`,
     `});`,
@@ -165,7 +189,7 @@ function emitEntryFile({ id, deps, body }) {
     `  factory: (require) => {`,
     `    var module = { exports: {} };`,
     `    var exports = module.exports;`,
-    ...indentLines(body, 2),
+    ...bodyLines(body),
     `    return module.exports;`,
     `  },`,
     `});`,
@@ -190,7 +214,7 @@ function emitSingleFile({ id, modules, entry }) {
     lines.push(`      var module = { exports: {} };`);
     lines.push(`      var exports = module.exports;`);
     lines.push(`      var require = __samRequire;`);
-    lines.push(...indentLines(mod.body, 3));
+    lines.push(...bodyLines(mod.body));
     lines.push(`      return module.exports;`);
     lines.push(`    })();`);
     lines.push(``);
@@ -199,7 +223,7 @@ function emitSingleFile({ id, modules, entry }) {
   lines.push(`      var module = { exports: {} };`);
   lines.push(`      var exports = module.exports;`);
   lines.push(`      var require = __samRequire;`);
-  lines.push(...indentLines(entry.body, 3));
+  lines.push(...bodyLines(entry.body));
   lines.push(`      return module.exports;`);
   lines.push(`    })();`);
   lines.push(`    return __samEntry;`);

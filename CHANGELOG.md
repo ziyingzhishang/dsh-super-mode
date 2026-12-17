@@ -6,6 +6,8 @@
 
 **架构决策记录（ADR）**：新增 `docs/adr/` 四篇——0001 HostGeometryAdapter 收敛几何组件对宿主内部 DOM 的强耦合（S-02/S-09）、0002 锁租约与 fail-closed 语义（S-14/S-32）、0003 projection 只读快照边界（S-20）、0004 client.js 单体拆分构建方案（S-03）；配套零依赖装配原型 `tools/build-client.mjs`。
 
+**client.js 单体拆分落地（S-03/S-07）**：按 ADR-0004 把 `client.js` 拆为 `client/src/{i18n,styles,geometry,components,entry}.js` 五个 CommonJS 模块体，`tools/build-client.mjs` 升级为真实装配器（`--mode single` 拼接 + `--check` 契约锁 + 逐模块导出契约硬门禁），`client.js` 由 `--mode single` 重新生成（禁手改产物）；模块体逐字节包裹、不重缩进，保证 `INBOX_STYLE` 多行模板字面量样式字节不变。`test/build-client.mjs` 增强为真实 `client/src` 构建 + 目录契约 + 与已提交 `client.js` 的样式字节等价断言。验证全绿：`node test/build-client.mjs`、`--check`、`npm test`、`npm run verify:ui`（57/57）、`npm pack --dry-run`（130 文件）。
+
 **UI 无障碍与渲染卫生（W1 · 8 项）**：`client.js` 清理死代码与冗余样式、修正无障碍属性与渲染卫生（S-01/04/08/15/16/21/22/23），`test/client.mjs` 扩展回归断言，`npm test` 全绿。
 
 **锁与并发（S-14/S-32 + F1）**：`lib/eventlog.js` 落地锁租约与 token 校验释放，消除文件锁 TOCTOU 与 finally 误删；新增 `test/lock-race.mjs` 与 `tools/repro-lock-race.mjs` 竞态复现。跟进 F1：stale 锁回收改为带门控复核 + token 校验 claim 的串行化回收，`test/lock-reclaim-race.mjs`。

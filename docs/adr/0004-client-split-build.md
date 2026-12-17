@@ -1,6 +1,6 @@
 # ADR-0004: client.js 单体拆分构建方案 — 加载器 chunk 协议取证与零依赖装配
 
-**状态:** 提议（Proposed）
+**状态:** 已接受（Accepted）
 **日期:** 2026-12-17
 **决策者:** arch（架构 ADR 与几何适配重构）
 **关联发现:** S-03（client.js 3119 行单体拆分，前置）· 走查基线 `791109c9eaff0514d2598c91fdfba7863f7bfed4`
@@ -140,11 +140,19 @@ window.__ModuleLoader__.load({
 | components | `client.components.mjs` | `SamWorkitemDock`、`SamWorkitemDetails`、`workitemBucket`、`sortedWorkitems`、`dockSummary`、`timestampKey`、`createAcceptanceSubmitter`、`createEndSubmitter`、`createArtifactOpener`、`artifactTarget`、`fileAddressFor`、`PROJECTION_KEY`（L2406–3119 去 `apply`） | 上述符号 |
 | entry | `client.entry.mjs` → 产出 `client.js` | 注册 `__ModuleLoader__.load({ id, deps, factory })`；factory 内 `require("./client.*.js")`（chunk 模式）或内联（拼接模式）后装配 `exports`；`apply(ctx)` + `inject` | 与现状完全一致的 `exports` |
 
-**导出契约（不可破坏）**：入口 factory 必须返回与现状逐字段相同的 `exports`（`inject`、`apply`、
-`MESSAGES`、`PROJECTION_KEY`、`STYLE_TEXT`、`INBOX_STYLE`、`BREAKPOINTS`、`resolveLocale`、
-`timestampKey`、`workitemBucket`、`sortedWorkitems`、`dockSummary`、`SamWorkitemDock`、
-`SamWorkitemDetails`、`createAcceptanceSubmitter`、`createEndSubmitter`、`createArtifactOpener`、
-`artifactTarget`、`fileAddressFor`），DSH 运行时只用 `inject`/`apply`，其余供 `test/client.mjs` 断言。
+**导出契约（不可破坏）**：入口 factory 必须返回与现状逐字段相同的 `exports`。定稿契约共 31 项
+（ADR 成文时基线为 19 项，S-05 几何适配、S-12b 命令契约内联、S-09 派生几何落地后扩充至 30 项；
+rework 特性并发合入后增 `createReworkSubmitter`，共 31 项）：
+
+`inject`、`apply`、`MESSAGES`、`PROJECTION_KEY`、`STYLE_TEXT`、`INBOX_STYLE`、`BREAKPOINTS`、
+`resolveLocale`、`timeText`、`clockText`、`timestampKey`、`workitemBucket`、`sortedWorkitems`、
+`dockSummary`、`SamWorkitemDock`、`SamWorkitemDetails`、`createAcceptanceSubmitter`、
+`createEndSubmitter`、`createReworkSubmitter`、`createArtifactOpener`、`artifactTarget`、`fileAddressFor`、
+`HostGeometryAdapter`、`SamPanelGeometry`、`derivePanelGeometry`、`PANEL_HEIGHT_STORAGE_KEY`、
+`PANEL_COLLAPSED_STORAGE_KEY`、`readPanelHeightPreference`、`writePanelHeightPreference`、
+`readPanelCollapsedPreference`、`writePanelCollapsedPreference`。
+
+DSH 运行时只用 `inject`/`apply`，其余供 `test/client.mjs` 与 `tools/build-client.mjs --check` 断言。
 
 ### 构建脚本接口（零依赖）
 
@@ -219,6 +227,34 @@ window.__ModuleLoader__.load({
 3. **导出契约校验是硬门禁**：发射前用 node 内置 `Function` 按拓扑序求值每个模块体，逐模块比对
    manifest 声明的 `exports`，缺一个导出即报 `export contract violation`（合成 fixture 已覆盖）。
 4. **确定性**：产物不含时间戳/随机数，模块按 manifest 拓扑序发射，重复构建字节一致。
+
+## 实施完成（2026-12-17 · S-03/S-07 正式拆分落地）
+
+拆分已实施，`client.js` 由 `--mode single` 重新生成（禁手改产物），拆分源码落 `client/src/*.js`：
+
+| 模块 | 源文件 | 最终导出（manifest 锁定） |
+| --- | --- | --- |
+| i18n | `client/src/i18n.js` | `MESSAGES`、`resolveLocale`、`asTranslator`、`timeText`、`clockText`、`setHostLocaleId` |
+| styles | `client/src/styles.js` | `STYLE_TEXT`、`INBOX_STYLE`、`BREAKPOINTS` |
+| geometry | `client/src/geometry.js` | `SamPanelGeometry`、`derivePanelGeometry`、`HostGeometryAdapter`、`PANEL_HEIGHT_MIN`、`PANEL_HEIGHT_STORAGE_KEY`、`PANEL_COLLAPSED_STORAGE_KEY`、`readPanelHeightPreference`、`writePanelHeightPreference`、`readPanelCollapsedPreference`、`writePanelCollapsedPreference` |
+| components | `client/src/components.js` | `SamWorkitemDock`、`SamWorkitemDetails`、`workitemBucket`、`sortedWorkitems`、`dockSummary`、`timestampKey`、`createAcceptanceSubmitter`、`createEndSubmitter`、`createReworkSubmitter`、`createArtifactOpener`、`artifactTarget`、`fileAddressFor`、`PROJECTION_KEY` |
+| entry | `client/src/entry.js` → `client.js` | 上方「导出契约」31 项 |
+
+依赖方向：`entry → {i18n, styles, geometry, components}`、`components → {i18n, geometry}`、
+`geometry → {styles}`、`i18n/styles` 无依赖。entry 只保留 `apply`/`inject` 装配与对外导出，`i18n`/`styles`/
+`geometry`/`components` 体各自独立，跨模块引用仅 `require("./client.<name>.js")`（chunk 模式）或本地
+`__samRequire`（single 模式），外部依赖仍仅 `require("react")`。
+
+发射修正：模块体**逐字节原样包裹、不重缩进**（`bodyLines`），否则 `INBOX_STYLE` 多行模板字面量的
+CSS 行会被整体右移、注入样式字节漂移。`test/build-client.mjs` 新增真实 `client/src` 构建 + 目录契约 +
+与已提交 `client.js` 的 `STYLE_TEXT`/`INBOX_STYLE`/`BREAKPOINTS` 字节等价断言，作为防回归门禁。
+
+**发布形态**：默认 `single` 模式，运行时产物仅 `client.js`（已在 `package.json#files`）；源码
+`client/src/` 仅仓库内（构建时输入），不随包发布。切换 `chunks` 模式时须按上文把 `client.<name>.js`
+纳入 `files` 并用 `npm pack --dry-run` 断言含入口与全部 chunk。
+
+**验证（S6 全绿）**：`node test/build-client.mjs`、`node tools/build-client.mjs --check`、`npm test`
+（含 `test/client.mjs` 逐字段导出断言）、`npm run verify:ui`（57/57）、`npm pack --dry-run`（130 文件）。
 
 ## 相关决策
 

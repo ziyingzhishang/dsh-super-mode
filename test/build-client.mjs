@@ -13,11 +13,19 @@
  *   5. export-contract validation (a missing declared export is a hard error);
  *   6. idempotent emission (exactly one __ModuleLoader__.load per file);
  *   7. the --check path still locks the current single-file contract.
+ *
+ * And, against the REAL client/src sources:
+ *
+ *   8. directory contract: every file named by DEFAULT_MANIFEST exists;
+ *   9. style equivalence: building the real client/src reproduces the committed
+ *      client.js STYLE_TEXT / INBOX_STYLE / BREAKPOINTS byte-for-byte, with the
+ *      multi-line INBOX_STYLE rules staying flush-left (verbatim emission).
  */
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from "node:fs";
+import { mkdtempSync, writeFileSync, rmSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import {
   DEFAULT_MANIFEST,
@@ -33,7 +41,11 @@ const SOURCES = {
   "i18n.js": [
     `var MESSAGES = { "dock.title": "Workitems", "dock.empty": "Nothing yet" };`,
     `function resolveLocale(locale) { return locale || "en"; }`,
-    `module.exports = { MESSAGES: MESSAGES, resolveLocale: resolveLocale };`,
+    `function asTranslator() { return function (k) { return k; }; }`,
+    `function timeText(t) { return String(t); }`,
+    `function clockText(t) { return String(t); }`,
+    `function setHostLocaleId(id) { return id; }`,
+    `module.exports = { MESSAGES: MESSAGES, resolveLocale: resolveLocale, asTranslator: asTranslator, timeText: timeText, clockText: clockText, setHostLocaleId: setHostLocaleId };`,
   ].join("\n"),
   "styles.js": [
     `var STYLE_TEXT = ".sam-panel{}";`,
@@ -42,14 +54,28 @@ const SOURCES = {
     `module.exports = { STYLE_TEXT: STYLE_TEXT, INBOX_STYLE: INBOX_STYLE, BREAKPOINTS: BREAKPOINTS };`,
   ].join("\n"),
   "geometry.js": [
-    `function SamPanelGeometry() { this.ready = true; }`,
-    `module.exports = { SamPanelGeometry: SamPanelGeometry };`,
+    `var styles = require("./client.styles.js");`,
+    `var PANEL_HEIGHT_MIN = 160;`,
+    `var PANEL_HEIGHT_STORAGE_KEY = "sam.panel.height";`,
+    `var PANEL_COLLAPSED_STORAGE_KEY = "sam.panel.collapsed";`,
+    `function readPanelHeightPreference() { return null; }`,
+    `function writePanelHeightPreference() {}`,
+    `function readPanelCollapsedPreference() { return null; }`,
+    `function writePanelCollapsedPreference() {}`,
+    `function derivePanelGeometry() { return { height: null }; }`,
+    `var HostGeometryAdapter = { getCard: function () { return null; } };`,
+    `function SamPanelGeometry() { this.ready = !!styles.BREAKPOINTS; }`,
+    `module.exports = {`,
+    `  SamPanelGeometry: SamPanelGeometry, derivePanelGeometry: derivePanelGeometry, HostGeometryAdapter: HostGeometryAdapter,`,
+    `  PANEL_HEIGHT_MIN: PANEL_HEIGHT_MIN, PANEL_HEIGHT_STORAGE_KEY: PANEL_HEIGHT_STORAGE_KEY, PANEL_COLLAPSED_STORAGE_KEY: PANEL_COLLAPSED_STORAGE_KEY,`,
+    `  readPanelHeightPreference: readPanelHeightPreference, writePanelHeightPreference: writePanelHeightPreference,`,
+    `  readPanelCollapsedPreference: readPanelCollapsedPreference, writePanelCollapsedPreference: writePanelCollapsedPreference,`,
+    `};`,
   ].join("\n"),
   "components.js": [
     `var i18n = require("./client.i18n.js");`,
-    `var styles = require("./client.styles.js");`,
     `var geometry = require("./client.geometry.js");`,
-    `function SamWorkitemDock() { return !!(i18n.MESSAGES && styles.BREAKPOINTS && geometry.SamPanelGeometry); }`,
+    `function SamWorkitemDock() { return !!(i18n.MESSAGES && geometry.SamPanelGeometry); }`,
     `function SamWorkitemDetails() {}`,
     `function workitemBucket(items) { return items || []; }`,
     `function sortedWorkitems(items) { return items || []; }`,
@@ -57,6 +83,7 @@ const SOURCES = {
     `function timestampKey(t) { return String(t); }`,
     `function createAcceptanceSubmitter() { return function () {}; }`,
     `function createEndSubmitter() { return function () {}; }`,
+    `function createReworkSubmitter() { return function () {}; }`,
     `function createArtifactOpener() { return function () {}; }`,
     `function artifactTarget(a) { return a; }`,
     `function fileAddressFor(p) { return p; }`,
@@ -66,6 +93,7 @@ const SOURCES = {
     `  workitemBucket: workitemBucket, sortedWorkitems: sortedWorkitems,`,
     `  dockSummary: dockSummary, timestampKey: timestampKey,`,
     `  createAcceptanceSubmitter: createAcceptanceSubmitter, createEndSubmitter: createEndSubmitter,`,
+    `  createReworkSubmitter: createReworkSubmitter,`,
     `  createArtifactOpener: createArtifactOpener, artifactTarget: artifactTarget,`,
     `  fileAddressFor: fileAddressFor, PROJECTION_KEY: PROJECTION_KEY,`,
     `};`,
@@ -85,14 +113,19 @@ const SOURCES = {
     `  MESSAGES: i18n.MESSAGES,`,
     `  PROJECTION_KEY: components.PROJECTION_KEY,`,
     `  STYLE_TEXT: styles.STYLE_TEXT, INBOX_STYLE: styles.INBOX_STYLE, BREAKPOINTS: styles.BREAKPOINTS,`,
-    `  resolveLocale: i18n.resolveLocale,`,
+    `  resolveLocale: i18n.resolveLocale, timeText: i18n.timeText, clockText: i18n.clockText,`,
     `  timestampKey: components.timestampKey,`,
     `  workitemBucket: components.workitemBucket, sortedWorkitems: components.sortedWorkitems,`,
     `  dockSummary: components.dockSummary,`,
     `  SamWorkitemDock: components.SamWorkitemDock, SamWorkitemDetails: components.SamWorkitemDetails,`,
     `  createAcceptanceSubmitter: components.createAcceptanceSubmitter, createEndSubmitter: components.createEndSubmitter,`,
+    `  createReworkSubmitter: components.createReworkSubmitter,`,
     `  createArtifactOpener: components.createArtifactOpener,`,
     `  artifactTarget: components.artifactTarget, fileAddressFor: components.fileAddressFor,`,
+    `  HostGeometryAdapter: geometry.HostGeometryAdapter, SamPanelGeometry: geometry.SamPanelGeometry, derivePanelGeometry: geometry.derivePanelGeometry,`,
+    `  PANEL_HEIGHT_STORAGE_KEY: geometry.PANEL_HEIGHT_STORAGE_KEY, PANEL_COLLAPSED_STORAGE_KEY: geometry.PANEL_COLLAPSED_STORAGE_KEY,`,
+    `  readPanelHeightPreference: geometry.readPanelHeightPreference, writePanelHeightPreference: geometry.writePanelHeightPreference,`,
+    `  readPanelCollapsedPreference: geometry.readPanelCollapsedPreference, writePanelCollapsedPreference: geometry.writePanelCollapsedPreference,`,
     `};`,
   ].join("\n"),
 };
@@ -117,6 +150,24 @@ function registrationsOf(text) {
 const ReactStub = { createElement: () => ({}), Fragment: Symbol("fragment") };
 const ALL_ENTRY_EXPORTS = DEFAULT_MANIFEST.entry.exports;
 const ALL_CHUNKS = DEFAULT_MANIFEST.modules.map((m) => m.chunk);
+const REPO_ROOT = fileURLToPath(new URL("../", import.meta.url));
+
+async function loadExportsFromFile(pathname) {
+  let specification;
+  const priorWindow = globalThis.window;
+  globalThis.window = { __ModuleLoader__: { load: (value) => { specification = value; } } };
+  try {
+    await import(`${pathToFileURL(pathname).href}?t=${Date.now()}-${Math.random()}`);
+  } finally {
+    if (priorWindow === undefined) delete globalThis.window;
+    else globalThis.window = priorWindow;
+  }
+  assert.ok(specification, `${pathname} did not register via window.__ModuleLoader__.load`);
+  return specification.factory((name) => {
+    if (name === "react") return ReactStub;
+    throw new Error(`unexpected require("${name}") while loading ${pathname}`);
+  });
+}
 
 // ---------------------------------------------------------------------------
 let srcDir;
@@ -208,6 +259,35 @@ try {
   {
     await checkCurrentContract(ALL_ENTRY_EXPORTS);
     console.log("ok: --check locks the current single-file contract");
+  }
+
+  // 8. real client/src: directory contract + single-mode build from the real sources.
+  {
+    const srcDir = join(REPO_ROOT, "client/src");
+    for (const mod of DEFAULT_MANIFEST.modules) {
+      assert.ok(existsSync(join(srcDir, mod.file)), `manifest module source missing: client/src/${mod.file}`);
+    }
+    assert.ok(existsSync(join(srcDir, DEFAULT_MANIFEST.entry.file)), `manifest entry source missing: client/src/${DEFAULT_MANIFEST.entry.file}`);
+
+    const single = buildSingle(DEFAULT_MANIFEST, srcDir);
+    const [spec] = registrationsOf(single);
+    const built = spec.factory((name) => {
+      if (name === "react") return ReactStub;
+      throw new Error(`unexpected require("${name}") in real single build`);
+    });
+
+    // Style equivalence vs the committed client.js (golden artifact).
+    const committed = await loadExportsFromFile(join(REPO_ROOT, "client.js"));
+    assert.equal(built.STYLE_TEXT, committed.STYLE_TEXT, "STYLE_TEXT diverges from committed client.js");
+    assert.equal(built.INBOX_STYLE, committed.INBOX_STYLE, "INBOX_STYLE diverges from committed client.js");
+    assert.deepEqual(built.BREAKPOINTS, committed.BREAKPOINTS, "BREAKPOINTS diverge from committed client.js");
+
+    // Structural sanity: non-empty CSS that still contains the real selectors.
+    // (Byte-equality above is the authoritative guard against re-indentation:
+    // a revert to indentLines would change INBOX_STYLE and fail there first.)
+    assert.ok(built.STYLE_TEXT.includes(".sam-panel"), "STYLE_TEXT must contain .sam-panel");
+    assert.ok(built.INBOX_STYLE.includes(".sam-"), "INBOX_STYLE must contain .sam- selectors");
+    console.log("ok: real client/src — directory contract + style equivalence vs committed client.js");
   }
 
   console.log("\nbuild-client checks passed");

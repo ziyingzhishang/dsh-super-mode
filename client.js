@@ -1,181 +1,14 @@
-/* Plain-JS DSH client for SAM work items. No bundler or compile step. */
 window.__ModuleLoader__.load({
-  id: "@ziyingzhishang/dsh-super-mode",
-  factory(require) {
-    const React = require("react");
-    const h = React.createElement;
+  id: `@ziyingzhishang/dsh-super-mode`,
+  factory: (require) => {
+    var __samChunks = Object.create(null);
+    var __samRequire = (spec) => (spec === "react" ? require("react") : __samChunks[spec]);
 
-    // S-05: memoize pure derived data (sort + map + bucketing + find) so an
-    // unrelated state change — typing a note via setDrafts — skips the
-    // O(n log n) recompute. A minimal React (as in the dependency-free tests)
-    // may not provide useMemo; fall back to an immediate call so rendering
-    // stays correct without memoization.
-    const useMemo = (factory, deps) => (
-      typeof React.useMemo === "function" ? React.useMemo(factory, deps) : factory()
-    );
-    // S-06: mutable, non-render slots (panel DOM node, ref callback, geometry
-    // api, scroll memory) must live in a ref, not a useState whose setter is
-    // never called. A minimal React (dependency-free tests) may not provide
-    // useRef; fall back to a fresh { current } so behaviour stays correct.
-    const useRef = (initial) => (
-      typeof React.useRef === "function" ? React.useRef(initial) : { current: initial }
-    );
-
-    // === BEGIN command-contract (generated from lib/command-contract.js; do not edit) ===
-    /**
-     * Single source of truth for the human-command text contract shared by the
-     * browser dock (client.js) and the host command handlers (core/*-command.js).
-     *
-     * The dock serializes a verdict/end request into a plain command line; the host
-     * parses it back. Both sides must stay byte-compatible, so the grammar, the
-     * field lists, the required fields, the escaping rules (the trailing
-     * note/reason is free text and may contain spaces and newlines) and the
-     * parse/serialize functions all live here.
-     *
-     * Zero dependencies: this module imports nothing, so it loads unchanged in Node
-     * and in a dependency-free browser bundle. core/*-command.js re-export these
-     * functions; the browser dock reuses them through the same module or through a
-     * generated copy (tools/generate-command-contract.mjs) when the client loader
-     * cannot import a sibling file.
-     */
-
-    const ACCEPTANCE_COMMAND = "sam-review";
-    const END_COMMAND = "sam-end";
-
-    const ACCEPTANCE_VERDICTS = ["accepted", "rejected"];
-
-    /**
-     * Declarative, machine-readable contract (one descriptor per command). The
-     * runtime parse/format functions below are the authoritative implementation;
-     * this descriptor is the same grammar expressed as data for generation,
-     * validation tooling and the client-side copy.
-     */
-    const COMMAND_CONTRACT = {
-      [ACCEPTANCE_COMMAND]: {
-        name: ACCEPTANCE_COMMAND,
-        grammar: "<workitem id> <accepted|rejected> <revision> [note]",
-        fields: ["id", "verdict", "basedOnRevision", "note"],
-        required: ["id", "verdict", "basedOnRevision"],
-        verdicts: ACCEPTANCE_VERDICTS,
-        trailingField: "note",
-      },
-      [END_COMMAND]: {
-        name: END_COMMAND,
-        grammar: "<workitem id> [reason]",
-        fields: ["id", "reason"],
-        required: ["id"],
-        trailingField: "reason",
-      },
-    };
-
-    /**
-     * Parse the raw input DSH hands the command handler. The note is optional;
-     * when present it is the remainder of the line, so it may contain spaces and
-     * newlines. The first three grammar tokens and any revision checks remain
-     * strict.
-     */
-    function parseAcceptanceInput(rawInput) {
-      const text = typeof rawInput === "string" ? rawInput.trim() : "";
-      const match = /^(\S+)\s+(accepted|rejected)\s+(\d+)(?:\s+([\s\S]*))?$/.exec(text);
-      if (!match) {
-        throw new TypeError("需要 <工单 id> <accepted|rejected> <revision> [备注]；备注选填。");
-      }
-      const basedOnRevision = Number(match[3]);
-      if (!Number.isSafeInteger(basedOnRevision)) {
-        throw new TypeError("revision 必须是安全整数。");
-      }
-      const note = (match[4] ?? "").trim();
-      return { id: match[1], verdict: match[2], basedOnRevision, note };
-    }
-
-    /** Build the argument text sent after `/sam-review` by the dock. */
-    function formatAcceptanceInput(review) {
-      if (!review || typeof review !== "object") throw new TypeError("缺少验收参数。");
-      if (typeof review.id !== "string" || !review.id.trim() || /\s/.test(review.id)) {
-        throw new TypeError("工单 id 不能为空，也不能含空白。");
-      }
-      const note = String(review.note ?? "").trim();
-      const body = `${review.id} ${review.verdict} ${review.basedOnRevision}${note ? ` ${note}` : ""}`;
-      const normalized = parseAcceptanceInput(body);
-      return `${normalized.id} ${normalized.verdict} ${normalized.basedOnRevision}${normalized.note ? ` ${normalized.note}` : ""}`;
-    }
-
-    /**
-     * Field-level validation for an acceptance payload, mirroring the dock's
-     * inline checks. `formatAcceptanceInput` only validates the id and then relies
-     * on the round-trip parse; this validator reports each field explicitly so the
-     * dock can reuse one canonical check instead of duplicating it.
-     */
-    function validateAcceptancePayload(review) {
-      if (!review || typeof review !== "object") throw new TypeError("缺少验收参数。");
-      const id = typeof review.id === "string" ? review.id.trim() : "";
-      if (!id || /\s/.test(id)) throw new TypeError("工单 id 不能为空，也不能含空白。");
-      if (review.verdict !== "accepted" && review.verdict !== "rejected") {
-        throw new TypeError("验收结论必须是 accepted 或 rejected。");
-      }
-      if (!Number.isSafeInteger(review.basedOnRevision) || review.basedOnRevision < 0) {
-        throw new TypeError("验收 revision 必须是非负整数。");
-      }
-      if (review.note !== undefined && review.note !== null && typeof review.note !== "string") {
-        throw new TypeError("验收备注必须是字符串。");
-      }
-      return review;
-    }
-
-    /** Parse `/sam-end` input: the id is one token, the optional reason is the remainder. */
-    function parseEndInput(rawInput) {
-      const text = typeof rawInput === "string" ? rawInput.trim() : "";
-      const match = /^(\S+)(?:\s+([\s\S]+))?$/.exec(text);
-      if (!match) {
-        throw new TypeError("需要 <工单 id> [原因]；原因选填。");
-      }
-      return { id: match[1], reason: (match[2] ?? "").trim() };
-    }
-
-    /** Build the argument text sent after `/sam-end` by the dock. */
-    function formatEndInput(request) {
-      if (!request || typeof request !== "object") throw new TypeError("缺少结束参数。");
-      const id = typeof request.id === "string" ? request.id.trim() : "";
-      if (!id || /\s/.test(id)) {
-        throw new TypeError("工单 id 不能为空，也不能含空白。");
-      }
-      const reason = String(request.reason ?? "").trim();
-      const body = `${id}${reason ? ` ${reason}` : ""}`;
-      const normalized = parseEndInput(body);
-      return `${normalized.id}${normalized.reason ? ` ${normalized.reason}` : ""}`;
-    }
-
-    /** Field-level validation for an end payload, mirroring the dock's inline checks. */
-    function validateEndPayload(request) {
-      if (!request || typeof request !== "object") throw new TypeError("缺少结束参数。");
-      const id = typeof request.id === "string" ? request.id.trim() : "";
-      if (!id || /\s/.test(id)) throw new TypeError("工单 id 不能为空，也不能含空白。");
-      if (request.reason !== undefined && request.reason !== null && typeof request.reason !== "string") {
-        throw new TypeError("结束原因必须是字符串。");
-      }
-      return request;
-    }
-    // === END command-contract ===
-
-    const NS = "superagent-mode";
-    const PROJECTION_KEY = "samWorkitems";
-    // S-19: host-facing slot/inject string keys live as frozen named constants so
-    // the registration contract has a single source of truth. They are module
-    // internal (not added to `exports`); tests assert the literal values through
-    // apply()/inject, keeping the export surface unchanged.
-    const HOST_KEYS = Object.freeze({
-      slotConversationInputDock: "conversation.input.dock",
-      slotIdSamWorkitems: "sam-workitems",
-      serviceSidebarRight: "sidebarRight",
-      serviceSidebarRightTabs: "sidebarRightTabs",
-      sidebarBrowserTab: "browser",
-      depSlots: "slots",
-      depLocale: "locale",
-      depRemote: "remote",
-      depRemoteCommands: "remote.commands",
-    });
-
-    const MESSAGES = {
+    __samChunks[`./client.i18n.js`] = (function () {
+      var module = { exports: {} };
+      var exports = module.exports;
+      var require = __samRequire;
+const MESSAGES = {
       zh: {
         "panel.title": "SAM 工作项",
         "panel.count": "{count} 项",
@@ -242,7 +75,7 @@ window.__ModuleLoader__.load({
         "accept.accept": "通过",
         "accept.reject": "不通过",
         "accept.busy": "记录中…",
-        "accept.help": "验收意见选填；留空也可以接受或退回。提交后由宿主命令直接记账。",
+        "accept.help": "验收意见选填。提交只记录验收结论，不会自动通知 AI；不通过后需点「让 AI 按意见修改」才会创建返工单并唤醒当前会话。",
         "accept.boundTo": "本次验收将绑定当前修订 {revision}。",
         "accept.failed": "验收失败：{error}",
         "accept.command": "宿主命令 {commandId}",
@@ -319,7 +152,7 @@ window.__ModuleLoader__.load({
         "accept.accept": "Accept",
         "accept.reject": "Reject",
         "accept.busy": "Recording…",
-        "accept.help": "The acceptance note is optional; accept or reject with it left blank. The host command records the verdict directly.",
+        "accept.help": "The note is optional. Submitting only records the verdict and never wakes the AI; after a rejection, use “Ask AI to apply comments” to create a rework item and message this session.",
         "accept.boundTo": "This acceptance will be bound to the current revision {revision}.",
         "accept.failed": "Acceptance failed: {error}",
         "accept.command": "host command {commandId}",
@@ -366,6 +199,24 @@ window.__ModuleLoader__.load({
         "review.notReadyTitle": "暂不可验收",
         "review.notReadyHelp": "只有已完成的工单才能进行人工验收。",
         "review.failed": "提交失败：{error}",
+        "rework.eyebrow": "返工",
+        "rework.title": "按验收意见修改",
+        "rework.help": "将新建一张关联返工单，并把上面的验收意见发给当前会话的 AI；不会改动原验收记录。",
+        "rework.needNote": "这次验收没有填写修改意见，无法按意见返工。请先重新验收并写明意见。",
+        "rework.button": "让 AI 按意见修改",
+        "rework.working": "正在创建返工单…",
+        "rework.pending": "已提交，等待关联单…",
+        "rework.recorded": "返工请求已提交。",
+        "rework.failed": "发起返工失败：{error}",
+        "rework.noHost": "当前宿主没有提供返工能力。",
+        "rework.relationTitle": "返工关系",
+        "rework.historyTitle": "关联返工 · {count}",
+        "rework.fromLabel": "原单",
+        "rework.basis": "基于修订 {revision}",
+        "rework.startedAt": "发起于 {time}",
+        "rework.reviewNote": "验收意见",
+        "rework.openSource": "查看原单 {id}",
+        "rework.openRework": "查看返工单 {id}",
         "legacy.blocked": "旧记录不可验收",
         "legacy.note": "旧记录缺少宿主可核验的证据快照，只能用于追溯，不能写入人工验收。",
         "resize.label": "调整工作项面板高度",
@@ -439,6 +290,24 @@ window.__ModuleLoader__.load({
         "review.notReadyTitle": "Not ready for review",
         "review.notReadyHelp": "Only a completed work item can be reviewed.",
         "review.failed": "Submission failed: {error}",
+        "rework.eyebrow": "Rework",
+        "rework.title": "Apply the review comments",
+        "rework.help": "Creates a linked rework item and sends the acceptance comments above to this session's AI; the existing acceptance record is left unchanged.",
+        "rework.needNote": "This rejection has no comment to apply. Review again and add a comment first.",
+        "rework.button": "Ask AI to apply comments",
+        "rework.working": "Creating rework item…",
+        "rework.pending": "Submitted; waiting for the linked item…",
+        "rework.recorded": "Rework request submitted.",
+        "rework.failed": "Rework request failed: {error}",
+        "rework.noHost": "This host does not provide rework.",
+        "rework.relationTitle": "Rework links",
+        "rework.historyTitle": "Linked rework · {count}",
+        "rework.fromLabel": "Source",
+        "rework.basis": "Based on revision {revision}",
+        "rework.startedAt": "Started {time}",
+        "rework.reviewNote": "Review comment",
+        "rework.openSource": "Open source {id}",
+        "rework.openRework": "Open rework {id}",
         "legacy.blocked": "Legacy records cannot be accepted",
         "legacy.note": "This legacy record has no host-verifiable evidence snapshot. It is read-only and cannot receive a human acceptance.",
         "resize.label": "Resize the work-item panel",
@@ -495,6 +364,8 @@ window.__ModuleLoader__.load({
         "inbox.back": "返回列表",
         "inbox.position": "第 {index} 项 · 共 {total} 项",
         "inbox.updated": "更新于 {time}",
+        "inbox.reworkFrom": "返工自 {id}",
+        "inbox.reworkCount": "关联返工 {count} 张",
         "inbox.submitted": "提交于 {time}",
         "inbox.acceptedAt": "验收于 {time}",
         "inbox.artifactCount": "{count} 项产物",
@@ -529,6 +400,8 @@ window.__ModuleLoader__.load({
         "inbox.back": "Back to list",
         "inbox.position": "Item {index} of {total}",
         "inbox.updated": "Updated {time}",
+        "inbox.reworkFrom": "Rework of {id}",
+        "inbox.reworkCount": "{count} linked rework",
         "inbox.submitted": "Submitted {time}",
         "inbox.acceptedAt": "Accepted {time}",
         "inbox.artifactCount": "{count} artifact(s)",
@@ -560,7 +433,84 @@ window.__ModuleLoader__.load({
       Object.assign(MESSAGES[locale], INBOX_MESSAGES[locale]);
     });
 
-    // Single source of truth for responsive breakpoints (S-08): both the JS
+    function interpolate(template, vars) {
+      return String(template).replace(/\{(\w+)\}/g, (_, name) => (
+        vars && vars[name] !== undefined && vars[name] !== null ? String(vars[name]) : "{" + name + "}"
+      ));
+    }
+
+    // S-17: the host UI locale, captured by apply() from the host locale
+    // service, outranks document/navigator — which can disagree with the
+    // interface (Node test process, webview first paint). An explicit
+    // `preferred` still wins; the slot defaults to "" (fall through).
+    let hostLocaleId = "";
+    function resolveLocale(preferred) {
+      const raw = preferred
+        || hostLocaleId
+        || (typeof document !== "undefined" && document.documentElement && document.documentElement.lang)
+        || (typeof navigator !== "undefined" && navigator.language)
+        || "";
+      return String(raw).toLowerCase().startsWith("en") ? "en" : "zh";
+    }
+
+    // Cached Intl formatters keyed by locale (S-16): avoid re-parsing the
+    // locale and re-allocating a formatter on every rendered row.
+    const formatterCache = { locale: null, date: null, time: null };
+    function dateTimeFormatter(kind) {
+      const locale = resolveLocale();
+      if (formatterCache.locale !== locale) {
+        formatterCache.locale = locale;
+        formatterCache.date = new Intl.DateTimeFormat(locale, {
+          year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false,
+        });
+        formatterCache.time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hour12: false });
+      }
+      return kind === "time" ? formatterCache.time : formatterCache.date;
+    }
+
+    function fallbackTranslator(key, vars, locale) {
+      const loc = resolveLocale(locale);
+      const table = MESSAGES[loc] || MESSAGES.zh;
+      const template = table[key] !== undefined ? table[key] : (MESSAGES.zh ? MESSAGES.zh[key] : undefined);
+      return interpolate(typeof template === "string" ? template : key, vars);
+    }
+
+    function asTranslator(t) {
+      return typeof t === "function" ? t : fallbackTranslator;
+    }
+
+    function timeText(value) {
+      if (value === undefined || value === null || value === "") return "—";
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return String(value);
+      return dateTimeFormatter("date").format(date);
+    }
+
+    function clockText(value) {
+      if (value === undefined || value === null || value === "") return "—";
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return String(value);
+      return dateTimeFormatter("time").format(date);
+    }
+
+function setHostLocaleId(id) { hostLocaleId = id; }
+
+module.exports = {
+  MESSAGES,
+  resolveLocale,
+  asTranslator,
+  timeText,
+  clockText,
+  setHostLocaleId,
+};
+      return module.exports;
+    })();
+
+    __samChunks[`./client.styles.js`] = (function () {
+      var module = { exports: {} };
+      var exports = module.exports;
+      var require = __samRequire;
+// Single source of truth for responsive breakpoints (S-08): both the JS
     // width check and the CSS media queries read these values so a breakpoint
     // change lands in one place only.
     const BREAKPOINTS = { narrow: 700, medium: 760, compact: 620, small: 500, tiny: 360 };
@@ -899,8 +849,47 @@ window.__ModuleLoader__.load({
 .sam-panel .samx-foot .review-form textarea:focus-visible { outline: 2px solid var(--sam-focus); outline-offset: 1px; }
 
 /* narrow widths */
+.sam-panel .samx-rework {
+  margin: 11px 0 0; padding: 10px 12px;
+  display: flex; flex-direction: column; gap: 9px;
+  border: 1px solid var(--sam-border-soft); border-radius: 9px;
+  background: var(--sam-surface);
+}
+.sam-panel .samx-rework-source { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sam-panel .samx-rework-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.sam-panel .samx-rework .samx-eyebrow { margin: 0; }
+.sam-panel .samx-related-link {
+  appearance: none; display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 4px 7px;
+  max-width: 100%; padding: 0; border: 0; border-radius: 4px; background: transparent;
+  color: var(--sam-link); font-family: inherit; font-size: 12.5px; font-weight: 600;
+  line-height: 1.45; text-align: left; cursor: pointer;
+}
+.sam-panel .samx-related-link:hover .samx-related-link-text { text-decoration: underline; }
+.sam-panel .samx-related-link-text { overflow-wrap: anywhere; }
+.sam-panel .samx-related-meta { margin: 0; color: var(--sam-hint); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.sam-panel .samx-related-list { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.sam-panel .samx-related-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.sam-panel .samx-related-note {
+  margin: 4px 0 0; padding: 7px 9px; border-left: 2px solid var(--sam-border);
+  border-radius: 0 6px 6px 0; background: var(--sam-bg); color: var(--sam-body);
+  font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.sam-panel .samx-related-note-label { color: var(--sam-hint); }
+.sam-panel .samx-rework-action {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 9px 12px;
+  padding-top: 9px; border-top: 1px solid var(--sam-border-soft);
+}
+.sam-panel .samx-rework-copy { flex: 1 1 260px; min-width: 0; }
+.sam-panel .samx-rework-title { margin: 2px 0 0; color: var(--sam-ink-strong); font-size: 13px; font-weight: 650; line-height: 1.4; }
+.sam-panel .samx-rework-help { margin: 2px 0 0; color: var(--sam-note-strong); font-size: 12px; line-height: 1.5; }
+.sam-panel .samx-rework-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 7px; }
+.sam-panel .samx-rework-actions .samx-btn { min-height: 32px; }
+.sam-panel .samx-btn-rework[disabled] { opacity: .6; cursor: default; }
+
 @media (max-width: 700px) {
   .sam-panel .samx-collapse { flex-basis: 44px; width: 44px; height: 44px; }
+  .sam-panel .samx-rework-actions { width: 100%; }
+  .sam-panel .samx-rework-actions .samx-btn { flex: 1 1 0; min-height: 44px; }
   .sam-panel .samx-back { height: 44px; }
   .sam-panel .samx-detail-tab { height: 44px; }
   .sam-panel .artifact { min-height: 44px; }
@@ -1067,868 +1056,17 @@ window.__ModuleLoader__.load({
   .sam-panel .artifact[aria-busy="true"] { opacity: .55; cursor: progress; }
 `;
 
-    const BUCKETS = ["review", "rejected", "blocked", "failed", "cancelled", "working", "legacy", "accepted"];
-    const ARTIFACT_ERROR_KEYS = [
-      "artifact.error.noCwd",
-      "artifact.error.noSession",
-      "artifact.error.invalidPath",
-      "artifact.error.invalidUrl",
-      "artifact.error.unsupported",
-      "artifact.error.openFailed",
-    ];
-    const VERIFICATION_STATES = [
-      "unverified",
-      "legacy-unverified",
-      "accepted",
-      "rejected",
-    ];
+module.exports = { STYLE_TEXT, INBOX_STYLE, BREAKPOINTS };
+      return module.exports;
+    })();
 
-    function interpolate(template, vars) {
-      return String(template).replace(/\{(\w+)\}/g, (_, name) => (
-        vars && vars[name] !== undefined && vars[name] !== null ? String(vars[name]) : "{" + name + "}"
-      ));
-    }
-
-    // S-17: the host UI locale, captured by apply() from the host locale
-    // service, outranks document/navigator — which can disagree with the
-    // interface (Node test process, webview first paint). An explicit
-    // `preferred` still wins; the slot defaults to "" (fall through).
-    let hostLocaleId = "";
-    function resolveLocale(preferred) {
-      const raw = preferred
-        || hostLocaleId
-        || (typeof document !== "undefined" && document.documentElement && document.documentElement.lang)
-        || (typeof navigator !== "undefined" && navigator.language)
-        || "";
-      return String(raw).toLowerCase().startsWith("en") ? "en" : "zh";
-    }
-
-    // Cached Intl formatters keyed by locale (S-16): avoid re-parsing the
-    // locale and re-allocating a formatter on every rendered row.
-    const formatterCache = { locale: null, date: null, time: null };
-    function dateTimeFormatter(kind) {
-      const locale = resolveLocale();
-      if (formatterCache.locale !== locale) {
-        formatterCache.locale = locale;
-        formatterCache.date = new Intl.DateTimeFormat(locale, {
-          year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false,
-        });
-        formatterCache.time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hour12: false });
-      }
-      return kind === "time" ? formatterCache.time : formatterCache.date;
-    }
-
-    function fallbackTranslator(key, vars, locale) {
-      const loc = resolveLocale(locale);
-      const table = MESSAGES[loc] || MESSAGES.zh;
-      const template = table[key] !== undefined ? table[key] : (MESSAGES.zh ? MESSAGES.zh[key] : undefined);
-      return interpolate(typeof template === "string" ? template : key, vars);
-    }
-
-    function asTranslator(t) {
-      return typeof t === "function" ? t : fallbackTranslator;
-    }
-
-    // -----------------------------------------------------------------------
-    // Pure projections shared by the dock and dependency-free tests.
-    // -----------------------------------------------------------------------
-
-    function workitemBucket(item) {
-      if (!item || typeof item !== "object") return "working";
-      const verification = item.verification && typeof item.verification === "object"
-        ? item.verification
-        : null;
-      const state = verification ? verification.state : undefined;
-
-      if (item.status === "cancelled") return "cancelled";
-      if (state === "legacy-unverified") return "legacy";
-      if (item.status === "blocked") return "blocked";
-      if (item.status === "failed") return "failed";
-      if (item.status === "open" || item.status === "assigned" || item.status === "working") {
-        return "working";
-      }
-      if (item.status === "done" || item.status === undefined || item.status === null) {
-        if (state === "accepted") return "accepted";
-        if (state === "rejected") return "rejected";
-        if (state === "legacy-unverified") return "legacy";
-        if (!verification || state === undefined || state === null || state === "") {
-          const acceptance = item.acceptance && typeof item.acceptance === "object"
-            ? item.acceptance
-            : null;
-          if (acceptance && acceptance.verdict === "accepted") return "accepted";
-          if (acceptance && acceptance.verdict === "rejected") return "rejected";
-        }
-        return "review";
-      }
-      // Unknown statuses remain visible as in-progress records instead of disappearing.
-      if (state === "accepted") return "accepted";
-      if (state === "rejected") return "rejected";
-      return "working";
-    }
-
-    function timestampKey(value) {
-      return Date.parse(value || "") || 0;
-    }
-
-    function sortedWorkitems(state) {
-      if (!state || !Array.isArray(state.items)) return [];
-      // Decorate-sort-undecorate (S-16): parse each timestamp once — O(n) —
-      // instead of re-parsing it inside every comparator call (O(n log n)).
-      return state.items
-        .map((item) => ({
-          item,
-          at: timestampKey(item && item.updatedAt),
-          id: String(item && item.id ? item.id : ""),
-        }))
-        .sort((left, right) => {
-          if (right.at !== left.at) return right.at - left.at;
-          return right.id.localeCompare(left.id);
-        })
-        .map((entry) => entry.item);
-    }
-
-    function dockSummary(state, t) {
-      const translate = asTranslator(t);
-      const items = state && Array.isArray(state.items) ? state.items : [];
-      let review = 0;
-      let accepted = 0;
-      items.forEach((item) => {
-        const bucket = workitemBucket(item);
-        if (bucket === "review") review += 1;
-        else if (bucket === "accepted") accepted += 1;
-      });
-      const parts = [];
-      if (review > 0) parts.push(translate("count.review", { count: String(review) }));
-      if (accepted > 0) parts.push(translate("count.accepted", { count: String(accepted) }));
-      if (parts.length > 0) return parts.join(" · ");
-      return translate("panel.count", { count: String(items.length) });
-    }
-
-    function effectiveItems(items, localDecisions, localEnds) {
-      if (!Array.isArray(items)) return [];
-      const hasDecisions = Boolean(localDecisions && typeof localDecisions === "object");
-      const hasEnds = Boolean(localEnds && typeof localEnds === "object");
-      if (!hasDecisions && !hasEnds) return items.slice();
-      return items.map((item) => {
-        let next = item;
-        const decision = hasDecisions && item && item.id !== undefined ? localDecisions[item.id] : null;
-        if (decision && decision.revision === item.revision) {
-          const verification = item.verification && typeof item.verification === "object"
-            ? item.verification
-            : {};
-          next = {
-            ...item,
-            acceptance: decision.acceptance,
-            verification: { ...verification, state: decision.verdict },
-          };
-        }
-        const ended = hasEnds && item && item.id !== undefined ? localEnds[item.id] : null;
-        if (ended && ended.revision === item.revision) {
-          next = {
-            ...next,
-            status: "cancelled",
-            reason: ended.reason,
-            result: null,
-            acceptance: null,
-          };
-        }
-        return next;
-      });
-    }
-
-    // -----------------------------------------------------------------------
-    // File address and artifact opening helpers.
-    // -----------------------------------------------------------------------
-
-    function encodeAddressSegment(value) {
-      return encodeURIComponent(String(value)).replace(/%3A/gi, ":");
-    }
-
-    function isAbsoluteFilePath(value) {
-      return value.startsWith("/") || /^[A-Za-z]:\//.test(value);
-    }
-
-    function normalizeJoinedPath(value) {
-      const leading = value.startsWith("/") ? "/" : "";
-      const output = [];
-      value.split("/").forEach((part) => {
-        if (part === "" || part === ".") return;
-        if (part === "..") {
-          if (output.length > 0 && output[output.length - 1] !== "..") output.pop();
-          else if (!leading) output.push("..");
-          return;
-        }
-        output.push(part);
-      });
-      return leading + output.join("/");
-    }
-
-    function joinWorkspacePath(cwd, relativePath) {
-      const baseRaw = String(cwd === undefined || cwd === null ? "" : cwd).replace(/\\/g, "/");
-      const relativeRaw = String(relativePath === undefined || relativePath === null ? "" : relativePath).replace(/\\/g, "/");
-      if (isAbsoluteFilePath(relativeRaw)) return normalizeJoinedPath(relativeRaw);
-      const base = baseRaw.replace(/\/+$/, "");
-      const rel = relativeRaw.replace(/^\.\//, "");
-      if (relativeRaw.startsWith("./")) {
-        const rest = relativeRaw.slice(2);
-        return normalizeJoinedPath(base + "/" + rest);
-      }
-      if (base === "") return normalizeJoinedPath(rel);
-      return normalizeJoinedPath(base + "/" + rel);
-    }
-
-    function fileAddressFor(sessionId, cwd, relativePath) {
-      const merged = joinWorkspacePath(cwd, relativePath);
-      const encodedPath = merged.split("/").map(encodeAddressSegment).join("/");
-      return "dsh-resource://file/session/" + encodeAddressSegment(sessionId) + "/" + encodedPath;
-    }
-
-    function artifactTarget(item, artifact, sessionId) {
-      if (!artifact || typeof artifact !== "object") {
-        return { ok: false, errorKey: "artifact.error.unsupported" };
-      }
-      if (artifact.kind === "file") {
-        const path = typeof artifact.path === "string" ? artifact.path.trim() : "";
-        if (!path) return { ok: false, errorKey: "artifact.error.invalidPath" };
-        const cwd = item && typeof item.cwd === "string" ? item.cwd : "";
-        if (!cwd) return { ok: false, errorKey: "artifact.error.noCwd" };
-        const ownerSession = item && typeof item.sessionId === "string" && item.sessionId
-          ? item.sessionId
-          : (typeof sessionId === "string" ? sessionId : "");
-        if (!ownerSession) return { ok: false, errorKey: "artifact.error.noSession" };
-        return { ok: true, kind: "file", target: fileAddressFor(ownerSession, cwd, path) };
-      }
-      if (artifact.kind === "url") {
-        const raw = typeof artifact.url === "string" ? artifact.url.trim() : "";
-        try {
-          const parsed = new URL(raw);
-          if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-            return { ok: false, errorKey: "artifact.error.invalidUrl" };
-          }
-          return { ok: true, kind: "url", target: raw };
-        } catch (error) {
-          return { ok: false, errorKey: "artifact.error.invalidUrl" };
-        }
-      }
-      return { ok: false, errorKey: "artifact.error.unsupported" };
-    }
-
-    function defaultOpenUrl(url, target) {
-      try {
-        if (typeof window === "undefined" || !window || typeof window.open !== "function") return false;
-        window.open(url, target, "noopener,noreferrer");
-        return true;
-      } catch (error) {
-        return false;
-      }
-    }
-
-    function createArtifactOpener(options) {
-      const config = options && typeof options === "object" ? options : {};
-      const getSidebarRight = typeof config.getSidebarRight === "function" ? config.getSidebarRight : () => null;
-      const canOpenUrlInSidebar = typeof config.canOpenUrlInSidebar === "function"
-        ? config.canOpenUrlInSidebar
-        : () => true;
-      const openUrl = typeof config.openUrl === "function" ? config.openUrl : defaultOpenUrl;
-      const sessionId = typeof config.sessionId === "string" ? config.sessionId : "";
-
-      return async function openArtifact(item, artifact) {
-        const target = artifactTarget(item, artifact, sessionId);
-        if (!target.ok) return { ok: false, errorKey: target.errorKey };
-        if (target.kind === "url") {
-          // URL artifacts follow file artifacts into the right sidebar's Browser tab.
-          // If that tab is unavailable (or the host refuses it), keep a
-          // window-open fallback so a valid http(s) link is never a dead end.
-          let sidebar = null;
-          try {
-            sidebar = getSidebarRight();
-          } catch (error) {
-            sidebar = null;
-          }
-          let sidebarAvailable = false;
-          try {
-            sidebarAvailable = Boolean(canOpenUrlInSidebar());
-          } catch (error) {
-            sidebarAvailable = false;
-          }
-          if (sidebar && typeof sidebar.openTab === "function" && sidebarAvailable) {
-            try {
-              await sidebar.openTab("browser", { params: { url: target.target } });
-              return { ok: true, kind: "url", target: target.target };
-            } catch (error) {
-              // fall through to the host window fallback
-            }
-          }
-          let opened;
-          try {
-            opened = await openUrl(target.target, "_blank");
-          } catch (error) {
-            return { ok: false, errorKey: "artifact.error.openFailed" };
-          }
-          if (opened === false || opened === null || opened === undefined) {
-            return { ok: false, errorKey: "artifact.error.openFailed" };
-          }
-          return { ok: true, kind: "url", target: target.target };
-        }
-        if (target.kind === "file") {
-          let sidebar;
-          try {
-            sidebar = getSidebarRight();
-          } catch (error) {
-            return { ok: false, errorKey: "artifact.error.openFailed" };
-          }
-          if (!sidebar || typeof sidebar.openResource !== "function") {
-            return { ok: false, errorKey: "artifact.error.openFailed" };
-          }
-          try {
-            await sidebar.openResource(target.target);
-          } catch (error) {
-            return { ok: false, errorKey: "artifact.error.openFailed" };
-          }
-          return { ok: true, kind: "file", target: target.target };
-        }
-        return { ok: false, errorKey: "artifact.error.unsupported" };
-      };
-    }
-
-    // -----------------------------------------------------------------------
-    // Acceptance command bridge. The host command parser remains the authority
-    // for the line grammar; this only preserves the bounded review payload.
-    // -----------------------------------------------------------------------
-
-    function createAcceptanceSubmitter(execute, sessionId) {
-      if (typeof execute !== "function") throw new TypeError("createAcceptanceSubmitter requires execute(sessionId, line, attachments)");
-      if (typeof sessionId !== "string" || sessionId === "") throw new TypeError("createAcceptanceSubmitter requires a session id");
-
-      const failureText = (failure) => {
-        if (typeof failure === "string" && failure) return failure;
-        if (failure && typeof failure === "object") {
-          if (typeof failure.message === "string" && failure.message) return failure.message;
-          if (typeof failure.code === "string" && failure.code) return failure.code;
-        }
-        return "";
-      };
-
-      return async function submitAcceptance(review) {
-        let line;
-        try {
-          // S-12b: the command name, field validation and serialization all
-          // come from the shared contract (inlined above), not from a local
-          // copy — the line stays byte-identical to the host parser's format.
-          validateAcceptancePayload(review);
-          line = "/" + ACCEPTANCE_COMMAND + " " + formatAcceptanceInput(review);
-        } catch (error) {
-          return { ok: false, error: error && error.message ? String(error.message) : String(error) };
-        }
-
-        let response;
-        try {
-          response = await execute(sessionId, line, []);
-        } catch (error) {
-          return { ok: false, error: error && error.message ? String(error.message) : String(error) };
-        }
-        if (!response || typeof response !== "object") {
-          return { ok: false, error: "The host returned no command response." };
-        }
-        if (response.ok !== true) {
-          return { ok: false, error: failureText(response.error) || "The host command failed." };
-        }
-        const envelope = response.value;
-        if (!envelope || typeof envelope !== "object" || !envelope.result || typeof envelope.result !== "object") {
-          return { ok: false, error: "The host returned no command result." };
-        }
-        const text = typeof envelope.result.text === "string" ? envelope.result.text : "";
-        if (envelope.result.kind !== "success") {
-          return { ok: false, error: text || "The host rejected the acceptance." };
-        }
-        const commandId = typeof envelope.commandId === "string" ? envelope.commandId : "";
-        if (!commandId) return { ok: false, error: "The host returned no commandId." };
-        return { ok: true, commandId, text };
-      };
-    }
-
-    // Manual end uses the same host command seam, with no revision: a person
-    // must be able to stop a working item even when its revision moved on.
-    function createEndSubmitter(execute, sessionId) {
-      if (typeof execute !== "function") throw new TypeError("createEndSubmitter requires execute(sessionId, line, attachments)");
-      if (typeof sessionId !== "string" || sessionId === "") throw new TypeError("createEndSubmitter requires a session id");
-
-      const failureText = (failure) => {
-        if (typeof failure === "string" && failure) return failure;
-        if (failure && typeof failure === "object") {
-          if (typeof failure.message === "string" && failure.message) return failure.message;
-          if (typeof failure.code === "string" && failure.code) return failure.code;
-        }
-        return "";
-      };
-
-      return async function submitEnd(request) {
-        let line;
-        try {
-          // S-12b: the shared contract drives the end command too.
-          validateEndPayload(request);
-          line = "/" + END_COMMAND + " " + formatEndInput(request);
-        } catch (error) {
-          return { ok: false, error: error && error.message ? String(error.message) : String(error) };
-        }
-
-        let response;
-        try {
-          response = await execute(sessionId, line, []);
-        } catch (error) {
-          return { ok: false, error: error && error.message ? String(error.message) : String(error) };
-        }
-        if (!response || typeof response !== "object") {
-          return { ok: false, error: "The host returned no command response." };
-        }
-        if (response.ok !== true) {
-          return { ok: false, error: failureText(response.error) || "The host command failed." };
-        }
-        const envelope = response.value;
-        if (!envelope || typeof envelope !== "object" || !envelope.result || typeof envelope.result !== "object") {
-          return { ok: false, error: "The host returned no command result." };
-        }
-        const text = typeof envelope.result.text === "string" ? envelope.result.text : "";
-        if (envelope.result.kind !== "success") {
-          return { ok: false, error: text || "The host rejected the end request." };
-        }
-        const commandId = typeof envelope.commandId === "string" ? envelope.commandId : "";
-        if (!commandId) return { ok: false, error: "The host returned no commandId." };
-        return { ok: true, commandId, text };
-      };
-    }
-
-    // -----------------------------------------------------------------------
-    // Rendering helpers.
-    // -----------------------------------------------------------------------
-
-    function timeText(value) {
-      if (value === undefined || value === null || value === "") return "—";
-      const date = new Date(value);
-      if (Number.isNaN(date.getTime())) return String(value);
-      return dateTimeFormatter("date").format(date);
-    }
-
-    function clockText(value) {
-      if (value === undefined || value === null || value === "") return "—";
-      const date = new Date(value);
-      if (Number.isNaN(date.getTime())) return String(value);
-      return dateTimeFormatter("time").format(date);
-    }
-
-    function safeDomId(value) {
-      return String(value === undefined || value === null ? "" : value).replace(/[^A-Za-z0-9_-]/g, "-");
-    }
-
-    function artifactName(artifact) {
-      if (!artifact || typeof artifact !== "object") return "artifact";
-      if (artifact.kind === "file") {
-        const path = typeof artifact.path === "string" ? artifact.path : "";
-        const segments = path.split(/[\\/]/).filter((part) => part !== "");
-        return segments.length > 0 ? segments[segments.length - 1] : (path || "file");
-      }
-      if (artifact.kind === "url") {
-        return typeof artifact.url === "string" ? artifact.url.trim().replace(/^https?:\/\//i, "") : "url";
-      }
-      if (artifact.kind === "command") {
-        return typeof artifact.command === "string" && artifact.command ? artifact.command : "command";
-      }
-      if (artifact.kind === "commit") {
-        return typeof artifact.ref === "string" && artifact.ref ? artifact.ref : (artifact.sha || "commit");
-      }
-      return String(artifact.name || artifact.kind || "artifact");
-    }
-
-    function artifactMeta(artifact) {
-      if (!artifact || typeof artifact !== "object") return "artifact";
-      if (artifact.kind === "file") return "file" + (artifact.path ? " · " + String(artifact.path) : "");
-      if (artifact.kind === "url") return "url" + (artifact.url ? " · " + String(artifact.url) : "");
-      if (artifact.kind === "command") return "command";
-      if (artifact.kind === "commit") return "commit";
-      return String(artifact.kind || "artifact");
-    }
-
-    function artifactIcon(artifact) {
-      if (!artifact || typeof artifact !== "object") return "DOC";
-      if (artifact.kind === "url") return "URL";
-      if (artifact.kind === "command") return "CMD";
-      if (artifact.kind === "commit") return "SHA";
-      if (artifact.kind === "file") {
-        const name = artifactName(artifact);
-        const dot = name.lastIndexOf(".");
-        if (dot > 0 && dot < name.length - 1) return name.slice(dot + 1).toUpperCase().slice(0, 4);
-        return "FILE";
-      }
-      return "DOC";
-    }
-
-    function sectionLabel(number, text) {
-      return h("p", { className: "section-label" },
-        h("span", { className: "number" }, String(number).padStart(2, "0")),
-        h("span", null, text));
-    }
-
-    function statusMark(bucket) {
-      const stroke = { stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round", strokeLinejoin: "round" };
-      const circle = (extra) => h("circle", { key: "c", cx: 10, cy: 10, r: 7.25, ...stroke, ...(extra || {}) });
-      let shapes;
-      if (bucket === "accepted") {
-        shapes = [circle(), h("path", { key: "p", d: "M6.3 10.2l2.4 2.4 5-5.1", ...stroke })];
-      } else if (bucket === "rejected" || bucket === "failed") {
-        shapes = [circle(), h("path", { key: "p", d: "M7.1 7.1l5.8 5.8M12.9 7.1l-5.8 5.8", ...stroke })];
-      } else if (bucket === "blocked") {
-        shapes = [circle(), h("path", { key: "p", d: "M6.8 10h6.4", ...stroke })];
-      } else if (bucket === "cancelled") {
-        shapes = [circle(), h("path", { key: "p", d: "M6.8 10h6.4", ...stroke })];
-      } else if (bucket === "legacy") {
-        shapes = [circle({ strokeDasharray: "2.2 2.2" }), h("path", { key: "p", d: "M7.2 10h5.6", ...stroke })];
-      } else if (bucket === "working") {
-        shapes = [h("path", { key: "p", d: "M10 4.2a5.8 5.8 0 1 1-5.4 3.7", ...stroke }), h("path", { key: "q", d: "M4.4 5.2v2.9h2.9", ...stroke })];
-      } else {
-        shapes = [circle(), h("path", { key: "p", d: "M10 6.1v4.2l2.8 1.7", ...stroke })];
-      }
-      return h("span", { className: "status-mark", "aria-hidden": "true" },
-        h("svg", { viewBox: "0 0 20 20", width: 19, height: 19, fill: "none", focusable: "false" }, shapes));
-    }
-
-    function samIcon() {
-      const stroke = { stroke: "currentColor", strokeWidth: 1.2, strokeLinecap: "round", strokeLinejoin: "round" };
-      return h("svg", { className: "sam-icon", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", focusable: "false" },
-        h("path", { d: "M2.8 3.2h6.3a1.8 1.8 0 0 1 1.8 1.8v6.3H4.6a1.8 1.8 0 0 1-1.8-1.8V3.2Z", ...stroke }),
-        h("path", { d: "M5.1 5.7h3.6M5.1 7.5h2.4", ...stroke }),
-        h("path", { d: "M10.9 5.2h1.2a1.5 1.5 0 0 1 1.5 1.5v6.1H6.9", ...stroke }));
-    }
-
-    function rowStatusLabel(bucket, t) {
-      return t("row." + bucket);
-    }
-
-    function artifactFeedbackKey(item, index) {
-      const id = item && item.id !== undefined && item.id !== null ? String(item.id) : "";
-      const revision = item && item.revision !== undefined && item.revision !== null ? String(item.revision) : "";
-      return id + "\u0000" + revision + "\u0000" + String(index);
-    }
-
-    function renderArtifactRow(artifact, index, item, view) {
-      const t = view.t;
-      const kind = artifact && artifact.kind;
-      const openable = kind === "file" || kind === "url";
-      const icon = h("span", { className: "file-icon", "aria-hidden": "true" }, artifactIcon(artifact));
-      const copy = h("span", { className: "artifact-copy" },
-        h("span", { className: "artifact-name" }, artifactName(artifact)),
-        h("span", { className: "artifact-meta" }, artifactMeta(artifact)));
-      if (!openable) {
-        return h("div", { className: "artifact artifact-static", key: "static-" + index }, icon, copy);
-      }
-      const action = kind === "url" ? t("artifact.open") : t("artifact.preview");
-      const status = view.artifactStatusFor ? view.artifactStatusFor(item, index) : null;
-      const opening = Boolean(status && status.state === "opening");
-      const opened = Boolean(status && status.state === "opened");
-      const error = status && status.state === "error" ? String(status.text || "") : "";
-      const badge = opened
-        ? h("span", {
-          className: "artifact-badge",
-          role: "status",
-          "data-sam-artifact-badge": "opened",
-        },
-        h("span", { className: "artifact-badge-mark", "aria-hidden": "true" }, "✓"),
-        t("artifact.opened"))
-        : null;
-      return h("div", {
-        key: "open-" + index,
-        className: "artifact-entry",
-        "data-sam-artifact-row": String(index),
-        "data-sam-artifact-state": status && status.state ? status.state : "idle",
-      },
-      h("button", {
-        type: "button",
-        className: "artifact",
-        "data-sam-artifact": kind,
-        disabled: !view.canOpenArtifacts || opening,
-        "aria-busy": opening ? "true" : undefined,
-        onClick: () => view.openArtifact(item, artifact, index),
-      }, icon, copy, h("span", { className: "artifact-actions" }, badge, h("span", { className: "artifact-open" }, action))),
-      error
-        ? h("p", { className: "artifact-feedback", role: "alert", "data-sam-artifact-feedback": "" }, error)
-        : null);
-    }
-
-    function renderSelfReport(item, view, startNumber) {
-      const t = view.t;
-      const result = item && item.result && typeof item.result === "object" ? item.result : null;
-      const sections = [];
-      let number = Number.isInteger(startNumber) && startNumber > 0 ? startNumber : 1;
-
-      sections.push(h("div", { className: "detail-section", key: "self-summary" },
-        sectionLabel(number++, t("detail.selfLabel")),
-        result && result.summary
-          ? h("p", { className: "summary-copy" }, String(result.summary))
-          : h("p", { className: "empty" }, t("self.empty"))));
-
-      if (result) {
-        const artifacts = Array.isArray(result.artifacts) ? result.artifacts : [];
-        if (artifacts.length > 0) {
-          sections.push(h("div", { className: "detail-section", key: "self-artifacts" },
-            sectionLabel(number++, t("self.artifacts")),
-            h("div", { className: "artifacts" }, artifacts.map((artifact, index) => renderArtifactRow(artifact, index, item, view)))));
-        }
-
-        const checks = Array.isArray(result.checks) ? result.checks : [];
-        if (checks.length > 0) {
-          sections.push(h("div", { className: "detail-section", key: "self-checks" },
-            sectionLabel(number++, t("self.checks")),
-            h("ul", { className: "checks" }, checks.map((check, index) => {
-              const failed = Boolean(check && check.exitCode !== undefined && check.exitCode !== null && Number(check.exitCode) !== 0);
-              const command = check && check.command !== undefined && check.command !== null ? String(check.command) : "";
-              const evidence = check && check.evidence ? " · " + String(check.evidence) : "";
-              const exit = check && check.exitCode !== undefined && check.exitCode !== null
-                ? " (" + t("self.exit", { code: String(check.exitCode) }) + ")"
-                : "";
-              return h("li", { key: "check-" + index, className: failed ? "is-fail" : undefined }, command + evidence + exit);
-            }))));
-        }
-
-        const limitations = Array.isArray(result.limitations) ? result.limitations : [];
-        if (limitations.length > 0) {
-          sections.push(h("div", { className: "detail-section", key: "self-limitations" },
-            sectionLabel(number++, t("self.limitations")),
-            h("ul", { className: "limitations" }, limitations.map((limitation, index) => (
-              h("li", { className: "limitation", key: "limit-" + index }, String(limitation))
-            )))));
-        }
-
-        const references = Array.isArray(result.references) ? result.references : [];
-        if (references.length > 0) {
-          sections.push(h("div", { className: "detail-section", key: "self-references" },
-            sectionLabel(number++, t("self.references")),
-            h("ul", { className: "references" }, references.map((reference, index) => (
-              h("li", { key: "ref-" + index }, String(reference))
-            )))));
-        }
-      }
-
-      return sections;
-    }
-
-    function renderProgressSection(item, view, number) {
-      const t = view.t;
-      const entries = item && Array.isArray(item.progress) ? item.progress.slice().reverse() : [];
-      return h("div", { className: "detail-section", key: "progress" },
-        sectionLabel(Number.isInteger(number) && number > 0 ? number : 6, t("progress.label")),
-        entries.length > 0
-          ? h("ol", { className: "timeline" }, entries.map((entry, index) => (
-            h("li", { key: "progress-" + index },
-              h("time", { dateTime: entry && entry.at ? String(entry.at) : undefined }, clockText(entry && entry.at)),
-              h("span", null, entry && entry.note ? String(entry.note) : "—"))
-          )))
-          : h("p", { className: "empty" }, t("progress.empty")));
-    }
-
-    function renderEvidenceSection(item, view, number) {
-      const t = view.t;
-      const bucket = workitemBucket(item);
-      if (bucket !== "review" && bucket !== "rejected" && bucket !== "accepted" && bucket !== "legacy") {
-        return null;
-      }
-      const verification = item && item.verification && typeof item.verification === "object"
-        ? item.verification
-        : null;
-      const evidence = verification && Array.isArray(verification.evidence)
-        ? verification.evidence.filter((row) => row && typeof row === "object")
-        : [];
-      const checked = evidence.length > 0;
-      const rows = evidence.map((row, index) => {
-        const kind = typeof row.kind === "string" && row.kind ? row.kind : t("evidence.noKind");
-        const ref = row.ref || row.path || row.url || row.command || "—";
-        const facts = [];
-        if (row.exists === true) facts.push(t("evidence.exists"));
-        else if (row.exists === false) facts.push(t("evidence.missing"));
-        if (row.hashMatches === true) facts.push(t("evidence.hashMatch"));
-        else if (row.hashMatches === false) facts.push(t("evidence.hashMismatch"));
-        if (row.hashError) facts.push(t("evidence.hashError", { error: String(row.hashError) }));
-        return h("li", { key: "evidence-" + index, className: "evidence-row" },
-          h("span", { className: "evidence-kind" }, kind),
-          h("span", { className: "evidence-ref", title: String(ref) }, String(ref)),
-          facts.length > 0 ? h("span", { className: "evidence-fact" }, facts.join(" · ")) : null);
-      });
-      const badge = checked
-        ? t("evidence.badge.checked", { count: String(evidence.length) })
-        : t("evidence.badge.empty");
-      return h("div", {
-        className: "detail-section evidence-section",
-        key: "evidence",
-        "data-sam-evidence": checked ? "checked" : "empty",
-      },
-      h("div", { className: "section-head" },
-        sectionLabel(Number.isInteger(number) && number > 0 ? number : 1, t("evidence.label")),
-        h("span", {
-          className: "evidence-badge " + (checked ? "is-checked" : "is-empty"),
-          "data-sam-evidence-badge": "",
-        }, badge)),
-      checked
-        ? h("ul", { className: "evidence-list", "data-sam-evidence-list": "" }, rows)
-        : h("p", { className: "empty" }, bucket === "legacy" ? t("evidence.legacyMissing") : t("evidence.missingSnapshot")),
-      checked ? h("p", { className: "evidence-note", "data-sam-evidence-note": "" }, t("evidence.note")) : null,
-      verification && verification.checkedAt
-        ? h("p", { className: "evidence-meta" }, t("evidence.checkedAt", { time: timeText(verification.checkedAt) }))
-        : null);
-    }
-
-    function renderMainSections(item, view) {
-      const report = renderSelfReport(item, view, 1);
-      const progress = renderProgressSection(item, view, report.length + 1);
-      const evidence = renderEvidenceSection(item, view, report.length + 2);
-      return evidence ? report.concat([progress, evidence]) : report.concat([progress]);
-    }
-
-    function verificationText(item, t) {
-      const state = item && item.verification && typeof item.verification === "object"
-        ? item.verification.state
-        : undefined;
-      if (state === undefined || state === null || state === "") return t("verification.unverified");
-      if (VERIFICATION_STATES.indexOf(state) !== -1) return t("verification." + state);
-      return String(state);
-    }
-
-    function acceptanceAuditText(acceptance, t) {
-      if (!acceptance || typeof acceptance !== "object") return t("accept.none");
-      const verdict = acceptance.verdict === "accepted"
-        ? t("accept.verdict.accepted")
-        : acceptance.verdict === "rejected"
-          ? t("accept.verdict.rejected")
-          : String(acceptance.verdict || "—");
-      const pieces = [verdict];
-      if (Number.isInteger(acceptance.basedOnRevision)) {
-        pieces.push(t("accept.basedOn", { revision: String(acceptance.basedOnRevision) }));
-      }
-      if (acceptance.byType || acceptance.by) {
-        const rawType = typeof acceptance.byType === "string" ? acceptance.byType : "";
-        const byType = rawType === "user" || rawType === "host" ? t("accept.byType." + rawType) : (rawType || "—");
-        pieces.push(t("accept.by", {
-          byType,
-          by: acceptance.by ? String(acceptance.by) : "—",
-          at: timeText(acceptance.at),
-        }));
-      }
-      pieces.push(acceptance.note ? t("accept.note", { note: String(acceptance.note) }) : t("accept.noteEmpty"));
-      return pieces.join(" · ");
-    }
-
-    function renderAudit(item, view) {
-      const t = view.t;
-      const state = view.state || {};
-      const acceptance = item && item.acceptance && typeof item.acceptance === "object"
-        ? item.acceptance
-        : null;
-      const revision = item && item.revision !== undefined && item.revision !== null
-        ? "r" + String(item.revision)
-        : "—";
-      const session = item && (item.sessionId || state.ownerSessionId)
-        ? String(item.sessionId || state.ownerSessionId)
-        : "—";
-      const rows = [
-        [t("audit.revision"), revision],
-        [t("audit.session"), session],
-        [t("audit.updated"), timeText(item && item.updatedAt)],
-        [t("audit.verification"), verificationText(item, t)],
-        [t("audit.acceptance"), acceptanceAuditText(acceptance, t)],
-        [t("audit.command"), acceptance && acceptance.commandId ? String(acceptance.commandId) : "—"],
-      ];
-      const body = [];
-      rows.forEach((row, index) => {
-        body.push(h(React.Fragment, { key: "audit-" + index },
-          h("dt", null, row[0]),
-          h("dd", null, row[1])));
-      });
-      return h("details", { className: "audit" },
-        h("summary", null, t("audit.toggle")),
-        h("dl", { className: "audit-body" }, body));
-    }
-
-    function renderDecisionResult(acceptance, t) {
-      const accepted = acceptance && acceptance.verdict === "accepted";
-      const verdict = accepted ? t("accept.verdict.accepted") : t("accept.verdict.rejected");
-      const note = acceptance && acceptance.note ? t("accept.note", { note: String(acceptance.note) }) : t("accept.noteEmpty");
-      const pieces = [];
-      if (acceptance && (acceptance.byType || acceptance.by)) {
-        const rawType = acceptance.byType === "user" || acceptance.byType === "host"
-          ? t("accept.byType." + acceptance.byType)
-          : String(acceptance.byType || "—");
-        pieces.push(t("accept.by", {
-          byType: rawType,
-          by: acceptance.by ? String(acceptance.by) : "—",
-          at: timeText(acceptance.at),
-        }));
-      }
-      if (acceptance && Number.isInteger(acceptance.basedOnRevision)) {
-        pieces.push(t("accept.basedOn", { revision: String(acceptance.basedOnRevision) }));
-      }
-      return h("div", { className: "decision-result " + (accepted ? "accepted" : "rejected") },
-        h("span", { className: "result-mark", "aria-hidden": "true" }, accepted ? "✓" : "↩"),
-        h("div", null,
-          h("strong", null, verdict),
-          h("p", null, note),
-          pieces.length > 0 ? h("p", null, pieces.join(" · ")) : null));
-    }
-
-    function renderReviewForm(item, view) {
-      const t = view.t;
-      const busy = view.busyId === item.id;
-      const unavailable = busy || !view.canSubmit;
-      const raw = view.drafts[item.id] === undefined || view.drafts[item.id] === null
-        ? ""
-        : String(view.drafts[item.id]);
-      const trimmed = raw.trim();
-      const noteOpen = view.noteOpenId === item.id || trimmed.length > 0;
-      const id = "sam-review-note-" + safeDomId(item.id);
-      return h("form", {
-        className: "review-form samx-review-form" + (busy ? " is-busy" : "") + (noteOpen ? " is-note-open" : ""),
-        "data-sam-review-form": item.id,
-        "data-note-open": noteOpen ? "true" : "false",
-        onSubmit: (event) => {
-          if (event && typeof event.preventDefault === "function") event.preventDefault();
-        },
-      },
-      h("div", { className: "samx-review-context" },
-        h("p", { className: "samx-eyebrow" }, t("review.eyebrow")),
-        h("div", { className: "samx-review-context-line" },
-          noteOpen ? h("label", { htmlFor: id }, t("accept.noteLabel")) : null,
-          h("button", {
-            type: "button",
-            className: "samx-note-toggle",
-            "data-sam-note-toggle": item.id,
-            "aria-expanded": noteOpen ? "true" : "false",
-            "aria-controls": id,
-            onClick: () => view.setNoteOpenId(noteOpen ? null : item.id),
-          }, noteOpen ? t("accept.noteHide") : t("accept.noteToggle")))),
-      h("textarea", {
-        id,
-        rows: 2,
-        value: trimmed,
-        placeholder: t("accept.notePlaceholder"),
-        disabled: unavailable,
-        "data-sam-review-note": item.id,
-        onChange: (event) => view.setDraft(item.id, event && event.target ? event.target.value : ""),
-      }, trimmed),
-      h("div", { className: "form-actions" },
-        h("button", {
-          type: "button",
-          className: "btn-reject",
-          "data-sam-review-verdict": "rejected",
-          disabled: unavailable,
-          onClick: () => view.submitReview(item, "rejected"),
-        }, busy ? t("review.submitting") : t("review.reject")),
-        h("button", {
-          type: "button",
-          className: "btn-accept",
-          "data-sam-review-verdict": "accepted",
-          disabled: unavailable,
-          onClick: () => view.submitReview(item, "accepted"),
-        }, busy ? t("review.submitting") : t("review.accept"))),
-      h("p", { className: "samx-review-meta" },
-        h("span", { className: "review-bound" }, t("accept.boundTo", { revision: String(item.revision) })),
-        h("span", { className: "form-hint" }, t("accept.help"))));
-    }
+    __samChunks[`./client.geometry.js`] = (function () {
+      var module = { exports: {} };
+      var exports = module.exports;
+      var require = __samRequire;
+var React = require("react");
+var styles = require("./client.styles.js");
+var BREAKPOINTS = styles.BREAKPOINTS;
 
     const PANEL_HEIGHT_STORAGE_KEY = "superagent-mode:sam-panel-height.v1";
     const PANEL_HEIGHT_MIN = 160;
@@ -2616,6 +1754,1066 @@ window.__ModuleLoader__.load({
       return null;
     }
 
+module.exports = {
+  SamPanelGeometry,
+  derivePanelGeometry,
+  HostGeometryAdapter,
+  PANEL_HEIGHT_MIN,
+  PANEL_HEIGHT_STORAGE_KEY,
+  PANEL_COLLAPSED_STORAGE_KEY,
+  readPanelHeightPreference,
+  writePanelHeightPreference,
+  readPanelCollapsedPreference,
+  writePanelCollapsedPreference,
+};
+      return module.exports;
+    })();
+
+    __samChunks[`./client.components.js`] = (function () {
+      var module = { exports: {} };
+      var exports = module.exports;
+      var require = __samRequire;
+var React = require("react");
+var h = React.createElement;
+var useMemo = (factory, deps) => (typeof React.useMemo === "function" ? React.useMemo(factory, deps) : factory());
+var useRef = (initial) => (typeof React.useRef === "function" ? React.useRef(initial) : { current: initial });
+var i18n = require("./client.i18n.js");
+var geometry = require("./client.geometry.js");
+var asTranslator = i18n.asTranslator;
+var timeText = i18n.timeText;
+var clockText = i18n.clockText;
+var SamPanelGeometry = geometry.SamPanelGeometry;
+var PANEL_HEIGHT_MIN = geometry.PANEL_HEIGHT_MIN;
+var readPanelCollapsedPreference = geometry.readPanelCollapsedPreference;
+var writePanelCollapsedPreference = geometry.writePanelCollapsedPreference;
+
+    // === BEGIN command-contract (generated from lib/command-contract.js; do not edit) ===
+    /**
+     * Single source of truth for the human-command text contract shared by the
+     * browser dock (client.js) and the host command handlers (core/*-command.js).
+     *
+     * The dock serializes a verdict/end request into a plain command line; the host
+     * parses it back. Both sides must stay byte-compatible, so the grammar, the
+     * field lists, the required fields, the escaping rules (the trailing
+     * note/reason is free text and may contain spaces and newlines) and the
+     * parse/serialize functions all live here.
+     *
+     * Zero dependencies: this module imports nothing, so it loads unchanged in Node
+     * and in a dependency-free browser bundle. core/*-command.js re-export these
+     * functions; the browser dock reuses them through the same module or through a
+     * generated copy (tools/generate-command-contract.mjs) when the client loader
+     * cannot import a sibling file.
+     */
+
+    const ACCEPTANCE_COMMAND = "sam-review";
+    const END_COMMAND = "sam-end";
+    const REWORK_COMMAND = "sam-rework";
+
+    const ACCEPTANCE_VERDICTS = ["accepted", "rejected"];
+
+    /**
+     * Declarative, machine-readable contract (one descriptor per command). The
+     * runtime parse/format functions below are the authoritative implementation;
+     * this descriptor is the same grammar expressed as data for generation,
+     * validation tooling and the client-side copy.
+     */
+    const COMMAND_CONTRACT = {
+      [ACCEPTANCE_COMMAND]: {
+        name: ACCEPTANCE_COMMAND,
+        grammar: "<workitem id> <accepted|rejected> <revision> [note]",
+        fields: ["id", "verdict", "basedOnRevision", "note"],
+        required: ["id", "verdict", "basedOnRevision"],
+        verdicts: ACCEPTANCE_VERDICTS,
+        trailingField: "note",
+      },
+      [END_COMMAND]: {
+        name: END_COMMAND,
+        grammar: "<workitem id> [reason]",
+        fields: ["id", "reason"],
+        required: ["id"],
+        trailingField: "reason",
+      },
+      [REWORK_COMMAND]: {
+        name: REWORK_COMMAND,
+        grammar: "<workitem id>",
+        fields: ["id"],
+        required: ["id"],
+      },
+    };
+
+    /**
+     * Parse the raw input DSH hands the command handler. The note is optional;
+     * when present it is the remainder of the line, so it may contain spaces and
+     * newlines. The first three grammar tokens and any revision checks remain
+     * strict.
+     */
+    function parseAcceptanceInput(rawInput) {
+      const text = typeof rawInput === "string" ? rawInput.trim() : "";
+      const match = /^(\S+)\s+(accepted|rejected)\s+(\d+)(?:\s+([\s\S]*))?$/.exec(text);
+      if (!match) {
+        throw new TypeError("需要 <工单 id> <accepted|rejected> <revision> [备注]；备注选填。");
+      }
+      const basedOnRevision = Number(match[3]);
+      if (!Number.isSafeInteger(basedOnRevision)) {
+        throw new TypeError("revision 必须是安全整数。");
+      }
+      const note = (match[4] ?? "").trim();
+      return { id: match[1], verdict: match[2], basedOnRevision, note };
+    }
+
+    /** Build the argument text sent after `/sam-review` by the dock. */
+    function formatAcceptanceInput(review) {
+      if (!review || typeof review !== "object") throw new TypeError("缺少验收参数。");
+      if (typeof review.id !== "string" || !review.id.trim() || /\s/.test(review.id)) {
+        throw new TypeError("工单 id 不能为空，也不能含空白。");
+      }
+      const note = String(review.note ?? "").trim();
+      const body = `${review.id} ${review.verdict} ${review.basedOnRevision}${note ? ` ${note}` : ""}`;
+      const normalized = parseAcceptanceInput(body);
+      return `${normalized.id} ${normalized.verdict} ${normalized.basedOnRevision}${normalized.note ? ` ${normalized.note}` : ""}`;
+    }
+
+    /**
+     * Field-level validation for an acceptance payload, mirroring the dock's
+     * inline checks. `formatAcceptanceInput` only validates the id and then relies
+     * on the round-trip parse; this validator reports each field explicitly so the
+     * dock can reuse one canonical check instead of duplicating it.
+     */
+    function validateAcceptancePayload(review) {
+      if (!review || typeof review !== "object") throw new TypeError("缺少验收参数。");
+      const id = typeof review.id === "string" ? review.id.trim() : "";
+      if (!id || /\s/.test(id)) throw new TypeError("工单 id 不能为空，也不能含空白。");
+      if (review.verdict !== "accepted" && review.verdict !== "rejected") {
+        throw new TypeError("验收结论必须是 accepted 或 rejected。");
+      }
+      if (!Number.isSafeInteger(review.basedOnRevision) || review.basedOnRevision < 0) {
+        throw new TypeError("验收 revision 必须是非负整数。");
+      }
+      if (review.note !== undefined && review.note !== null && typeof review.note !== "string") {
+        throw new TypeError("验收备注必须是字符串。");
+      }
+      return review;
+    }
+
+    /** Parse `/sam-end` input: the id is one token, the optional reason is the remainder. */
+    function parseEndInput(rawInput) {
+      const text = typeof rawInput === "string" ? rawInput.trim() : "";
+      const match = /^(\S+)(?:\s+([\s\S]+))?$/.exec(text);
+      if (!match) {
+        throw new TypeError("需要 <工单 id> [原因]；原因选填。");
+      }
+      return { id: match[1], reason: (match[2] ?? "").trim() };
+    }
+
+    /** Build the argument text sent after `/sam-end` by the dock. */
+    function formatEndInput(request) {
+      if (!request || typeof request !== "object") throw new TypeError("缺少结束参数。");
+      const id = typeof request.id === "string" ? request.id.trim() : "";
+      if (!id || /\s/.test(id)) {
+        throw new TypeError("工单 id 不能为空，也不能含空白。");
+      }
+      const reason = String(request.reason ?? "").trim();
+      const body = `${id}${reason ? ` ${reason}` : ""}`;
+      const normalized = parseEndInput(body);
+      return `${normalized.id}${normalized.reason ? ` ${normalized.reason}` : ""}`;
+    }
+
+    /** Field-level validation for an end payload, mirroring the dock's inline checks. */
+    function validateEndPayload(request) {
+      if (!request || typeof request !== "object") throw new TypeError("缺少结束参数。");
+      const id = typeof request.id === "string" ? request.id.trim() : "";
+      if (!id || /\s/.test(id)) throw new TypeError("工单 id 不能为空，也不能含空白。");
+      if (request.reason !== undefined && request.reason !== null && typeof request.reason !== "string") {
+        throw new TypeError("结束原因必须是字符串。");
+      }
+      return request;
+    }
+
+    /** Parse `/sam-rework` input: the source work-item id is the only argument. */
+    function parseReworkInput(rawInput) {
+      const text = typeof rawInput === "string" ? rawInput.trim() : "";
+      const match = /^(\S+)$/.exec(text);
+      if (!match) {
+        throw new TypeError("需要 <工单 id>。");
+      }
+      return { id: match[1] };
+    }
+
+    /** Build the argument text sent after `/sam-rework` by the dock. */
+    function formatReworkInput(request) {
+      if (!request || typeof request !== "object") throw new TypeError("缺少返工参数。");
+      const id = typeof request.id === "string" ? request.id.trim() : "";
+      if (!id || /\s/.test(id)) throw new TypeError("工单 id 不能为空，也不能含空白。");
+      return parseReworkInput(id).id;
+    }
+
+    /** Field-level validation for a rework payload, mirroring the dock's inline checks. */
+    function validateReworkPayload(request) {
+      if (!request || typeof request !== "object") throw new TypeError("缺少返工参数。");
+      const id = typeof request.id === "string" ? request.id.trim() : "";
+      if (!id || /\s/.test(id)) throw new TypeError("工单 id 不能为空，也不能含空白。");
+      return request;
+    }
+    // === END command-contract ===
+
+    const PROJECTION_KEY = "samWorkitems";
+
+    const BUCKETS = ["review", "rejected", "blocked", "failed", "cancelled", "working", "legacy", "accepted"];
+    const ARTIFACT_ERROR_KEYS = [
+      "artifact.error.noCwd",
+      "artifact.error.noSession",
+      "artifact.error.invalidPath",
+      "artifact.error.invalidUrl",
+      "artifact.error.unsupported",
+      "artifact.error.openFailed",
+    ];
+    const VERIFICATION_STATES = [
+      "unverified",
+      "legacy-unverified",
+      "accepted",
+      "rejected",
+    ];
+
+
+    // -----------------------------------------------------------------------
+    // Pure projections shared by the dock and dependency-free tests.
+    // -----------------------------------------------------------------------
+
+    function workitemBucket(item) {
+      if (!item || typeof item !== "object") return "working";
+      const verification = item.verification && typeof item.verification === "object"
+        ? item.verification
+        : null;
+      const state = verification ? verification.state : undefined;
+
+      if (item.status === "cancelled") return "cancelled";
+      if (state === "legacy-unverified") return "legacy";
+      if (item.status === "blocked") return "blocked";
+      if (item.status === "failed") return "failed";
+      if (item.status === "open" || item.status === "assigned" || item.status === "working") {
+        return "working";
+      }
+      if (item.status === "done" || item.status === undefined || item.status === null) {
+        if (state === "accepted") return "accepted";
+        if (state === "rejected") return "rejected";
+        if (state === "legacy-unverified") return "legacy";
+        if (!verification || state === undefined || state === null || state === "") {
+          const acceptance = item.acceptance && typeof item.acceptance === "object"
+            ? item.acceptance
+            : null;
+          if (acceptance && acceptance.verdict === "accepted") return "accepted";
+          if (acceptance && acceptance.verdict === "rejected") return "rejected";
+        }
+        return "review";
+      }
+      // Unknown statuses remain visible as in-progress records instead of disappearing.
+      if (state === "accepted") return "accepted";
+      if (state === "rejected") return "rejected";
+      return "working";
+    }
+
+    function timestampKey(value) {
+      return Date.parse(value || "") || 0;
+    }
+
+    function sortedWorkitems(state) {
+      if (!state || !Array.isArray(state.items)) return [];
+      // Decorate-sort-undecorate (S-16): parse each timestamp once — O(n) —
+      // instead of re-parsing it inside every comparator call (O(n log n)).
+      return state.items
+        .map((item) => ({
+          item,
+          at: timestampKey(item && item.updatedAt),
+          id: String(item && item.id ? item.id : ""),
+        }))
+        .sort((left, right) => {
+          if (right.at !== left.at) return right.at - left.at;
+          return right.id.localeCompare(left.id);
+        })
+        .map((entry) => entry.item);
+    }
+
+    function dockSummary(state, t) {
+      const translate = asTranslator(t);
+      const items = state && Array.isArray(state.items) ? state.items : [];
+      let review = 0;
+      let accepted = 0;
+      items.forEach((item) => {
+        const bucket = workitemBucket(item);
+        if (bucket === "review") review += 1;
+        else if (bucket === "accepted") accepted += 1;
+      });
+      const parts = [];
+      if (review > 0) parts.push(translate("count.review", { count: String(review) }));
+      if (accepted > 0) parts.push(translate("count.accepted", { count: String(accepted) }));
+      if (parts.length > 0) return parts.join(" · ");
+      return translate("panel.count", { count: String(items.length) });
+    }
+
+    function effectiveItems(items, localDecisions, localEnds) {
+      if (!Array.isArray(items)) return [];
+      const hasDecisions = Boolean(localDecisions && typeof localDecisions === "object");
+      const hasEnds = Boolean(localEnds && typeof localEnds === "object");
+      if (!hasDecisions && !hasEnds) return items.slice();
+      return items.map((item) => {
+        let next = item;
+        const decision = hasDecisions && item && item.id !== undefined ? localDecisions[item.id] : null;
+        if (decision && decision.revision === item.revision) {
+          const verification = item.verification && typeof item.verification === "object"
+            ? item.verification
+            : {};
+          next = {
+            ...item,
+            acceptance: decision.acceptance,
+            verification: { ...verification, state: decision.verdict },
+          };
+        }
+        const ended = hasEnds && item && item.id !== undefined ? localEnds[item.id] : null;
+        if (ended && ended.revision === item.revision) {
+          next = {
+            ...next,
+            status: "cancelled",
+            reason: ended.reason,
+            result: null,
+            acceptance: null,
+          };
+        }
+        return next;
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // File address and artifact opening helpers.
+    // -----------------------------------------------------------------------
+
+    function encodeAddressSegment(value) {
+      return encodeURIComponent(String(value)).replace(/%3A/gi, ":");
+    }
+
+    function isAbsoluteFilePath(value) {
+      return value.startsWith("/") || /^[A-Za-z]:\//.test(value);
+    }
+
+    function normalizeJoinedPath(value) {
+      const leading = value.startsWith("/") ? "/" : "";
+      const output = [];
+      value.split("/").forEach((part) => {
+        if (part === "" || part === ".") return;
+        if (part === "..") {
+          if (output.length > 0 && output[output.length - 1] !== "..") output.pop();
+          else if (!leading) output.push("..");
+          return;
+        }
+        output.push(part);
+      });
+      return leading + output.join("/");
+    }
+
+    function joinWorkspacePath(cwd, relativePath) {
+      const baseRaw = String(cwd === undefined || cwd === null ? "" : cwd).replace(/\\/g, "/");
+      const relativeRaw = String(relativePath === undefined || relativePath === null ? "" : relativePath).replace(/\\/g, "/");
+      if (isAbsoluteFilePath(relativeRaw)) return normalizeJoinedPath(relativeRaw);
+      const base = baseRaw.replace(/\/+$/, "");
+      const rel = relativeRaw.replace(/^\.\//, "");
+      if (relativeRaw.startsWith("./")) {
+        const rest = relativeRaw.slice(2);
+        return normalizeJoinedPath(base + "/" + rest);
+      }
+      if (base === "") return normalizeJoinedPath(rel);
+      return normalizeJoinedPath(base + "/" + rel);
+    }
+
+    function fileAddressFor(sessionId, cwd, relativePath) {
+      const merged = joinWorkspacePath(cwd, relativePath);
+      const encodedPath = merged.split("/").map(encodeAddressSegment).join("/");
+      return "dsh-resource://file/session/" + encodeAddressSegment(sessionId) + "/" + encodedPath;
+    }
+
+    function artifactTarget(item, artifact, sessionId) {
+      if (!artifact || typeof artifact !== "object") {
+        return { ok: false, errorKey: "artifact.error.unsupported" };
+      }
+      if (artifact.kind === "file") {
+        const path = typeof artifact.path === "string" ? artifact.path.trim() : "";
+        if (!path) return { ok: false, errorKey: "artifact.error.invalidPath" };
+        const cwd = item && typeof item.cwd === "string" ? item.cwd : "";
+        if (!cwd) return { ok: false, errorKey: "artifact.error.noCwd" };
+        const ownerSession = item && typeof item.sessionId === "string" && item.sessionId
+          ? item.sessionId
+          : (typeof sessionId === "string" ? sessionId : "");
+        if (!ownerSession) return { ok: false, errorKey: "artifact.error.noSession" };
+        return { ok: true, kind: "file", target: fileAddressFor(ownerSession, cwd, path) };
+      }
+      if (artifact.kind === "url") {
+        const raw = typeof artifact.url === "string" ? artifact.url.trim() : "";
+        try {
+          const parsed = new URL(raw);
+          if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+            return { ok: false, errorKey: "artifact.error.invalidUrl" };
+          }
+          return { ok: true, kind: "url", target: raw };
+        } catch (error) {
+          return { ok: false, errorKey: "artifact.error.invalidUrl" };
+        }
+      }
+      return { ok: false, errorKey: "artifact.error.unsupported" };
+    }
+
+    function defaultOpenUrl(url, target) {
+      try {
+        if (typeof window === "undefined" || !window || typeof window.open !== "function") return false;
+        window.open(url, target, "noopener,noreferrer");
+        return true;
+      } catch (error) {
+        return false;
+      }
+    }
+
+    function createArtifactOpener(options) {
+      const config = options && typeof options === "object" ? options : {};
+      const getSidebarRight = typeof config.getSidebarRight === "function" ? config.getSidebarRight : () => null;
+      const canOpenUrlInSidebar = typeof config.canOpenUrlInSidebar === "function"
+        ? config.canOpenUrlInSidebar
+        : () => true;
+      const openUrl = typeof config.openUrl === "function" ? config.openUrl : defaultOpenUrl;
+      const sessionId = typeof config.sessionId === "string" ? config.sessionId : "";
+
+      return async function openArtifact(item, artifact) {
+        const target = artifactTarget(item, artifact, sessionId);
+        if (!target.ok) return { ok: false, errorKey: target.errorKey };
+        if (target.kind === "url") {
+          // URL artifacts follow file artifacts into the right sidebar's Browser tab.
+          // If that tab is unavailable (or the host refuses it), keep a
+          // window-open fallback so a valid http(s) link is never a dead end.
+          let sidebar = null;
+          try {
+            sidebar = getSidebarRight();
+          } catch (error) {
+            sidebar = null;
+          }
+          let sidebarAvailable = false;
+          try {
+            sidebarAvailable = Boolean(canOpenUrlInSidebar());
+          } catch (error) {
+            sidebarAvailable = false;
+          }
+          if (sidebar && typeof sidebar.openTab === "function" && sidebarAvailable) {
+            try {
+              await sidebar.openTab("browser", { params: { url: target.target } });
+              return { ok: true, kind: "url", target: target.target };
+            } catch (error) {
+              // fall through to the host window fallback
+            }
+          }
+          let opened;
+          try {
+            opened = await openUrl(target.target, "_blank");
+          } catch (error) {
+            return { ok: false, errorKey: "artifact.error.openFailed" };
+          }
+          if (opened === false || opened === null || opened === undefined) {
+            return { ok: false, errorKey: "artifact.error.openFailed" };
+          }
+          return { ok: true, kind: "url", target: target.target };
+        }
+        if (target.kind === "file") {
+          let sidebar;
+          try {
+            sidebar = getSidebarRight();
+          } catch (error) {
+            return { ok: false, errorKey: "artifact.error.openFailed" };
+          }
+          if (!sidebar || typeof sidebar.openResource !== "function") {
+            return { ok: false, errorKey: "artifact.error.openFailed" };
+          }
+          try {
+            await sidebar.openResource(target.target);
+          } catch (error) {
+            return { ok: false, errorKey: "artifact.error.openFailed" };
+          }
+          return { ok: true, kind: "file", target: target.target };
+        }
+        return { ok: false, errorKey: "artifact.error.unsupported" };
+      };
+    }
+
+    // -----------------------------------------------------------------------
+    // Acceptance command bridge. The host command parser remains the authority
+    // for the line grammar; this only preserves the bounded review payload.
+    // -----------------------------------------------------------------------
+
+    function createAcceptanceSubmitter(execute, sessionId) {
+      if (typeof execute !== "function") throw new TypeError("createAcceptanceSubmitter requires execute(sessionId, line, attachments)");
+      if (typeof sessionId !== "string" || sessionId === "") throw new TypeError("createAcceptanceSubmitter requires a session id");
+
+      const failureText = (failure) => {
+        if (typeof failure === "string" && failure) return failure;
+        if (failure && typeof failure === "object") {
+          if (typeof failure.message === "string" && failure.message) return failure.message;
+          if (typeof failure.code === "string" && failure.code) return failure.code;
+        }
+        return "";
+      };
+
+      return async function submitAcceptance(review) {
+        let line;
+        try {
+          // S-12b: the command name, field validation and serialization all
+          // come from the shared contract (inlined above), not from a local
+          // copy — the line stays byte-identical to the host parser's format.
+          validateAcceptancePayload(review);
+          line = "/" + ACCEPTANCE_COMMAND + " " + formatAcceptanceInput(review);
+        } catch (error) {
+          return { ok: false, error: error && error.message ? String(error.message) : String(error) };
+        }
+
+        let response;
+        try {
+          response = await execute(sessionId, line, []);
+        } catch (error) {
+          return { ok: false, error: error && error.message ? String(error.message) : String(error) };
+        }
+        if (!response || typeof response !== "object") {
+          return { ok: false, error: "The host returned no command response." };
+        }
+        if (response.ok !== true) {
+          return { ok: false, error: failureText(response.error) || "The host command failed." };
+        }
+        const envelope = response.value;
+        if (!envelope || typeof envelope !== "object" || !envelope.result || typeof envelope.result !== "object") {
+          return { ok: false, error: "The host returned no command result." };
+        }
+        const text = typeof envelope.result.text === "string" ? envelope.result.text : "";
+        if (envelope.result.kind !== "success") {
+          return { ok: false, error: text || "The host rejected the acceptance." };
+        }
+        const commandId = typeof envelope.commandId === "string" ? envelope.commandId : "";
+        if (!commandId) return { ok: false, error: "The host returned no commandId." };
+        return { ok: true, commandId, text };
+      };
+    }
+
+    // Manual end uses the same host command seam, with no revision: a person
+    // must be able to stop a working item even when its revision moved on.
+    function createEndSubmitter(execute, sessionId) {
+      if (typeof execute !== "function") throw new TypeError("createEndSubmitter requires execute(sessionId, line, attachments)");
+      if (typeof sessionId !== "string" || sessionId === "") throw new TypeError("createEndSubmitter requires a session id");
+
+      const failureText = (failure) => {
+        if (typeof failure === "string" && failure) return failure;
+        if (failure && typeof failure === "object") {
+          if (typeof failure.message === "string" && failure.message) return failure.message;
+          if (typeof failure.code === "string" && failure.code) return failure.code;
+        }
+        return "";
+      };
+
+      return async function submitEnd(request) {
+        let line;
+        try {
+          // S-12b: the shared contract drives the end command too.
+          validateEndPayload(request);
+          line = "/" + END_COMMAND + " " + formatEndInput(request);
+        } catch (error) {
+          return { ok: false, error: error && error.message ? String(error.message) : String(error) };
+        }
+
+        let response;
+        try {
+          response = await execute(sessionId, line, []);
+        } catch (error) {
+          return { ok: false, error: error && error.message ? String(error.message) : String(error) };
+        }
+        if (!response || typeof response !== "object") {
+          return { ok: false, error: "The host returned no command response." };
+        }
+        if (response.ok !== true) {
+          return { ok: false, error: failureText(response.error) || "The host command failed." };
+        }
+        const envelope = response.value;
+        if (!envelope || typeof envelope !== "object" || !envelope.result || typeof envelope.result !== "object") {
+          return { ok: false, error: "The host returned no command result." };
+        }
+        const text = typeof envelope.result.text === "string" ? envelope.result.text : "";
+        if (envelope.result.kind !== "success") {
+          return { ok: false, error: text || "The host rejected the end request." };
+        }
+        const commandId = typeof envelope.commandId === "string" ? envelope.commandId : "";
+        if (!commandId) return { ok: false, error: "The host returned no commandId." };
+        return { ok: true, commandId, text };
+      };
+    }
+
+    // Rework is a separate explicit trigger from acceptance: it creates a
+    // linked work item and wakes the current session. The note is not sent from
+    // here; the host reads the recorded acceptance note so the client cannot
+    // drift from the ledger.
+    function createReworkSubmitter(execute, sessionId) {
+      if (typeof execute !== "function") throw new TypeError("createReworkSubmitter requires execute(sessionId, line, attachments)");
+      if (typeof sessionId !== "string" || sessionId === "") throw new TypeError("createReworkSubmitter requires a session id");
+
+      const failureText = (failure) => {
+        if (typeof failure === "string" && failure) return failure;
+        if (failure && typeof failure === "object") {
+          if (typeof failure.message === "string" && failure.message) return failure.message;
+          if (typeof failure.code === "string" && failure.code) return failure.code;
+        }
+        return "";
+      };
+
+      return async function submitRework(request) {
+        let line;
+        try {
+          validateReworkPayload(request);
+          line = "/" + REWORK_COMMAND + " " + formatReworkInput(request);
+        } catch (error) {
+          return { ok: false, error: error && error.message ? String(error.message) : String(error) };
+        }
+
+        let response;
+        try {
+          response = await execute(sessionId, line, []);
+        } catch (error) {
+          return { ok: false, error: error && error.message ? String(error.message) : String(error) };
+        }
+        if (!response || typeof response !== "object") {
+          return { ok: false, error: "The host returned no command response." };
+        }
+        if (response.ok !== true) {
+          return { ok: false, error: failureText(response.error) || "The host command failed." };
+        }
+        const envelope = response.value;
+        if (!envelope || typeof envelope !== "object" || !envelope.result || typeof envelope.result !== "object") {
+          return { ok: false, error: "The host returned no command result." };
+        }
+        const text = typeof envelope.result.text === "string" ? envelope.result.text : "";
+        if (envelope.result.kind !== "success") {
+          return { ok: false, error: text || "The host rejected the rework request." };
+        }
+        const commandId = typeof envelope.commandId === "string" ? envelope.commandId : "";
+        if (!commandId) return { ok: false, error: "The host returned no commandId." };
+        return { ok: true, commandId, text };
+      };
+    }
+
+    // -----------------------------------------------------------------------
+    // Rendering helpers.
+    // -----------------------------------------------------------------------
+
+    function safeDomId(value) {
+      return String(value === undefined || value === null ? "" : value).replace(/[^A-Za-z0-9_-]/g, "-");
+    }
+
+    function artifactName(artifact) {
+      if (!artifact || typeof artifact !== "object") return "artifact";
+      if (artifact.kind === "file") {
+        const path = typeof artifact.path === "string" ? artifact.path : "";
+        const segments = path.split(/[\\/]/).filter((part) => part !== "");
+        return segments.length > 0 ? segments[segments.length - 1] : (path || "file");
+      }
+      if (artifact.kind === "url") {
+        return typeof artifact.url === "string" ? artifact.url.trim().replace(/^https?:\/\//i, "") : "url";
+      }
+      if (artifact.kind === "command") {
+        return typeof artifact.command === "string" && artifact.command ? artifact.command : "command";
+      }
+      if (artifact.kind === "commit") {
+        return typeof artifact.ref === "string" && artifact.ref ? artifact.ref : (artifact.sha || "commit");
+      }
+      return String(artifact.name || artifact.kind || "artifact");
+    }
+
+    function artifactMeta(artifact) {
+      if (!artifact || typeof artifact !== "object") return "artifact";
+      if (artifact.kind === "file") return "file" + (artifact.path ? " · " + String(artifact.path) : "");
+      if (artifact.kind === "url") return "url" + (artifact.url ? " · " + String(artifact.url) : "");
+      if (artifact.kind === "command") return "command";
+      if (artifact.kind === "commit") return "commit";
+      return String(artifact.kind || "artifact");
+    }
+
+    function artifactIcon(artifact) {
+      if (!artifact || typeof artifact !== "object") return "DOC";
+      if (artifact.kind === "url") return "URL";
+      if (artifact.kind === "command") return "CMD";
+      if (artifact.kind === "commit") return "SHA";
+      if (artifact.kind === "file") {
+        const name = artifactName(artifact);
+        const dot = name.lastIndexOf(".");
+        if (dot > 0 && dot < name.length - 1) return name.slice(dot + 1).toUpperCase().slice(0, 4);
+        return "FILE";
+      }
+      return "DOC";
+    }
+
+    function sectionLabel(number, text) {
+      return h("p", { className: "section-label" },
+        h("span", { className: "number" }, String(number).padStart(2, "0")),
+        h("span", null, text));
+    }
+
+    function statusMark(bucket) {
+      const stroke = { stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round", strokeLinejoin: "round" };
+      const circle = (extra) => h("circle", { key: "c", cx: 10, cy: 10, r: 7.25, ...stroke, ...(extra || {}) });
+      let shapes;
+      if (bucket === "accepted") {
+        shapes = [circle(), h("path", { key: "p", d: "M6.3 10.2l2.4 2.4 5-5.1", ...stroke })];
+      } else if (bucket === "rejected" || bucket === "failed") {
+        shapes = [circle(), h("path", { key: "p", d: "M7.1 7.1l5.8 5.8M12.9 7.1l-5.8 5.8", ...stroke })];
+      } else if (bucket === "blocked") {
+        shapes = [circle(), h("path", { key: "p", d: "M6.8 10h6.4", ...stroke })];
+      } else if (bucket === "cancelled") {
+        shapes = [circle(), h("path", { key: "p", d: "M6.8 10h6.4", ...stroke })];
+      } else if (bucket === "legacy") {
+        shapes = [circle({ strokeDasharray: "2.2 2.2" }), h("path", { key: "p", d: "M7.2 10h5.6", ...stroke })];
+      } else if (bucket === "working") {
+        shapes = [h("path", { key: "p", d: "M10 4.2a5.8 5.8 0 1 1-5.4 3.7", ...stroke }), h("path", { key: "q", d: "M4.4 5.2v2.9h2.9", ...stroke })];
+      } else {
+        shapes = [circle(), h("path", { key: "p", d: "M10 6.1v4.2l2.8 1.7", ...stroke })];
+      }
+      return h("span", { className: "status-mark", "aria-hidden": "true" },
+        h("svg", { viewBox: "0 0 20 20", width: 19, height: 19, fill: "none", focusable: "false" }, shapes));
+    }
+
+    function samIcon() {
+      const stroke = { stroke: "currentColor", strokeWidth: 1.2, strokeLinecap: "round", strokeLinejoin: "round" };
+      return h("svg", { className: "sam-icon", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", focusable: "false" },
+        h("path", { d: "M2.8 3.2h6.3a1.8 1.8 0 0 1 1.8 1.8v6.3H4.6a1.8 1.8 0 0 1-1.8-1.8V3.2Z", ...stroke }),
+        h("path", { d: "M5.1 5.7h3.6M5.1 7.5h2.4", ...stroke }),
+        h("path", { d: "M10.9 5.2h1.2a1.5 1.5 0 0 1 1.5 1.5v6.1H6.9", ...stroke }));
+    }
+
+    function rowStatusLabel(bucket, t) {
+      return t("row." + bucket);
+    }
+
+    function artifactFeedbackKey(item, index) {
+      const id = item && item.id !== undefined && item.id !== null ? String(item.id) : "";
+      const revision = item && item.revision !== undefined && item.revision !== null ? String(item.revision) : "";
+      return id + "\u0000" + revision + "\u0000" + String(index);
+    }
+
+    function renderArtifactRow(artifact, index, item, view) {
+      const t = view.t;
+      const kind = artifact && artifact.kind;
+      const openable = kind === "file" || kind === "url";
+      const icon = h("span", { className: "file-icon", "aria-hidden": "true" }, artifactIcon(artifact));
+      const copy = h("span", { className: "artifact-copy" },
+        h("span", { className: "artifact-name" }, artifactName(artifact)),
+        h("span", { className: "artifact-meta" }, artifactMeta(artifact)));
+      if (!openable) {
+        return h("div", { className: "artifact artifact-static", key: "static-" + index }, icon, copy);
+      }
+      const action = kind === "url" ? t("artifact.open") : t("artifact.preview");
+      const status = view.artifactStatusFor ? view.artifactStatusFor(item, index) : null;
+      const opening = Boolean(status && status.state === "opening");
+      const opened = Boolean(status && status.state === "opened");
+      const error = status && status.state === "error" ? String(status.text || "") : "";
+      const badge = opened
+        ? h("span", {
+          className: "artifact-badge",
+          role: "status",
+          "data-sam-artifact-badge": "opened",
+        },
+        h("span", { className: "artifact-badge-mark", "aria-hidden": "true" }, "✓"),
+        t("artifact.opened"))
+        : null;
+      return h("div", {
+        key: "open-" + index,
+        className: "artifact-entry",
+        "data-sam-artifact-row": String(index),
+        "data-sam-artifact-state": status && status.state ? status.state : "idle",
+      },
+      h("button", {
+        type: "button",
+        className: "artifact",
+        "data-sam-artifact": kind,
+        disabled: !view.canOpenArtifacts || opening,
+        "aria-busy": opening ? "true" : undefined,
+        onClick: () => view.openArtifact(item, artifact, index),
+      }, icon, copy, h("span", { className: "artifact-actions" }, badge, h("span", { className: "artifact-open" }, action))),
+      error
+        ? h("p", { className: "artifact-feedback", role: "alert", "data-sam-artifact-feedback": "" }, error)
+        : null);
+    }
+
+    function renderSelfReport(item, view, startNumber) {
+      const t = view.t;
+      const result = item && item.result && typeof item.result === "object" ? item.result : null;
+      const sections = [];
+      let number = Number.isInteger(startNumber) && startNumber > 0 ? startNumber : 1;
+
+      sections.push(h("div", { className: "detail-section", key: "self-summary" },
+        sectionLabel(number++, t("detail.selfLabel")),
+        result && result.summary
+          ? h("p", { className: "summary-copy" }, String(result.summary))
+          : h("p", { className: "empty" }, t("self.empty"))));
+
+      if (result) {
+        const artifacts = Array.isArray(result.artifacts) ? result.artifacts : [];
+        if (artifacts.length > 0) {
+          sections.push(h("div", { className: "detail-section", key: "self-artifacts" },
+            sectionLabel(number++, t("self.artifacts")),
+            h("div", { className: "artifacts" }, artifacts.map((artifact, index) => renderArtifactRow(artifact, index, item, view)))));
+        }
+
+        const checks = Array.isArray(result.checks) ? result.checks : [];
+        if (checks.length > 0) {
+          sections.push(h("div", { className: "detail-section", key: "self-checks" },
+            sectionLabel(number++, t("self.checks")),
+            h("ul", { className: "checks" }, checks.map((check, index) => {
+              const failed = Boolean(check && check.exitCode !== undefined && check.exitCode !== null && Number(check.exitCode) !== 0);
+              const command = check && check.command !== undefined && check.command !== null ? String(check.command) : "";
+              const evidence = check && check.evidence ? " · " + String(check.evidence) : "";
+              const exit = check && check.exitCode !== undefined && check.exitCode !== null
+                ? " (" + t("self.exit", { code: String(check.exitCode) }) + ")"
+                : "";
+              return h("li", { key: "check-" + index, className: failed ? "is-fail" : undefined }, command + evidence + exit);
+            }))));
+        }
+
+        const limitations = Array.isArray(result.limitations) ? result.limitations : [];
+        if (limitations.length > 0) {
+          sections.push(h("div", { className: "detail-section", key: "self-limitations" },
+            sectionLabel(number++, t("self.limitations")),
+            h("ul", { className: "limitations" }, limitations.map((limitation, index) => (
+              h("li", { className: "limitation", key: "limit-" + index }, String(limitation))
+            )))));
+        }
+
+        const references = Array.isArray(result.references) ? result.references : [];
+        if (references.length > 0) {
+          sections.push(h("div", { className: "detail-section", key: "self-references" },
+            sectionLabel(number++, t("self.references")),
+            h("ul", { className: "references" }, references.map((reference, index) => (
+              h("li", { key: "ref-" + index }, String(reference))
+            )))));
+        }
+      }
+
+      return sections;
+    }
+
+    function renderProgressSection(item, view, number) {
+      const t = view.t;
+      const entries = item && Array.isArray(item.progress) ? item.progress.slice().reverse() : [];
+      return h("div", { className: "detail-section", key: "progress" },
+        sectionLabel(Number.isInteger(number) && number > 0 ? number : 6, t("progress.label")),
+        entries.length > 0
+          ? h("ol", { className: "timeline" }, entries.map((entry, index) => (
+            h("li", { key: "progress-" + index },
+              h("time", { dateTime: entry && entry.at ? String(entry.at) : undefined }, clockText(entry && entry.at)),
+              h("span", null, entry && entry.note ? String(entry.note) : "—"))
+          )))
+          : h("p", { className: "empty" }, t("progress.empty")));
+    }
+
+    function renderEvidenceSection(item, view, number) {
+      const t = view.t;
+      const bucket = workitemBucket(item);
+      if (bucket !== "review" && bucket !== "rejected" && bucket !== "accepted" && bucket !== "legacy") {
+        return null;
+      }
+      const verification = item && item.verification && typeof item.verification === "object"
+        ? item.verification
+        : null;
+      const evidence = verification && Array.isArray(verification.evidence)
+        ? verification.evidence.filter((row) => row && typeof row === "object")
+        : [];
+      const checked = evidence.length > 0;
+      const rows = evidence.map((row, index) => {
+        const kind = typeof row.kind === "string" && row.kind ? row.kind : t("evidence.noKind");
+        const ref = row.ref || row.path || row.url || row.command || "—";
+        const facts = [];
+        if (row.exists === true) facts.push(t("evidence.exists"));
+        else if (row.exists === false) facts.push(t("evidence.missing"));
+        if (row.hashMatches === true) facts.push(t("evidence.hashMatch"));
+        else if (row.hashMatches === false) facts.push(t("evidence.hashMismatch"));
+        if (row.hashError) facts.push(t("evidence.hashError", { error: String(row.hashError) }));
+        return h("li", { key: "evidence-" + index, className: "evidence-row" },
+          h("span", { className: "evidence-kind" }, kind),
+          h("span", { className: "evidence-ref", title: String(ref) }, String(ref)),
+          facts.length > 0 ? h("span", { className: "evidence-fact" }, facts.join(" · ")) : null);
+      });
+      const badge = checked
+        ? t("evidence.badge.checked", { count: String(evidence.length) })
+        : t("evidence.badge.empty");
+      return h("div", {
+        className: "detail-section evidence-section",
+        key: "evidence",
+        "data-sam-evidence": checked ? "checked" : "empty",
+      },
+      h("div", { className: "section-head" },
+        sectionLabel(Number.isInteger(number) && number > 0 ? number : 1, t("evidence.label")),
+        h("span", {
+          className: "evidence-badge " + (checked ? "is-checked" : "is-empty"),
+          "data-sam-evidence-badge": "",
+        }, badge)),
+      checked
+        ? h("ul", { className: "evidence-list", "data-sam-evidence-list": "" }, rows)
+        : h("p", { className: "empty" }, bucket === "legacy" ? t("evidence.legacyMissing") : t("evidence.missingSnapshot")),
+      checked ? h("p", { className: "evidence-note", "data-sam-evidence-note": "" }, t("evidence.note")) : null,
+      verification && verification.checkedAt
+        ? h("p", { className: "evidence-meta" }, t("evidence.checkedAt", { time: timeText(verification.checkedAt) }))
+        : null);
+    }
+
+    function renderMainSections(item, view) {
+      const report = renderSelfReport(item, view, 1);
+      const progress = renderProgressSection(item, view, report.length + 1);
+      const evidence = renderEvidenceSection(item, view, report.length + 2);
+      return evidence ? report.concat([progress, evidence]) : report.concat([progress]);
+    }
+
+    function verificationText(item, t) {
+      const state = item && item.verification && typeof item.verification === "object"
+        ? item.verification.state
+        : undefined;
+      if (state === undefined || state === null || state === "") return t("verification.unverified");
+      if (VERIFICATION_STATES.indexOf(state) !== -1) return t("verification." + state);
+      return String(state);
+    }
+
+    function acceptanceAuditText(acceptance, t) {
+      if (!acceptance || typeof acceptance !== "object") return t("accept.none");
+      const verdict = acceptance.verdict === "accepted"
+        ? t("accept.verdict.accepted")
+        : acceptance.verdict === "rejected"
+          ? t("accept.verdict.rejected")
+          : String(acceptance.verdict || "—");
+      const pieces = [verdict];
+      if (Number.isInteger(acceptance.basedOnRevision)) {
+        pieces.push(t("accept.basedOn", { revision: String(acceptance.basedOnRevision) }));
+      }
+      if (acceptance.byType || acceptance.by) {
+        const rawType = typeof acceptance.byType === "string" ? acceptance.byType : "";
+        const byType = rawType === "user" || rawType === "host" ? t("accept.byType." + rawType) : (rawType || "—");
+        pieces.push(t("accept.by", {
+          byType,
+          by: acceptance.by ? String(acceptance.by) : "—",
+          at: timeText(acceptance.at),
+        }));
+      }
+      pieces.push(acceptance.note ? t("accept.note", { note: String(acceptance.note) }) : t("accept.noteEmpty"));
+      return pieces.join(" · ");
+    }
+
+    function renderAudit(item, view) {
+      const t = view.t;
+      const state = view.state || {};
+      const acceptance = item && item.acceptance && typeof item.acceptance === "object"
+        ? item.acceptance
+        : null;
+      const revision = item && item.revision !== undefined && item.revision !== null
+        ? "r" + String(item.revision)
+        : "—";
+      const session = item && (item.sessionId || state.ownerSessionId)
+        ? String(item.sessionId || state.ownerSessionId)
+        : "—";
+      const rows = [
+        [t("audit.revision"), revision],
+        [t("audit.session"), session],
+        [t("audit.updated"), timeText(item && item.updatedAt)],
+        [t("audit.verification"), verificationText(item, t)],
+        [t("audit.acceptance"), acceptanceAuditText(acceptance, t)],
+        [t("audit.command"), acceptance && acceptance.commandId ? String(acceptance.commandId) : "—"],
+      ];
+      const body = [];
+      rows.forEach((row, index) => {
+        body.push(h(React.Fragment, { key: "audit-" + index },
+          h("dt", null, row[0]),
+          h("dd", null, row[1])));
+      });
+      return h("details", { className: "audit" },
+        h("summary", null, t("audit.toggle")),
+        h("dl", { className: "audit-body" }, body));
+    }
+
+    function renderDecisionResult(acceptance, t) {
+      const accepted = acceptance && acceptance.verdict === "accepted";
+      const verdict = accepted ? t("accept.verdict.accepted") : t("accept.verdict.rejected");
+      const note = acceptance && acceptance.note ? t("accept.note", { note: String(acceptance.note) }) : t("accept.noteEmpty");
+      const pieces = [];
+      if (acceptance && (acceptance.byType || acceptance.by)) {
+        const rawType = acceptance.byType === "user" || acceptance.byType === "host"
+          ? t("accept.byType." + acceptance.byType)
+          : String(acceptance.byType || "—");
+        pieces.push(t("accept.by", {
+          byType: rawType,
+          by: acceptance.by ? String(acceptance.by) : "—",
+          at: timeText(acceptance.at),
+        }));
+      }
+      if (acceptance && Number.isInteger(acceptance.basedOnRevision)) {
+        pieces.push(t("accept.basedOn", { revision: String(acceptance.basedOnRevision) }));
+      }
+      return h("div", { className: "decision-result " + (accepted ? "accepted" : "rejected") },
+        h("span", { className: "result-mark", "aria-hidden": "true" }, accepted ? "✓" : "↩"),
+        h("div", null,
+          h("strong", null, verdict),
+          h("p", null, note),
+          pieces.length > 0 ? h("p", null, pieces.join(" · ")) : null));
+    }
+
+    function renderReviewForm(item, view) {
+      const t = view.t;
+      const busy = view.busyId === item.id;
+      const unavailable = busy || !view.canSubmit;
+      const raw = view.drafts[item.id] === undefined || view.drafts[item.id] === null
+        ? ""
+        : String(view.drafts[item.id]);
+      const trimmed = raw.trim();
+      const noteOpen = view.noteOpenId === item.id || trimmed.length > 0;
+      const id = "sam-review-note-" + safeDomId(item.id);
+      return h("form", {
+        className: "review-form samx-review-form" + (busy ? " is-busy" : "") + (noteOpen ? " is-note-open" : ""),
+        "data-sam-review-form": item.id,
+        "data-note-open": noteOpen ? "true" : "false",
+        onSubmit: (event) => {
+          if (event && typeof event.preventDefault === "function") event.preventDefault();
+        },
+      },
+      h("div", { className: "samx-review-context" },
+        h("p", { className: "samx-eyebrow" }, t("review.eyebrow")),
+        h("div", { className: "samx-review-context-line" },
+          noteOpen ? h("label", { htmlFor: id }, t("accept.noteLabel")) : null,
+          h("button", {
+            type: "button",
+            className: "samx-note-toggle",
+            "data-sam-note-toggle": item.id,
+            "aria-expanded": noteOpen ? "true" : "false",
+            "aria-controls": id,
+            onClick: () => view.setNoteOpenId(noteOpen ? null : item.id),
+          }, noteOpen ? t("accept.noteHide") : t("accept.noteToggle")))),
+      h("textarea", {
+        id,
+        rows: 2,
+        value: trimmed,
+        placeholder: t("accept.notePlaceholder"),
+        disabled: unavailable,
+        "data-sam-review-note": item.id,
+        onChange: (event) => view.setDraft(item.id, event && event.target ? event.target.value : ""),
+      }, trimmed),
+      h("div", { className: "form-actions" },
+        h("button", {
+          type: "button",
+          className: "btn-reject",
+          "data-sam-review-verdict": "rejected",
+          disabled: unavailable,
+          onClick: () => view.submitReview(item, "rejected"),
+        }, busy ? t("review.submitting") : t("review.reject")),
+        h("button", {
+          type: "button",
+          className: "btn-accept",
+          "data-sam-review-verdict": "accepted",
+          disabled: unavailable,
+          onClick: () => view.submitReview(item, "accepted"),
+        }, busy ? t("review.submitting") : t("review.accept"))),
+      h("p", { className: "samx-review-meta" },
+        h("span", { className: "review-bound" }, t("accept.boundTo", { revision: String(item.revision) })),
+        h("span", { className: "form-hint" }, t("accept.help"))));
+    }
+
     // -----------------------------------------------------------------------
     // Main dock component. React.useState is called unconditionally at the top
     // so the dependency-free hooks runtime and the real host both agree.
@@ -2682,6 +2880,12 @@ window.__ModuleLoader__.load({
     // checks); archived rows lead with the verdict note or why they are read-only.
     function inboxRowMeta(item, bucket, t) {
       const pieces = [String(item.id)];
+      if (item && item.reworkOf && item.reworkOf.id) {
+        pieces.push(t("inbox.reworkFrom", { id: String(item.reworkOf.id) }));
+      }
+      if (item && Array.isArray(item.reworkIds) && item.reworkIds.length > 0) {
+        pieces.push(t("inbox.reworkCount", { count: String(item.reworkIds.length) }));
+      }
       const result = item && item.result && typeof item.result === "object" ? item.result : null;
       const acceptance = item && item.acceptance && typeof item.acceptance === "object" ? item.acceptance : null;
       const artifacts = result && Array.isArray(result.artifacts) ? result.artifacts.length : 0;
@@ -2727,6 +2931,7 @@ window.__ModuleLoader__.load({
       const useProjection = input.useProjection;
       const submitAcceptance = input.submitAcceptance;
       const submitEnd = input.submitEnd;
+      const submitRework = input.submitRework;
       const openArtifact = input.openArtifact;
 
       const [filter, setFilter] = React.useState("active");
@@ -2736,6 +2941,7 @@ window.__ModuleLoader__.load({
       const [ended, setEnded] = React.useState({});
       const [drafts, setDrafts] = React.useState({});
       const [busyId, setBusyId] = React.useState(null);
+      const [reworkIssuedFor, setReworkIssuedFor] = React.useState(null);
       const [feedback, setFeedback] = React.useState(null);
       // Artifact open feedback lives next to the clicked artifact row: the
       // panel-level feedback strip is reserved for acceptance/end actions.
@@ -2821,6 +3027,7 @@ window.__ModuleLoader__.load({
       const counts = { active: buckets.active.length, accepted: buckets.accepted.length, legacy: buckets.legacy.length };
       const canSubmit = typeof submitAcceptance === "function";
       const canEnd = typeof submitEnd === "function";
+      const canRework = typeof submitRework === "function";
       const canOpenArtifacts = typeof openArtifact === "function";
       const tabKeys = ["active", "accepted", "legacy"];
       const detailKeys = ["summary", "evidence", "records"];
@@ -2876,6 +3083,7 @@ window.__ModuleLoader__.load({
         setFeedback(null);
         setArtifactStatuses({});
         setNoteOpenId(null);
+        setReworkIssuedFor(null);
         setOpenId(id);
         setDetailTab("summary");
         scrollMemory.detailTop = 0;
@@ -2905,6 +3113,7 @@ window.__ModuleLoader__.load({
         setFeedback(null);
         setArtifactStatuses({});
         setNoteOpenId(null);
+        setReworkIssuedFor(null);
         setOpenId(null);
         setDetailTab("summary");
         scrollMemory.detailTop = 0;
@@ -3136,6 +3345,47 @@ window.__ModuleLoader__.load({
         return result;
       }
 
+      async function reworkWorkitem(item) {
+        if (!canRework) {
+          setFeedback({ ok: false, text: t("rework.noHost") });
+          return { ok: false, error: "No host rework seam is available." };
+        }
+        const note = item && item.acceptance && typeof item.acceptance.note === "string"
+          ? item.acceptance.note.trim()
+          : "";
+        if (!note) {
+          setFeedback({ ok: false, text: t("rework.needNote") });
+          return { ok: false, error: "No review comment is available for rework." };
+        }
+        setBusyId(item.id);
+        setFeedback(null);
+        let result;
+        try {
+          result = await submitRework({ id: item.id });
+        } catch (error) {
+          result = { ok: false, error: error && error.message ? String(error.message) : String(error) };
+        }
+        if (result && result.ok === true) {
+          const basis = String(
+            (item.acceptance && (item.acceptance.commandId || item.acceptance.at))
+            || item.revision
+            || ""
+          );
+          setReworkIssuedFor(String(item.id) + "|" + basis);
+          setFeedback({
+            ok: true,
+            text: typeof result.text === "string" && result.text ? result.text : t("rework.recorded"),
+          });
+        } else {
+          let message = t("accept.unknownError");
+          if (result && typeof result.error === "string" && result.error) message = result.error;
+          else if (result && result.errorKey) message = t(result.errorKey);
+          setFeedback({ ok: false, text: t("rework.failed", { error: message }) });
+        }
+        setBusyId(null);
+        return result;
+      }
+
       function handleKeyDown(event) {
         if (!event || event.key !== "Escape") return;
         if (viewMode !== "detail" || collapsed) return;
@@ -3300,6 +3550,28 @@ window.__ModuleLoader__.load({
           "data-sam-acceptance-record": detailBucket === "accepted" ? "accepted" : String(acceptance.verdict || ""),
         }, renderDecisionResult(acceptance, t))
         : null;
+      const reworkOf = openItem.reworkOf && typeof openItem.reworkOf === "object" ? openItem.reworkOf : null;
+      const linkedReworks = openItem
+        ? displayItems.filter((other) => other && other.id !== openItem.id
+          && other.reworkOf && other.reworkOf.id === openItem.id)
+        : [];
+      const sourceItem = reworkOf && reworkOf.id
+        ? (displayItems.find((other) => other && other.id === reworkOf.id) || null)
+        : null;
+      const currentAcceptanceCommandId = acceptance && acceptance.commandId ? String(acceptance.commandId) : "";
+      const currentAcceptanceAt = acceptance && acceptance.at ? String(acceptance.at) : "";
+      const isCurrentRework = (child) => {
+        const link = child && child.reworkOf;
+        if (!link) return false;
+        if (currentAcceptanceCommandId && link.acceptanceCommandId) return String(link.acceptanceCommandId) === currentAcceptanceCommandId;
+        return Boolean(currentAcceptanceAt) && String(link.acceptanceAt || "") === currentAcceptanceAt;
+      };
+      const currentRework = detailBucket === "rejected" ? (linkedReworks.find(isCurrentRework) || null) : null;
+      const reworkNote = acceptance && typeof acceptance.note === "string" ? acceptance.note.trim() : "";
+      const reworkBasisKey = String((acceptance && (acceptance.commandId || acceptance.at)) || openItem.revision || "");
+      const reworkPending = reworkIssuedFor !== null
+        && reworkIssuedFor === String(openItem.id) + "|" + reworkBasisKey
+        && !currentRework;
 
       const detailHeader = h("header", { className: "samx-head samx-head-detail" },
         h("button", { type: "button", className: "samx-back", "data-sam-back": "", onClick: closeDetail },
@@ -3357,6 +3629,7 @@ window.__ModuleLoader__.load({
             h("h2", { className: "samx-detail-title", id: "sam-inbox-detail-title" }, openItem.title ? String(openItem.title) : String(openItem.id)),
             h("p", { className: "samx-detail-meta" }, inboxDetailHelp(openItem, detailBucket, t))),
           recordBanner,
+          renderReworkSection(),
           detailTabs,
           h("div", {
             className: "samx-tabpanel",
@@ -3389,6 +3662,71 @@ window.__ModuleLoader__.load({
                 disabled: !canEnd || Boolean(busyId),
                 onClick: () => endWorkitem(openItem),
               }, busyId === openItem.id ? t("end.ending") : t("end.button")))));
+      }
+
+      function renderReworkSection() {
+        if (!reworkOf && linkedReworks.length === 0 && !(detailBucket === "rejected" && !currentRework)) return null;
+        const relation = reworkOf
+          ? h("div", { className: "samx-rework-source", "data-sam-rework-source": String(reworkOf.id) },
+            h("div", { className: "samx-rework-line" },
+              h("span", { className: "samx-eyebrow" }, t("rework.fromLabel")),
+              sourceItem
+                ? h("button", {
+                  type: "button",
+                  className: "samx-related-link",
+                  "data-sam-rework-source-open": reworkOf.id,
+                  onClick: () => openItemDetail(reworkOf.id),
+                }, t("rework.openSource", { id: String(reworkOf.id) }))
+                : h("span", { className: "samx-related-link-text" }, String(reworkOf.id))),
+            h("p", { className: "samx-related-meta" },
+              t("rework.basis", { revision: String(reworkOf.revision ?? "—") }),
+              sourceItem && sourceItem.title ? " · " + String(sourceItem.title) : ""),
+            h("blockquote", { className: "samx-related-note" },
+              h("span", { className: "samx-related-note-label" }, t("rework.reviewNote") + "："),
+              String(reworkOf.note || "")))
+          : h("div", { className: "samx-rework-source", "data-sam-rework-history": String(linkedReworks.length) },
+            h("p", { className: "samx-eyebrow" }, t("rework.historyTitle", { count: String(linkedReworks.length) })),
+            h("ul", { className: "samx-related-list" },
+              linkedReworks.map((child) => {
+                const childBucket = workitemBucket(child);
+                const link = child.reworkOf || {};
+                return h("li", { key: child.id, className: "samx-related-item" },
+                  h("button", {
+                    type: "button",
+                    className: "samx-related-link",
+                    "data-sam-rework-link": child.id,
+                    onClick: () => openItemDetail(child.id),
+                  },
+                  h("span", { className: "samx-related-link-text" }, t("rework.openRework", { id: String(child.id) })),
+                  h("span", { className: "samx-badge " + inboxTone(childBucket) }, rowStatusLabel(childBucket, t))),
+                  h("span", { className: "samx-related-meta" },
+                    t("rework.basis", { revision: String(link.revision ?? "—") }),
+                    child.createdAt ? " · " + t("rework.startedAt", { time: timeText(child.createdAt) }) : ""));
+              })));
+
+        const action = detailBucket === "rejected" && !currentRework
+          ? h("div", { className: "samx-rework-action", "data-sam-rework-action": "" },
+            h("div", { className: "samx-rework-copy" },
+              h("p", { className: "samx-eyebrow" }, t("rework.eyebrow")),
+              h("p", { className: "samx-rework-title" }, t("rework.title")),
+              h("p", { className: "samx-rework-help" }, reworkNote ? t("rework.help") : t("rework.needNote")),
+              !canRework ? h("p", { className: "samx-rework-help" }, t("rework.noHost")) : null),
+            h("div", { className: "samx-rework-actions" },
+              h("button", {
+                type: "button",
+                className: "samx-btn samx-btn-primary samx-btn-rework",
+                "data-sam-rework": openItem.id,
+                disabled: !canRework || Boolean(busyId) || !reworkNote || reworkPending,
+                onClick: () => reworkWorkitem(openItem),
+              }, busyId === openItem.id ? t("rework.working") : reworkPending ? t("rework.pending") : t("rework.button"))))
+          : null;
+
+        if (!relation && !action) return null;
+        return h("section", {
+          className: "samx-rework",
+          "data-sam-rework-relations": "",
+          "aria-label": t("rework.relationTitle"),
+        }, relation, action);
       }
 
       function renderReviewBar() {
@@ -3439,9 +3777,80 @@ window.__ModuleLoader__.load({
           renderAudit(item, { t, state: input.state || {} })));
     }
 
-    // -----------------------------------------------------------------------
-    // DSH slot registration and style installation.
-    // -----------------------------------------------------------------------
+module.exports = {
+  PROJECTION_KEY,
+  workitemBucket,
+  timestampKey,
+  sortedWorkitems,
+  dockSummary,
+  SamWorkitemDock,
+  SamWorkitemDetails,
+  createAcceptanceSubmitter,
+  createEndSubmitter,
+  createReworkSubmitter,
+  createArtifactOpener,
+  artifactTarget,
+  fileAddressFor,
+};
+      return module.exports;
+    })();
+
+    var __samEntry = (function () {
+      var module = { exports: {} };
+      var exports = module.exports;
+      var require = __samRequire;
+var i18n = require("./client.i18n.js");
+var styles = require("./client.styles.js");
+var geometry = require("./client.geometry.js");
+var components = require("./client.components.js");
+
+var MESSAGES = i18n.MESSAGES;
+var setHostLocaleId = i18n.setHostLocaleId;
+var resolveLocale = i18n.resolveLocale;
+var timeText = i18n.timeText;
+var clockText = i18n.clockText;
+var STYLE_TEXT = styles.STYLE_TEXT;
+var INBOX_STYLE = styles.INBOX_STYLE;
+var BREAKPOINTS = styles.BREAKPOINTS;
+var PROJECTION_KEY = components.PROJECTION_KEY;
+var SamWorkitemDock = components.SamWorkitemDock;
+var SamWorkitemDetails = components.SamWorkitemDetails;
+var createAcceptanceSubmitter = components.createAcceptanceSubmitter;
+var createEndSubmitter = components.createEndSubmitter;
+var createReworkSubmitter = components.createReworkSubmitter;
+var createArtifactOpener = components.createArtifactOpener;
+var timestampKey = components.timestampKey;
+var workitemBucket = components.workitemBucket;
+var sortedWorkitems = components.sortedWorkitems;
+var dockSummary = components.dockSummary;
+var artifactTarget = components.artifactTarget;
+var fileAddressFor = components.fileAddressFor;
+var HostGeometryAdapter = geometry.HostGeometryAdapter;
+var SamPanelGeometry = geometry.SamPanelGeometry;
+var derivePanelGeometry = geometry.derivePanelGeometry;
+var PANEL_HEIGHT_STORAGE_KEY = geometry.PANEL_HEIGHT_STORAGE_KEY;
+var PANEL_COLLAPSED_STORAGE_KEY = geometry.PANEL_COLLAPSED_STORAGE_KEY;
+var readPanelHeightPreference = geometry.readPanelHeightPreference;
+var writePanelHeightPreference = geometry.writePanelHeightPreference;
+var readPanelCollapsedPreference = geometry.readPanelCollapsedPreference;
+var writePanelCollapsedPreference = geometry.writePanelCollapsedPreference;
+
+const NS = "superagent-mode";
+// S-19: host-facing slot/inject string keys live as frozen named constants so
+// the registration contract has a single source of truth. They are module
+// internal (not added to `exports`); tests assert the literal values through
+// apply()/inject, keeping the export surface unchanged.
+const HOST_KEYS = Object.freeze({
+  slotConversationInputDock: "conversation.input.dock",
+  slotIdSamWorkitems: "sam-workitems",
+  serviceSidebarRight: "sidebarRight",
+  serviceSidebarRightTabs: "sidebarRightTabs",
+  sidebarBrowserTab: "browser",
+  depSlots: "slots",
+  depLocale: "locale",
+  depRemote: "remote",
+  depRemoteCommands: "remote.commands",
+});
 
     function apply(ctx) {
       // S-17: capture the host UI locale from the locale service (fail-open) so
@@ -3452,11 +3861,11 @@ window.__ModuleLoader__.load({
           const snapshot = localeService && typeof localeService.getSnapshot === "function"
             ? localeService.getSnapshot()
             : (localeService && typeof localeService.getLocale === "function" ? localeService.getLocale() : undefined);
-          hostLocaleId = snapshot && typeof snapshot === "object" && typeof snapshot.active === "string" && snapshot.active
+          setHostLocaleId(snapshot && typeof snapshot === "object" && typeof snapshot.active === "string" && snapshot.active
             ? snapshot.active
-            : "";
+            : "");
         } catch (_error) {
-          hostLocaleId = "";
+          setHostLocaleId("");
         }
       }
       ctx.effect(() => ctx.locale.register(NS, MESSAGES), "superagent-mode: client dictionaries");
@@ -3499,6 +3908,10 @@ window.__ModuleLoader__.load({
               (sid, line, attachments) => ctx.remote.commands.execute(sid, line, attachments),
               sessionId,
             ),
+            submitRework: createReworkSubmitter(
+              (sid, line, attachments) => ctx.remote.commands.execute(sid, line, attachments),
+              sessionId,
+            ),
             openArtifact: createArtifactOpener({
               getSidebarRight: () => sidebarRight,
               canOpenUrlInSidebar: () => Boolean(
@@ -3510,39 +3923,41 @@ window.__ModuleLoader__.load({
         }, SamWorkitemDock));
     }
 
-    const exports = {
-      inject: [HOST_KEYS.depSlots, HOST_KEYS.depLocale, HOST_KEYS.depRemote, HOST_KEYS.depRemoteCommands],
-      apply,
-      // Exported for dependency-free client tests; DSH itself only uses inject/apply.
-      MESSAGES,
-      PROJECTION_KEY,
-      STYLE_TEXT,
-      INBOX_STYLE,
-      BREAKPOINTS,
-      resolveLocale,
-      timeText,
-      clockText,
-      timestampKey,
-      workitemBucket,
-      sortedWorkitems,
-      dockSummary,
-      SamWorkitemDock,
-      SamWorkitemDetails,
-      createAcceptanceSubmitter,
-      createEndSubmitter,
-      createArtifactOpener,
-      artifactTarget,
-      fileAddressFor,
-      HostGeometryAdapter,
-      SamPanelGeometry,
-      derivePanelGeometry,
-      PANEL_HEIGHT_STORAGE_KEY,
-      PANEL_COLLAPSED_STORAGE_KEY,
-      readPanelHeightPreference,
-      writePanelHeightPreference,
-      readPanelCollapsedPreference,
-      writePanelCollapsedPreference,
-    };
-    return exports;
+module.exports = {
+  inject: [HOST_KEYS.depSlots, HOST_KEYS.depLocale, HOST_KEYS.depRemote, HOST_KEYS.depRemoteCommands],
+  apply,
+  MESSAGES,
+  PROJECTION_KEY,
+  STYLE_TEXT,
+  INBOX_STYLE,
+  BREAKPOINTS,
+  resolveLocale,
+  timeText,
+  clockText,
+  timestampKey,
+  workitemBucket,
+  sortedWorkitems,
+  dockSummary,
+  SamWorkitemDock,
+  SamWorkitemDetails,
+  createAcceptanceSubmitter,
+  createEndSubmitter,
+  createReworkSubmitter,
+  createArtifactOpener,
+  artifactTarget,
+  fileAddressFor,
+  HostGeometryAdapter,
+  SamPanelGeometry,
+  derivePanelGeometry,
+  PANEL_HEIGHT_STORAGE_KEY,
+  PANEL_COLLAPSED_STORAGE_KEY,
+  readPanelHeightPreference,
+  writePanelHeightPreference,
+  readPanelCollapsedPreference,
+  writePanelCollapsedPreference,
+};
+      return module.exports;
+    })();
+    return __samEntry;
   },
 });
