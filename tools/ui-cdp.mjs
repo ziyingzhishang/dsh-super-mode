@@ -65,7 +65,14 @@ export function resolveChrome() {
   }
 
   throw new Error(
-    "chrome-headless-shell not found. Set CHROME_HEADLESS_SHELL=/absolute/path/to/chrome-headless-shell.",
+    [
+      "chrome-headless-shell not found.",
+      "Point to a browser with CHROME_HEADLESS_SHELL=<path> or CHROME_PATH=<path>,",
+      "or install one into the Playwright cache so it is discovered automatically:",
+      "  npx --yes playwright install --with-deps chromium-headless-shell",
+      "(resolveChrome also searches ~/Library/Caches/ms-playwright, ~/.cache/ms-playwright,",
+      " $PLAYWRIGHT_BROWSERS_PATH, and the standard system Chrome/Chromium locations.)",
+    ].join("\n"),
   );
 }
 

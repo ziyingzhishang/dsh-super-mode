@@ -1,0 +1,39 @@
+name: UI
+
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ui-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ui:
+    name: UI tests (chrome-headless-shell)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # test:ui needs no npm install: the harness uses Node built-ins plus the
+      # React 18.3.1 UMD vendored under tools/vendor/react. It only needs a
+      # discoverable chrome-headless-shell, which tools/ui-cdp.mjs resolves from
+      # ~/.cache/ms-playwright (the default Playwright cache on Linux).
+      - name: Install chrome-headless-shell
+        run: npx --yes playwright install --with-deps chromium-headless-shell
+
+      - name: Run UI tests
+        run: npm run test:ui

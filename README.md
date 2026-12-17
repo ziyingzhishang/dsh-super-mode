@@ -140,14 +140,15 @@ This localizes the agent-facing prose. Stored JSON keys, tool names, and status 
 ## Verify and develop
 
 ```bash
-npm test                                             # smoke + projection/publication + client render tests
-npm run verify:ui                                    # dynamic DOM checks: five-viewport layout + inbox/decision bar + interaction, theme, collapse, persistence and motion
+npm test                                             # smoke + projection/publication + client render tests (no Chrome needed)
+npm run test:ui                                      # dynamic DOM checks: five-viewport layout + inbox/decision bar + interaction, theme, collapse, persistence and motion (needs Chrome)
+npm run verify:ui                                    # alias of test:ui
 npm run verify -- ~/.dsh/superagent-mode            # read-only event-chain validation
 npm run verify -- ~/.dsh/superagent-mode --state    # chain + byte-level state-digest reconciliation
 npm run bootstrap -- ~/.dsh/superagent-mode         # one-time migration for an older chain
 ```
 
-`verify` is read-only and exits non-zero on a broken chain. Only run `bootstrap` after reading the documented migration contract. The full schemas, failure modes, and guarantees are in the [technical reference](docs/reference.md).
+`verify` is read-only and exits non-zero on a broken chain. Only run `bootstrap` after reading the documented migration contract. `test:ui` / `verify:ui` need a Chrome-family browser (chrome-headless-shell or Chrome); install and path configuration are documented in [UI testing](docs/ui-testing.md). The full schemas, failure modes, and guarantees are in the [technical reference](docs/reference.md).
 
 ## Documentation
 

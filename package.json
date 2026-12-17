@@ -29,6 +29,7 @@
   "devDependencies": { "@deepseek-ai/dsh-session-store": ">=0.2.3-alpha.4" },
   "scripts": {
     "test": "node test/smoke.mjs && node test/projection.mjs && node test/acceptance.mjs && node test/auto-accept.mjs && node test/end.mjs && node test/client.mjs",
+    "test:ui": "node tools/verify-ui-layout.mjs && node tools/verify-workitem-dock.mjs",
     "verify": "node core/cli.js verify",
     "bootstrap": "node core/cli.js bootstrap",
     "verify:ui": "node tools/verify-ui-layout.mjs && node tools/verify-workitem-dock.mjs"
