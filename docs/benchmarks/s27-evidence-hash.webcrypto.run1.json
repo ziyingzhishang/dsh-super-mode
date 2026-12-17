@@ -1,0 +1,41 @@
+{
+  "benchmark": "evidence-hash (S-27)",
+  "env": {
+    "node": "v24.14.1",
+    "platform": "darwin",
+    "arch": "arm64",
+    "release": "27.3.0",
+    "cpuModel": "Apple M4 Max",
+    "cpuCount": 16,
+    "head": "remediation/sam-33-S27",
+    "run": "1",
+    "ts": "2026-12-17T06:19:41.362Z"
+  },
+  "config": {
+    "files": 20,
+    "sizeMiB": 1,
+    "totalBytes": 20971520
+  },
+  "hashed": {
+    "totalMs": 3.679,
+    "prehashMs": 4.219,
+    "prehashMaxEventLoopDelayNs": 3233791,
+    "p99EventLoopDelayNs": 1173503,
+    "p99EventLoopDelayMs": 1.174,
+    "meanEventLoopDelayNs": 1155108.2264150945,
+    "maxEventLoopDelayNs": 4968447,
+    "monitorSamples": 106,
+    "hashMatches": 20
+  },
+  "controlNoSha256": {
+    "totalMs": 4.046,
+    "prehashMs": 0.358,
+    "p99EventLoopDelayNs": 1233919,
+    "p99EventLoopDelayMs": 1.234,
+    "monitorSamples": 105,
+    "evidenceWithoutHash": 20
+  },
+  "hashDeltaMs": -0.367,
+  "hashPerFileMs": -0.018,
+  "fullFlowTotalMs": 7.899
+}

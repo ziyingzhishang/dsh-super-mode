@@ -4,7 +4,8 @@
 // Usage: node tools/verify-ui-layout.mjs [--report docs/ui-layout-report.json]
 //
 // Drives the real client.js in the synthetic host (a composer card below the
-// dock, real conversation scroller) through CDP at five viewports. Every
+// dock, real conversation scroller) through CDP at viewports including the
+// 699/700/701 breakpoint boundary. Every
 // assertion is measured from the live DOM; no screenshot coordinates are used.
 
 import fs from "node:fs";
@@ -16,6 +17,9 @@ const VIEWPORTS = [
   { name: "desktop", width: 1440, height: 900, stack: false },
   { name: "laptop", width: 1024, height: 768, stack: false },
   { name: "breakpoint", width: 760, height: 900, stack: false },
+  { name: "bp-699", width: 699, height: 900, stack: true },
+  { name: "bp-700", width: 700, height: 900, stack: true },
+  { name: "bp-701", width: 701, height: 900, stack: false },
   { name: "phone", width: 375, height: 812, stack: true },
   { name: "narrow", width: 320, height: 720, stack: true },
 ];

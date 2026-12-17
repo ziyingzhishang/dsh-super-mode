@@ -76,7 +76,10 @@ export function resolveChrome() {
   );
 }
 
-export async function launchChrome() {
+// `hideScrollbars` defaults to true so every existing caller is unchanged.
+// Scrollbar-painting verifiers pass { hideScrollbars: false } to opt out of
+// the --hide-scrollbars switch (S-22).
+export async function launchChrome({ hideScrollbars = true } = {}) {
   const binary = resolveChrome();
   const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), "sam-workitem-cdp-"));
   const args = [
@@ -87,7 +90,7 @@ export async function launchChrome() {
     "--disable-component-update",
     "--no-first-run",
     "--no-default-browser-check",
-    "--hide-scrollbars",
+    ...(hideScrollbars ? ["--hide-scrollbars"] : []),
     "--force-device-scale-factor=1",
     "--remote-debugging-port=0",
     `--user-data-dir=${profileDir}`,

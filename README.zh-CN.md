@@ -143,7 +143,7 @@ Phase 1 只做影子观察：在 root 会话 `workitem open` 显式绑定 `autoA
 
 ```bash
 npm test                                             # 冒烟 + 投影/发布 + 客户端渲染测试
-npm run verify:ui                                    # 动态 DOM 断言：五视口布局 + 收件箱/决定条 + 交互、主题、折叠、持久化与动效
+npm run verify:ui                                    # 动态 DOM 断言：8 视口布局 + 收件箱/决定条交互、键盘/ARIA、forced-colors/prefers-contrast、标准滚动条与面板状态转换表
 npm run verify -- ~/.dsh/superagent-mode            # 只读校验事件链
 npm run verify -- ~/.dsh/superagent-mode --state    # 事件链 + 当前状态逐文件对账
 npm run bootstrap -- ~/.dsh/superagent-mode         # 旧链的一次性迁移

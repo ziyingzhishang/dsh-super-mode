@@ -194,7 +194,7 @@ SAM 的 patch **不再配置** `tool-result-pruner` 的 `thresholdChars / headCh
 npm test                         # 冒烟 + 投影/发布 + 无依赖客户端渲染测试
 node test/projection.mjs         # 投影折叠、发布与可选注册
 node test/client.mjs             # 面板渲染、验收提交器与命令接线
-npm run verify:ui                # 五视口布局 + 收件箱详情/决定条审计 + 交互、主题与折叠审计（需要 chrome-headless-shell）
+npm run verify:ui                # 8 视口布局 + 收件箱交互 + 键盘/ARIA + forced-colors/prefers-contrast + 滚动条 + 面板状态转换表审计（需要 chrome-headless-shell）
 npm run verify -- <stateDir>      # 只读校验事件链
 npm run verify -- <stateDir> --state  # 链 + 当前状态摘要逐文件对账
 npm run bootstrap -- <stateDir>   # 首次迁移/旧链补 state.checkpoint

@@ -15,9 +15,20 @@ on machines without Chrome.
 The scripts that need a browser are:
 
 ```bash
-npm run test:ui      # layout + interaction + theme + persistence + motion
-npm run verify:ui    # same two tools, alias of test:ui
+npm run test:ui      # layout + interaction + a11y + scrollbar + state-table audits
+npm run verify:ui    # alias of test:ui
 ```
+
+`test:ui` / `verify:ui` now run five suites in order:
+
+1. `tools/verify-ui-layout.mjs` — 8 viewports (including 699/700/701 px boundaries), 25 checks each.
+2. `tools/verify-workitem-dock.mjs` — inbox/decision-bar interactions, theme, collapse, persistence and motion.
+3. `tools/verify-ui-a11y.mjs --report docs/ui-a11y-report.json` — keyboard focus/ARIA matrix and
+   `forced-colors: active` / `prefers-contrast: more` emulation, 43 checks.
+4. `tools/verify-scrollbars.mjs` — real Chromium scrollbar gutter painting, token colours and a
+   suppression control, 65 checks (temporary screenshots/report stay in the OS tmpdir).
+5. `tools/verify-panel-state-table.mjs` — 15-step load/drag/collapse/reset/viewport/detail state
+   transition table, 82 assertions.
 
 ## Browser discovery
 

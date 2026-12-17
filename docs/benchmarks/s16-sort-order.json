@@ -1,0 +1,65 @@
+{
+  "schema": "s16-sort-order-bench/v1",
+  "node": "v24.14.1",
+  "tz": "UTC",
+  "dataset": {
+    "size": 10000,
+    "sha256": "4afb872afc24b24bf71cffeb50351b019f4f700f90f21abd3d893114bd957753",
+    "distinctParsedTimestamps": 4431,
+    "tiedTimestampGroups": 433,
+    "tiedItems": 6002,
+    "missingUpdatedAt": 800,
+    "invalidTimestampStrings": 1020,
+    "numericEpochValues": 400,
+    "numericEpochStrings": 440,
+    "specialCharacterIds": 1473
+  },
+  "client": {
+    "path": "client.js",
+    "sha256": "161071ed6201e6946a63e7ba64c7c1fc88fa747f1de8c2bcd7e7533e5c45db24"
+  },
+  "warmupRuns": 2,
+  "runs": 5,
+  "perRunMs": {
+    "reference": [
+      6.038,
+      5.906,
+      6.307,
+      6.092,
+      6.618
+    ],
+    "current": [
+      2.17,
+      1.69,
+      1.927,
+      1.811,
+      1.866
+    ]
+  },
+  "medianMs": {
+    "reference": 6.092,
+    "current": 1.866
+  },
+  "minMs": {
+    "reference": 5.906,
+    "current": 1.69
+  },
+  "maxMs": {
+    "reference": 6.618,
+    "current": 2.17
+  },
+  "speedup": 3.265,
+  "parseCalls": {
+    "reference": 68776,
+    "referenceComparisons": 34388,
+    "current": 10000,
+    "currentEqualsItemCount": true
+  },
+  "acceptance": {
+    "identicalOrder": true,
+    "parseCallsLinear": true,
+    "parseCallsFewerThanReference": true,
+    "medianNotWorse": true
+  },
+  "verdict": "pass"
+}

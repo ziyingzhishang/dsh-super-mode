@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T03:32:26.271Z",
+  "generatedAt": "2026-12-17T06:32:14.605Z",
   "harness": "chrome-headless-shell over CDP (dynamic DOM measurement; no screenshot-coordinate assertions)",
   "source": "client.js (served unchanged; React 18.3.1 UMD vendored in tools/vendor/react)",
   "viewports": [
@@ -871,6 +871,873 @@
       ]
     },
     {
+      "name": "bp-699",
+      "width": 699,
+      "height": 900,
+      "stack": true,
+      "passed": true,
+      "checks": [
+        {
+          "id": "mounted",
+          "label": "three active rows, three inbox tabs and the real client stylesheet render",
+          "ok": true,
+          "evidence": {
+            "rows": 3,
+            "tabs": 3,
+            "styleLoaded": true
+          }
+        },
+        {
+          "id": "errors.list",
+          "label": "no console or harness error after mounting",
+          "ok": true,
+          "evidence": {
+            "harness": [],
+            "page": []
+          }
+        },
+        {
+          "id": "list.align",
+          "label": "list dock shares the composer card width and centre",
+          "ok": true,
+          "evidence": {
+            "panelWidth": 628,
+            "cardWidth": 628,
+            "centerDelta": 0
+          }
+        },
+        {
+          "id": "list.gap",
+          "label": "the list dock sits above the composer without overlap or a layout hole",
+          "ok": true,
+          "evidence": {
+            "gap": 8
+          }
+        },
+        {
+          "id": "list.overflow",
+          "label": "no document, panel or child horizontal overflow in the list",
+          "ok": true,
+          "evidence": {
+            "docOverflow": 0,
+            "panelOverflow": 0,
+            "overflowing": []
+          }
+        },
+        {
+          "id": "list.targets",
+          "label": "every visible control is at least 44px in each direction",
+          "ok": true,
+          "evidence": []
+        },
+        {
+          "id": "list.fonts",
+          "label": "labels stay at >=12px and primary copy at >=14px in the list",
+          "ok": true,
+          "evidence": {
+            "small": [],
+            "bodySmall": []
+          }
+        },
+        {
+          "id": "detail.open",
+          "label": "a list row opens the detail view with three content tabs and a review form",
+          "ok": true,
+          "evidence": {
+            "view": "detail",
+            "detailTabs": 3,
+            "noteOpen": "false"
+          }
+        },
+        {
+          "id": "detail.height",
+          "label": "detail height exceeds the 50% list cap and stays within the 70vh/76vh reading budget",
+          "ok": true,
+          "evidence": {
+            "height": 620,
+            "listCap": 427,
+            "heightLimit": 685
+          }
+        },
+        {
+          "id": "detail.footer",
+          "label": "the closed decision bar is under 80px so most of the detail viewport stays readable",
+          "ok": true,
+          "evidence": {
+            "footerHeight": 60,
+            "panelHeight": 620,
+            "scrollHeight": 510
+          }
+        },
+        {
+          "id": "detail.scroll",
+          "label": "the detail body has its own scrollport and a usable reading area",
+          "ok": true,
+          "evidence": {
+            "x": 29,
+            "y": 225,
+            "width": 626,
+            "height": 510,
+            "right": 655,
+            "bottom": 735,
+            "scrollTop": 0,
+            "scrollHeight": 595,
+            "clientHeight": 510
+          }
+        },
+        {
+          "id": "detail.gap",
+          "label": "the detail dock keeps its bottom edge above the composer",
+          "ok": true,
+          "evidence": {
+            "gap": 8,
+            "centerDelta": 0
+          }
+        },
+        {
+          "id": "detail.targets",
+          "label": "every visible detail control is at least 44px in each direction",
+          "ok": true,
+          "evidence": []
+        },
+        {
+          "id": "detail.fonts",
+          "label": "labels stay at >=12px and primary copy at >=14px in the detail",
+          "ok": true,
+          "evidence": {
+            "small": [],
+            "bodySmall": []
+          }
+        },
+        {
+          "id": "detail.overflow",
+          "label": "no document, panel or child horizontal overflow in the detail",
+          "ok": true,
+          "evidence": {
+            "docOverflow": 0,
+            "panelOverflow": 0,
+            "overflowing": []
+          }
+        },
+        {
+          "id": "artifact.inline",
+          "label": "opening a preview adds a badge only to its own row, removes the panel tip, and stays inside the row",
+          "ok": true,
+          "evidence": {
+            "states": [
+              "opened",
+              "idle"
+            ],
+            "badgeText": "✓ 已打开",
+            "badgeRole": "status",
+            "badgeFont": 12,
+            "panelTip": 0,
+            "rowErrors": 0,
+            "badgeInsideRow": true,
+            "docOverflow": 0,
+            "panelOverflow": 0,
+            "harnessErrors": []
+          }
+        },
+        {
+          "id": "detail.footerWhileScrolled",
+          "label": "the decision bar stays at the same viewport position after the detail scrolls to its end",
+          "ok": true,
+          "evidence": {
+            "scrollTop": 85,
+            "maxScroll": 85,
+            "footerBefore": {
+              "x": 29,
+              "y": 735,
+              "width": 626,
+              "height": 60,
+              "right": 655,
+              "bottom": 795
+            },
+            "footerAfter": {
+              "x": 29,
+              "y": 735,
+              "width": 626,
+              "height": 60,
+              "right": 655,
+              "bottom": 795
+            },
+            "viewportHeight": 900
+          }
+        },
+        {
+          "id": "note.toggle",
+          "label": "the optional-note toggle exposes the textarea and reports aria-expanded",
+          "ok": true,
+          "evidence": {
+            "noteOpen": "true",
+            "toggle": {
+              "x": 203.64,
+              "y": 566.5,
+              "width": 64,
+              "height": 44,
+              "right": 267.64,
+              "bottom": 610.5,
+              "text": "收起意见",
+              "expanded": "true"
+            },
+            "textarea": {
+              "visible": true,
+              "x": 41,
+              "y": 616.5,
+              "width": 602,
+              "height": 55.5,
+              "right": 643,
+              "bottom": 672
+            }
+          }
+        },
+        {
+          "id": "note.overflow",
+          "label": "opening the optional note never introduces overflow or undersized controls",
+          "ok": true,
+          "evidence": {
+            "docOverflow": 0,
+            "panelOverflow": 0,
+            "smallTargets": []
+          }
+        },
+        {
+          "id": "note.errors",
+          "label": "no console or harness error through the detail and optional-note path",
+          "ok": true,
+          "evidence": {
+            "harness": [],
+            "page": []
+          }
+        },
+        {
+          "id": "tabs.evidence",
+          "label": "the evidence tab switches content without leaving the detail view",
+          "ok": true,
+          "evidence": {
+            "view": "detail",
+            "text": "01\n证据快照 · 宿主观测\n\n证据已核对 2 项\nfile\ndocs/guide.md\n存在 · SHA-256 一致\nurl\nhttps://example.com/export-guide\n\n这是自动取证结果，不是验收结论；「证据已核对」与「验收通过」是两枚不同的徽章。\n\n检查于 2026/12/15 15:42"
+          }
+        },
+        {
+          "id": "tabs.records",
+          "label": "the records tab switches content without leaving the detail view",
+          "ok": true,
+          "evidence": {
+            "view": "detail",
+            "text": "01\n最新进度 · Agent 自述\n\n15:08\n补上「取消之后」一节，保留失败分支。\n15:42\n复核 3 处引用，导出示例与说明对齐。\n审计信息"
+          }
+        },
+        {
+          "id": "keyboard.escape",
+          "label": "Escape returns from detail to the list",
+          "ok": true,
+          "evidence": {
+            "view": "list",
+            "rows": 3,
+            "active": "samx-row status-review"
+          }
+        },
+        {
+          "id": "collapse.arrowExpanded",
+          "label": "the expanded header shows a downward chevron to collapse",
+          "ok": true,
+          "evidence": {
+            "d": "M3.4 6.2L8 10.8l4.6-4.6",
+            "expanded": "true"
+          }
+        },
+        {
+          "id": "collapse.arrowCollapsed",
+          "label": "the collapsed row shows an upward chevron to expand",
+          "ok": true,
+          "evidence": {
+            "d": "M3.4 9.8L8 5.2l4.6 4.6",
+            "expanded": "false"
+          }
+        }
+      ]
+    },
+    {
+      "name": "bp-700",
+      "width": 700,
+      "height": 900,
+      "stack": true,
+      "passed": true,
+      "checks": [
+        {
+          "id": "mounted",
+          "label": "three active rows, three inbox tabs and the real client stylesheet render",
+          "ok": true,
+          "evidence": {
+            "rows": 3,
+            "tabs": 3,
+            "styleLoaded": true
+          }
+        },
+        {
+          "id": "errors.list",
+          "label": "no console or harness error after mounting",
+          "ok": true,
+          "evidence": {
+            "harness": [],
+            "page": []
+          }
+        },
+        {
+          "id": "list.align",
+          "label": "list dock shares the composer card width and centre",
+          "ok": true,
+          "evidence": {
+            "panelWidth": 629,
+            "cardWidth": 629,
+            "centerDelta": 0
+          }
+        },
+        {
+          "id": "list.gap",
+          "label": "the list dock sits above the composer without overlap or a layout hole",
+          "ok": true,
+          "evidence": {
+            "gap": 8
+          }
+        },
+        {
+          "id": "list.overflow",
+          "label": "no document, panel or child horizontal overflow in the list",
+          "ok": true,
+          "evidence": {
+            "docOverflow": 0,
+            "panelOverflow": 0,
+            "overflowing": []
+          }
+        },
+        {
+          "id": "list.targets",
+          "label": "every visible control is at least 44px in each direction",
+          "ok": true,
+          "evidence": []
+        },
+        {
+          "id": "list.fonts",
+          "label": "labels stay at >=12px and primary copy at >=14px in the list",
+          "ok": true,
+          "evidence": {
+            "small": [],
+            "bodySmall": []
+          }
+        },
+        {
+          "id": "detail.open",
+          "label": "a list row opens the detail view with three content tabs and a review form",
+          "ok": true,
+          "evidence": {
+            "view": "detail",
+            "detailTabs": 3,
+            "noteOpen": "false"
+          }
+        },
+        {
+          "id": "detail.height",
+          "label": "detail height exceeds the 50% list cap and stays within the 70vh/76vh reading budget",
+          "ok": true,
+          "evidence": {
+            "height": 620,
+            "listCap": 427,
+            "heightLimit": 685
+          }
+        },
+        {
+          "id": "detail.footer",
+          "label": "the closed decision bar is under 80px so most of the detail viewport stays readable",
+          "ok": true,
+          "evidence": {
+            "footerHeight": 60,
+            "panelHeight": 620,
+            "scrollHeight": 510
+          }
+        },
+        {
+          "id": "detail.scroll",
+          "label": "the detail body has its own scrollport and a usable reading area",
+          "ok": true,
+          "evidence": {
+            "x": 29,
+            "y": 225,
+            "width": 627,
+            "height": 510,
+            "right": 656,
+            "bottom": 735,
+            "scrollTop": 0,
+            "scrollHeight": 595,
+            "clientHeight": 510
+          }
+        },
+        {
+          "id": "detail.gap",
+          "label": "the detail dock keeps its bottom edge above the composer",
+          "ok": true,
+          "evidence": {
+            "gap": 8,
+            "centerDelta": 0
+          }
+        },
+        {
+          "id": "detail.targets",
+          "label": "every visible detail control is at least 44px in each direction",
+          "ok": true,
+          "evidence": []
+        },
+        {
+          "id": "detail.fonts",
+          "label": "labels stay at >=12px and primary copy at >=14px in the detail",
+          "ok": true,
+          "evidence": {
+            "small": [],
+            "bodySmall": []
+          }
+        },
+        {
+          "id": "detail.overflow",
+          "label": "no document, panel or child horizontal overflow in the detail",
+          "ok": true,
+          "evidence": {
+            "docOverflow": 0,
+            "panelOverflow": 0,
+            "overflowing": []
+          }
+        },
+        {
+          "id": "artifact.inline",
+          "label": "opening a preview adds a badge only to its own row, removes the panel tip, and stays inside the row",
+          "ok": true,
+          "evidence": {
+            "states": [
+              "opened",
+              "idle"
+            ],
+            "badgeText": "✓ 已打开",
+            "badgeRole": "status",
+            "badgeFont": 12,
+            "panelTip": 0,
+            "rowErrors": 0,
+            "badgeInsideRow": true,
+            "docOverflow": 0,
+            "panelOverflow": 0,
+            "harnessErrors": []
+          }
+        },
+        {
+          "id": "detail.footerWhileScrolled",
+          "label": "the decision bar stays at the same viewport position after the detail scrolls to its end",
+          "ok": true,
+          "evidence": {
+            "scrollTop": 85,
+            "maxScroll": 85,
+            "footerBefore": {
+              "x": 29,
+              "y": 735,
+              "width": 627,
+              "height": 60,
+              "right": 656,
+              "bottom": 795
+            },
+            "footerAfter": {
+              "x": 29,
+              "y": 735,
+              "width": 627,
+              "height": 60,
+              "right": 656,
+              "bottom": 795
+            },
+            "viewportHeight": 900
+          }
+        },
+        {
+          "id": "note.toggle",
+          "label": "the optional-note toggle exposes the textarea and reports aria-expanded",
+          "ok": true,
+          "evidence": {
+            "noteOpen": "true",
+            "toggle": {
+              "x": 203.64,
+              "y": 566.5,
+              "width": 64,
+              "height": 44,
+              "right": 267.64,
+              "bottom": 610.5,
+              "text": "收起意见",
+              "expanded": "true"
+            },
+            "textarea": {
+              "visible": true,
+              "x": 41,
+              "y": 616.5,
+              "width": 603,
+              "height": 55.5,
+              "right": 644,
+              "bottom": 672
+            }
+          }
+        },
+        {
+          "id": "note.overflow",
+          "label": "opening the optional note never introduces overflow or undersized controls",
+          "ok": true,
+          "evidence": {
+            "docOverflow": 0,
+            "panelOverflow": 0,
+            "smallTargets": []
+          }
+        },
+        {
+          "id": "note.errors",
+          "label": "no console or harness error through the detail and optional-note path",
+          "ok": true,
+          "evidence": {
+            "harness": [],
+            "page": []
+          }
+        },
+        {
+          "id": "tabs.evidence",
+          "label": "the evidence tab switches content without leaving the detail view",
+          "ok": true,
+          "evidence": {
+            "view": "detail",
+            "text": "01\n证据快照 · 宿主观测\n\n证据已核对 2 项\nfile\ndocs/guide.md\n存在 · SHA-256 一致\nurl\nhttps://example.com/export-guide\n\n这是自动取证结果，不是验收结论；「证据已核对」与「验收通过」是两枚不同的徽章。\n\n检查于 2026/12/15 15:42"
+          }
+        },
+        {
+          "id": "tabs.records",
+          "label": "the records tab switches content without leaving the detail view",
+          "ok": true,
+          "evidence": {
+            "view": "detail",
+            "text": "01\n最新进度 · Agent 自述\n\n15:08\n补上「取消之后」一节，保留失败分支。\n15:42\n复核 3 处引用，导出示例与说明对齐。\n审计信息"
+          }
+        },
+        {
+          "id": "keyboard.escape",
+          "label": "Escape returns from detail to the list",
+          "ok": true,
+          "evidence": {
+            "view": "list",
+            "rows": 3,
+            "active": "samx-row status-review"
+          }
+        },
+        {
+          "id": "collapse.arrowExpanded",
+          "label": "the expanded header shows a downward chevron to collapse",
+          "ok": true,
+          "evidence": {
+            "d": "M3.4 6.2L8 10.8l4.6-4.6",
+            "expanded": "true"
+          }
+        },
+        {
+          "id": "collapse.arrowCollapsed",
+          "label": "the collapsed row shows an upward chevron to expand",
+          "ok": true,
+          "evidence": {
+            "d": "M3.4 9.8L8 5.2l4.6 4.6",
+            "expanded": "false"
+          }
+        }
+      ]
+    },
+    {
+      "name": "bp-701",
+      "width": 701,
+      "height": 900,
+      "stack": false,
+      "passed": true,
+      "checks": [
+        {
+          "id": "mounted",
+          "label": "three active rows, three inbox tabs and the real client stylesheet render",
+          "ok": true,
+          "evidence": {
+            "rows": 3,
+            "tabs": 3,
+            "styleLoaded": true
+          }
+        },
+        {
+          "id": "errors.list",
+          "label": "no console or harness error after mounting",
+          "ok": true,
+          "evidence": {
+            "harness": [],
+            "page": []
+          }
+        },
+        {
+          "id": "list.align",
+          "label": "list dock shares the composer card width and centre",
+          "ok": true,
+          "evidence": {
+            "panelWidth": 630,
+            "cardWidth": 630,
+            "centerDelta": 0
+          }
+        },
+        {
+          "id": "list.gap",
+          "label": "the list dock sits above the composer without overlap or a layout hole",
+          "ok": true,
+          "evidence": {
+            "gap": 8
+          }
+        },
+        {
+          "id": "list.overflow",
+          "label": "no document, panel or child horizontal overflow in the list",
+          "ok": true,
+          "evidence": {
+            "docOverflow": 0,
+            "panelOverflow": 0,
+            "overflowing": []
+          }
+        },
+        {
+          "id": "list.targets",
+          "label": "every visible control is at least 32px in each direction",
+          "ok": true,
+          "evidence": []
+        },
+        {
+          "id": "list.fonts",
+          "label": "labels stay at >=12px and primary copy at >=14px in the list",
+          "ok": true,
+          "evidence": {
+            "small": [],
+            "bodySmall": []
+          }
+        },
+        {
+          "id": "detail.open",
+          "label": "a list row opens the detail view with three content tabs and a review form",
+          "ok": true,
+          "evidence": {
+            "view": "detail",
+            "detailTabs": 3,
+            "noteOpen": "false"
+          }
+        },
+        {
+          "id": "detail.height",
+          "label": "detail height exceeds the 50% list cap and stays within the 70vh/76vh reading budget",
+          "ok": true,
+          "evidence": {
+            "height": 610,
+            "listCap": 427,
+            "heightLimit": 631
+          }
+        },
+        {
+          "id": "detail.footer",
+          "label": "the closed decision bar is under 80px so most of the detail viewport stays readable",
+          "ok": true,
+          "evidence": {
+            "footerHeight": 68.39,
+            "panelHeight": 610,
+            "scrollHeight": 492
+          }
+        },
+        {
+          "id": "detail.scroll",
+          "label": "the detail body has its own scrollport and a usable reading area",
+          "ok": true,
+          "evidence": {
+            "x": 29,
+            "y": 235,
+            "width": 628,
+            "height": 491.61,
+            "right": 657,
+            "bottom": 726.61,
+            "scrollTop": 0,
+            "scrollHeight": 595,
+            "clientHeight": 492
+          }
+        },
+        {
+          "id": "detail.gap",
+          "label": "the detail dock keeps its bottom edge above the composer",
+          "ok": true,
+          "evidence": {
+            "gap": 8,
+            "centerDelta": 0
+          }
+        },
+        {
+          "id": "detail.targets",
+          "label": "every visible detail control is at least 32px in each direction",
+          "ok": true,
+          "evidence": []
+        },
+        {
+          "id": "detail.fonts",
+          "label": "labels stay at >=12px and primary copy at >=14px in the detail",
+          "ok": true,
+          "evidence": {
+            "small": [],
+            "bodySmall": []
+          }
+        },
+        {
+          "id": "detail.overflow",
+          "label": "no document, panel or child horizontal overflow in the detail",
+          "ok": true,
+          "evidence": {
+            "docOverflow": 0,
+            "panelOverflow": 0,
+            "overflowing": []
+          }
+        },
+        {
+          "id": "artifact.inline",
+          "label": "opening a preview adds a badge only to its own row, removes the panel tip, and stays inside the row",
+          "ok": true,
+          "evidence": {
+            "states": [
+              "opened",
+              "idle"
+            ],
+            "badgeText": "✓ 已打开",
+            "badgeRole": "status",
+            "badgeFont": 12,
+            "panelTip": 0,
+            "rowErrors": 0,
+            "badgeInsideRow": true,
+            "docOverflow": 0,
+            "panelOverflow": 0,
+            "harnessErrors": []
+          }
+        },
+        {
+          "id": "detail.footerWhileScrolled",
+          "label": "the decision bar stays at the same viewport position after the detail scrolls to its end",
+          "ok": true,
+          "evidence": {
+            "scrollTop": 103,
+            "maxScroll": 103,
+            "footerBefore": {
+              "x": 29,
+              "y": 726.61,
+              "width": 628,
+              "height": 68.39,
+              "right": 657,
+              "bottom": 795
+            },
+            "footerAfter": {
+              "x": 29,
+              "y": 726.61,
+              "width": 628,
+              "height": 68.39,
+              "right": 657,
+              "bottom": 795
+            },
+            "viewportHeight": 900
+          }
+        },
+        {
+          "id": "note.toggle",
+          "label": "the optional-note toggle exposes the textarea and reports aria-expanded",
+          "ok": true,
+          "evidence": {
+            "noteOpen": "true",
+            "toggle": {
+              "x": 149,
+              "y": 687.44,
+              "width": 60,
+              "height": 32,
+              "right": 209,
+              "bottom": 719.44,
+              "text": "收起意见",
+              "expanded": "true"
+            },
+            "textarea": {
+              "visible": true,
+              "x": 219,
+              "y": 666.5,
+              "width": 274,
+              "height": 55.5,
+              "right": 493,
+              "bottom": 722
+            }
+          }
+        },
+        {
+          "id": "note.overflow",
+          "label": "opening the optional note never introduces overflow or undersized controls",
+          "ok": true,
+          "evidence": {
+            "docOverflow": 0,
+            "panelOverflow": 0,
+            "smallTargets": []
+          }
+        },
+        {
+          "id": "note.errors",
+          "label": "no console or harness error through the detail and optional-note path",
+          "ok": true,
+          "evidence": {
+            "harness": [],
+            "page": []
+          }
+        },
+        {
+          "id": "tabs.evidence",
+          "label": "the evidence tab switches content without leaving the detail view",
+          "ok": true,
+          "evidence": {
+            "view": "detail",
+            "text": "01\n证据快照 · 宿主观测\n\n证据已核对 2 项\nfile\ndocs/guide.md\n存在 · SHA-256 一致\nurl\nhttps://example.com/export-guide\n\n这是自动取证结果，不是验收结论；「证据已核对」与「验收通过」是两枚不同的徽章。\n\n检查于 2026/12/15 15:42"
+          }
+        },
+        {
+          "id": "tabs.records",
+          "label": "the records tab switches content without leaving the detail view",
+          "ok": true,
+          "evidence": {
+            "view": "detail",
+            "text": "01\n最新进度 · Agent 自述\n\n15:08\n补上「取消之后」一节，保留失败分支。\n15:42\n复核 3 处引用，导出示例与说明对齐。\n审计信息"
+          }
+        },
+        {
+          "id": "keyboard.escape",
+          "label": "Escape returns from detail to the list",
+          "ok": true,
+          "evidence": {
+            "view": "list",
+            "rows": 3,
+            "active": "samx-row status-review"
+          }
+        },
+        {
+          "id": "collapse.arrowExpanded",
+          "label": "the expanded header shows a downward chevron to collapse",
+          "ok": true,
+          "evidence": {
+            "d": "M3.4 6.2L8 10.8l4.6-4.6",
+            "expanded": "true"
+          }
+        },
+        {
+          "id": "collapse.arrowCollapsed",
+          "label": "the collapsed row shows an upward chevron to expand",
+          "ok": true,
+          "evidence": {
+            "d": "M3.4 9.8L8 5.2l4.6 4.6",
+            "expanded": "false"
+          }
+        }
+      ]
+    },
+    {
       "name": "phone",
       "width": 375,
       "height": 812,
@@ -1451,8 +2318,8 @@
   ],
   "passed": true,
   "summary": {
-    "viewports": 5,
-    "checks": 125,
+    "viewports": 8,
+    "checks": 200,
     "failures": 0
   }
 }

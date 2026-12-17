@@ -256,6 +256,24 @@ CSS 行会被整体右移、注入样式字节漂移。`test/build-client.mjs` �
 **验证（S6 全绿）**：`node test/build-client.mjs`、`node tools/build-client.mjs --check`、`npm test`
 （含 `test/client.mjs` 逐字段导出断言）、`npm run verify:ui`（64/64）、`npm pack --dry-run`（136 文件）。
 
+### WI-338 差分复核（2026-12-17 续）
+
+按 GAP-ANALYSIS 的 S-03 要求补做一次冻结基线差分：`node tools/verify-split-equivalence.mjs`
+用 `git archive` 取 `75a53a0`（拆分前）与 `64dc421`（拆分提交）并双跑行为脚本，结果落
+`docs/benchmarks/s03-split-equivalence.json`（13 区 73 检：58 过 / 15 差，**exit 1，不判等价**）。
+
+- 一致部分：双方共有的 30 个导出的类型/元数、`STYLE_TEXT`、`BREAKPOINTS`、storage keys、全部纯函数
+  transcript、preferences/locale/geometry/bridges、acceptance/end 行为；列表快照（6 组）与
+  pending/accepted/legacy 详情快照一致。
+- 差异全部来自**同一提交混入了 `/sam-rework` 的客户端半边**（post `client.js` 中 rework 202 次，
+  pre 0 次）：新增 `createReworkSubmitter`、每 locale 20 个 `rework.*` 文案与 `INBOX_STYLE` 规则、
+  inlined `REWORK_COMMAND` 契约、拒绝/混合详情的返工 UI 与多出的一个 hook。该提交的 host 半边
+  （`core/rework-command.js`、`lib/command-contract.js` 重生成、i18n snapshot）到 `f489b6b` 才补齐。
+- 因此 **`64dc421` 本身 `npm test` 有 2 项红**（`test/client.mjs` 的 inlined-contract 断言与
+  `test/i18n-keys.mjs` 的 key 快照）；不是拆分导致的行为回归，但说明该提交不是「只做等价重构」的
+  可 bisect 提交。当前 HEAD 已全部绿，本轮不擅自重写历史；`tools/verify-split-equivalence.mjs`
+  是一次性人工证据工具（默认 exit 1），不接入 `npm test` 门禁。
+
 ## 相关决策
 
 - S-03 正式实施 = 按本 ADR 落地拆分 + 构建脚本 + 测试 require mock 升级 + `files` 增补 chunk。

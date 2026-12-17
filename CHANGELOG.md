@@ -4,7 +4,15 @@
 
 ### 架构走查与性能整改（S 系列）
 
-**架构决策记录（ADR）**：新增 `docs/adr/` 四篇——0001 HostGeometryAdapter 收敛几何组件对宿主内部 DOM 的强耦合（S-02/S-09）、0002 锁租约与 fail-closed 语义（S-14/S-32）、0003 projection 只读快照边界（S-20）、0004 client.js 单体拆分构建方案（S-03）；配套零依赖装配原型 `tools/build-client.mjs`。
+**WI-338 整改闭环（2026-12-17 续）**：按 GAP-ANALYSIS 推荐包完成 P0 证据、S-09 方案 A 与 S-10/S-27 受限实验。
+- **P0 证据**：S-01 键盘全矩阵 + ARIA/焦点 CDP 24 项；S-15 `Emulation.setEmulatedMedia` 模拟 forced-colors / prefers-contrast 17 项（并把高对比焦点环从半透明 `Highlight` 改为 `var(--sam-focus)`）；S-08 `BREAKPOINTS` 单源插值 + 699/700/701 边界测试，布局 8 视口 ×25 全绿；S-22 Chromium 真实滚动条绘制/令牌色/抑制对照 65 项；S-16 10k 项差分 9 项（顺序与旧比较器完全一致、`Date.parse` 68,776→10,000、基准中位 6.092→1.866 ms ≈3.27×，详见基准 README）；S-06 以结构契约定稿（新增 `test/mutable-slots.mjs`，不虚构 render count 收益）。新增 CDP 套件 `tools/verify-ui-a11y.mjs`、`tools/verify-scrollbars.mjs`、`tools/verify-panel-state-table.mjs`，均接入 `verify:ui`/`test:ui`。
+- **S-09 方案 A**：新增 `docs/adr/0005-panel-state-domains.md`，正式承认 geometry 快照与 React 折叠态两个单一来源并取代 ADR-0001:101 的旧 S-09 口径；`tools/verify-panel-state-table.mjs` 以 15 步 / 82 断言覆盖加载→拖拽→折叠→恢复→重置→缩放→详情状态转换（全 PASS）。ADR-0001 已标 Accepted 并追记该范围修订。
+- **S-10 受限实验**：拖拽 rAF 复用已知高度写 `aria-valuenow`，`gbcrDuringMoves` 60→0、每步平均 1→0，跟手/上下钳制仍全 true；`LayoutCount` 仍为 69/69/69（基线 130，↓46.9%），未达原始 ≥50%；未采用会改变手感/ARIA 的下一步方案，待用户裁决。
+- **S-27 受限实验**：`prehashFileEvidence` 改用 WebCrypto 并把多余的 `stat` 去掉，全链路中位 14.21→7.90 ms（约 64% 基线，≤110% 达标）、`hashed.totalMs` 中位 4.93→3.68 ms、max 中位 6.29→4.97 ms；`p99` 中位 1.268→1.211 ms（仅 ↓4.5%），**仍不达原始 ↓≥50%**；未自行改口径，待用户单独明确同意。
+- **S-03 冻结基线差分（如实记为不通过）**：`tools/verify-split-equivalence.mjs` 对 75a53a0→64dc421 双跑 13 区 73 检，58 过 / 15 差，**不判等价**（exit 1）。差异全因 64dc421 混入 `/sam-rework` 客户端半边（新增导出/文案/样式/契约/返工 UI），其 host 半边到 f489b6b 才补齐，故 64dc421 当时 `test/client.mjs`、`test/i18n-keys.mjs` 两项红（当前 HEAD 已绿）。共有 30 个导出、纯函数/几何/桥接/acceptance/end 等一致；报告见 `docs/benchmarks/s03-split-equivalence.json` 与 ADR-0004 注记；不接入 CI，不擅自重写历史。
+- **最终验证**：`npm test` 22 个脚本全 exit 0；`npm run verify:ui` exit 0 —— 布局 200/200（8 视口）、dock 交互 64/64、a11y 43/43、滚动条 65/65、状态转换表 82/82；`node tools/build-client.mjs --check` 与重新装配的 `client.js` 逐字节一致。待用户决策：S-10/S-27 未达原始数字后接受修订口径还是继续投入结构方案；S-03 历史提交不一致是否另行处理。
+
+**架构决策记录（ADR）**：新增 `docs/adr/` 五篇——0001 HostGeometryAdapter 收敛几何组件对宿主内部 DOM 的强耦合（S-02/S-09）、0002 锁租约与 fail-closed 语义（S-14/S-32）、0003 projection 只读快照边界（S-20）、0004 client.js 单体拆分构建方案（S-03）、0005 面板几何/视图双状态域（S-09 方案 A）；配套零依赖装配原型 `tools/build-client.mjs`。
 
 **client.js 单体拆分落地（S-03/S-07）**：按 ADR-0004 把 `client.js` 拆为 `client/src/{i18n,styles,geometry,components,entry}.js` 五个 CommonJS 模块体，`tools/build-client.mjs` 升级为真实装配器（`--mode single` 拼接 + `--check` 契约锁 + 逐模块导出契约硬门禁），`client.js` 由 `--mode single` 重新生成（禁手改产物）；模块体逐字节包裹、不重缩进，保证 `INBOX_STYLE` 多行模板字面量样式字节不变。`test/build-client.mjs` 增强为真实 `client/src` 构建 + 目录契约 + 与已提交 `client.js` 的样式字节等价断言。验证全绿：`node test/build-client.mjs`、`--check`、`npm test`、`npm run verify:ui`（125/125 + 64/64）、`npm pack --dry-run`（136 文件）。
 
@@ -40,7 +48,7 @@
 
 基准数字出处：`docs/benchmarks/README.md`（D0 基线 `791109c`，S-27/S-28 修复后测于 `8ccf4af`/`a8de17a`，S-10/S-11 最终测于 `f99780b`）。
 
-**交付说明 · 部分达标与未验范围（如实记录）**：S-10 测量窗口 `gbcrDuringMoves=60`（每步 1 次无障碍同步回读，直接 pointermove 处理器内 0 次）命中 `≤60`/`≤1`，但 `LayoutCount` ↓47%、`LayoutDuration` ↓39% 未达计划 ≥50%，按部分达标交付；S-27 见上条；S-09 折叠态未入快照、状态转换表不完整；W1 的测试缺口：S-15 仅字符串断言而无 forced-colors 模拟、S-22 无 Firefox/浏览器级滚动条实测、S-08 仅测 760px 单点而未覆盖 700px 边界两侧、S-16 排序仅 3 条未测 10k 条、S-01 键盘只断言 ArrowUp/End 未覆盖向下/Home/焦点与 aria 同步、S-06 缺修复前后渲染计数对比、S-03 的行为等价仅由导出/样式/构建契约与交互审计间接证明。上述均为非阻断已知缺口；全量 `npm test`、`npm run verify:ui`（125/125 + 64/64）在最终工作树全绿。
+**交付说明 · 首轮部分达标与未验范围（历史记录，已由上方 WI-338 条目补齐/复核）**：S-10 测量窗口 `gbcrDuringMoves=60`（每步 1 次无障碍同步回读，直接 pointermove 处理器内 0 次）命中 `≤60`/`≤1`，但 `LayoutCount` ↓47%、`LayoutDuration` ↓39% 未达计划 ≥50%，按部分达标交付；S-27 见上条；S-09 折叠态未入快照、状态转换表不完整；W1 的测试缺口：S-15 仅字符串断言而无 forced-colors 模拟、S-22 无 Firefox/浏览器级滚动条实测、S-08 仅测 760px 单点而未覆盖 700px 边界两侧、S-16 排序仅 3 条未测 10k 条、S-01 键盘只断言 ArrowUp/End 未覆盖向下/Home/焦点与 aria 同步、S-06 缺修复前后渲染计数对比、S-03 的行为等价仅由导出/样式/构建契约与交互审计间接证明。上述均为非阻断已知缺口；全量 `npm test`、`npm run verify:ui`（125/125 + 64/64）在最终工作树全绿。**WI-338 续做后：S-01/06/08/15/16/22 已补证据，S-09 按批准方案 A 双状态域收口；S-10/S-27 仍不达原始数字，待用户裁决；S-03 差分揭示 64dc421 混入 rework 而判不等价，详见上。**
 
 ### Phase16 — SAM 工作项面板 A 方向：三态收件箱、阅读式详情与固定决定条
 - 列表由“逐项折叠的长页”改为三页签收件箱：**待处理**（含验收过期）/ **已验收** / **旧记录**，页签各自计数；待处理按等待人工处理优先排序（待验收、已退回、进行中、受阻、失败、已取消），同状态内按更新时间倒序。旧记录保持只读，不再占据活动列表。

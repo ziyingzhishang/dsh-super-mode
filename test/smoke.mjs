@@ -51,11 +51,14 @@ function testManifest() {
   for (const f of ["core/", "lib/", "tools/", "cordis.patch.yml", "README.md", "README.zh-CN.md", "docs/", "locale/*.json", "CHANGELOG.md", "HISTORY-GAPS.md"]) {
     (pkg.files || []).includes(f) ? ok(`files 覆盖 ${f}`) : fail(`files 未覆盖 ${f}`);
   }
-  for (const f of ["tools/ui-cdp.mjs", "tools/verify-ui-layout.mjs", "tools/verify-workitem-dock.mjs"]) {
+  for (const f of ["tools/ui-cdp.mjs", "tools/verify-ui-layout.mjs", "tools/verify-workitem-dock.mjs", "tools/verify-ui-a11y.mjs", "tools/verify-scrollbars.mjs", "tools/verify-panel-state-table.mjs"]) {
     existsSync(`${PKG}/${f}`) ? ok(`存在 ${f}`) : fail(`缺文件 ${f}`);
   }
-  pkg.scripts?.["verify:ui"] === "node tools/verify-ui-layout.mjs && node tools/verify-workitem-dock.mjs"
-    ? ok("verify:ui 命令覆盖布局与交互回归") : fail("verify:ui 命令缺失");
+  const uiGates = ["verify-ui-layout.mjs", "verify-workitem-dock.mjs", "verify-ui-a11y.mjs", "verify-scrollbars.mjs", "verify-panel-state-table.mjs"];
+  const verifyUiScript = pkg.scripts?.["verify:ui"] || "";
+  uiGates.every((script) => verifyUiScript.includes(script)) && pkg.scripts?.["test:ui"] === verifyUiScript
+    ? ok("verify:ui / test:ui 覆盖布局、交互、无障碍、滚动条与状态转换回归")
+    : fail("verify:ui 命令缺失或未覆盖全部 UI 回归门");
   for (const f of ["index.js", "client.js", "icon.svg"]) {
     (pkg.files || []).includes(f) ? ok(`files 覆盖 ${f}`) : fail(`files 未覆盖 ${f}`);
     existsSync(`${PKG}/${f}`) ? ok(`存在 ${f}`) : fail(`缺文件 ${f}`);

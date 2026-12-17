@@ -143,7 +143,7 @@ This localizes the agent-facing prose. Stored JSON keys, tool names, and status 
 
 ```bash
 npm test                                             # smoke + projection/publication + client render tests (no Chrome needed)
-npm run test:ui                                      # dynamic DOM checks: five-viewport layout + inbox/decision bar + interaction, theme, collapse, persistence and motion (needs Chrome)
+npm run test:ui                                      # dynamic DOM checks: 8 viewports + inbox/decision bar interaction, keyboard/ARIA, forced-colors/prefers-contrast, standard scrollbars and panel state table (needs Chrome)
 npm run verify:ui                                    # alias of test:ui
 npm run verify -- ~/.dsh/superagent-mode            # read-only event-chain validation
 npm run verify -- ~/.dsh/superagent-mode --state    # chain + byte-level state-digest reconciliation

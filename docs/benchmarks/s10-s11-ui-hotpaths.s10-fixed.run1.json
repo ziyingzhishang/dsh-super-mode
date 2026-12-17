@@ -1,0 +1,80 @@
+{
+  "benchmark": "ui-hotpaths (S-10 drag / S-11 mutation)",
+  "env": {
+    "node": "v24.14.1",
+    "platform": "darwin",
+    "arch": "arm64",
+    "release": "27.3.0",
+    "cpuModel": "Apple M4 Max",
+    "cpuCount": 16,
+    "chrome": "chrome-headless-shell",
+    "head": "remediation/sam-33-S10",
+    "run": "1",
+    "root": "dsh-super-mode",
+    "ts": "2026-12-17T06:18:40.384Z"
+  },
+  "config": {
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "dragSteps": 60,
+    "dragStepPx": 2,
+    "mutations": 100,
+    "mutationRafWait": 2
+  },
+  "totalMs": 5068.206,
+  "s10_drag": {
+    "startHeight": 250,
+    "finalHeight": 370,
+    "expectedHeight": 370,
+    "followsPointer": true,
+    "cap": 427,
+    "min": 160,
+    "clampUp": {
+      "height": 427,
+      "expected": 427,
+      "ok": true
+    },
+    "clampDown": {
+      "height": 160,
+      "expected": 160,
+      "ok": true
+    },
+    "gbcrDuringMoves": 0,
+    "avgGbcrPerMove": 0,
+    "metricsDelta": {
+      "LayoutCount": 69,
+      "LayoutDuration": 0.008,
+      "RecalcStyleCount": 124,
+      "RecalcStyleDuration": 0.045,
+      "ScriptDuration": 0.01,
+      "TaskDuration": 0.155,
+      "JSHeapUsedSize": 201804
+    }
+  },
+  "s11_mutation": {
+    "unrelatedMutations": 100,
+    "moCallbacks": 100,
+    "moRecords": 100,
+    "gbcrReads": 0,
+    "perMutation": {
+      "moCallbacks": 1,
+      "gbcrReads": 0,
+      "minMo": 1,
+      "maxMo": 1,
+      "minGbcr": 0,
+      "maxGbcr": 0
+    }
+  },
+  "s11_positiveCheck": {
+    "mutation": "data-phase: active -> hero",
+    "moCallbacksFired": true,
+    "gbcrRead": true,
+    "moCallbacks": 1,
+    "gbcr": 2,
+    "panelStillValid": true
+  },
+  "errors": [],
+  "harnessErrors": []
+}

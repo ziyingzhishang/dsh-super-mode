@@ -246,3 +246,77 @@ Layout 次数与耗时降幅均未达到计划中 ≥50% 的强化目标，予�
   实际布局成本已归零（`gbcrReads=0`）。该数字不随本次优化下降，属 API 固有限制而非未达标项。
 
 结果文件：`s10-s11-ui-hotpaths.run{1,2,3}.json`（HEAD=64dc421 + is-resizing 过滤）。
+
+## S-16 排序热路径（10k items，修复后）
+
+```bash
+node test/sort-evidence.mjs
+node tools/bench-sort-order.mjs --out docs/benchmarks/s16-sort-order.json
+```
+
+修复前 `sortedWorkitems` 在比较器内对左右两项反复 `Date.parse`（10k 数据集 34,388 次比较 →
+68,776 次解析，约 2n log n）。修复后 `timestampKey` 先装饰每项（`at` + `id` 的稳定键），比较器
+只读预计算字段，`Date.parse` 恰好 n = 10,000 次。
+
+| 指标 | 修复前参考实现（791109c） | 当前实现 | 结论 |
+|---|---|---|---|
+| 10k 排序中位耗时（5 轮，2 轮预热） | 6.092 ms | 1.866 ms | 3.27× 更快 |
+| 最小 / 最大耗时 | 5.906 / 6.618 ms | 1.690 / 2.170 ms | 无回退 |
+| `Date.parse` 调用次数 | 68,776 | 10,000 | 恰好 1 次/项，O(n) |
+| 排序结果（按 uid 与 tie 顺序） | 参考基线 | 完全一致 | 顺序 sha256 见下 |
+| 输入数组是否被修改 | — | 否 | 无副作用 |
+| 边界：缺失/非法/数字 epoch/数字字符串/时区偏移/负 epoch/特殊 id/等价 id | — | 全部保留旧语义 | 含 120 个重复 id tie、100 个 locale 等价 tie |
+
+- 数据集：10,000 项，sha256 `4afb872afc24b24bf71cffeb50351b019f4f700f90f21abd3d893114bd957753`；
+  4,431 个不同解析时间戳、433 个 tie 组（最大 2,260 项）、6,002 个 tied items；缺失 800、非法 1,020、
+  数字 400、数字字符串 440、特殊字符 id 1,473。
+- 确定性排序结果的 `uid` 顺序哈希在 `test/sort-evidence.mjs` 运行时打印为 `c03999ae4dea0f99…`，
+  当前与 791109c 参考比较器逐项相同（基准 JSON 记录 `identicalOrder: true`）。
+- 测试环境：Node v24.14.1，TZ 固定 UTC；时间为单机观察值，排序基准不接入 `npm test`（避免 CI 抖动），
+  `test/sort-evidence.mjs` 承担确定性断言。结果文件：`docs/benchmarks/s16-sort-order.json`。
+
+## WI-338 受限实验（S-10 / S-27，2026-12-17 续）
+
+原始验收条文不改写：S-10 的 Layout 次数/总耗时须较基线下降 ≥50%；S-27 的
+`p99EventLoopDelay` 须下降 ≥50% 且全链路 ≤110% 基线。两项实验都已落盘，**仍未全部达到原始数字目标**，
+因此按用户要求停在这里带回数据请示，不自行更换指标。
+
+### S-10 实验：拖拽 rAF 内复用已知高度写 aria-valuenow
+
+改动：`geometry.updateHandle(knownHeight)` 在拖拽 rAF flush 传入刚写入的 `pointer.value`，不再调用
+`panel.getBoundingClientRect()`；指针抬起后的 `syncPanel()` 仍回读一次。基准
+`node tools/bench-ui-hotpaths.mjs --tag s10-fixed` 结果：`s10-s11-ui-hotpaths.s10-fixed.run{1,2,3}.json`。
+
+| 指标 | 修复前基线 | W3a（f99780b） | 本实验（run1/2/3） | 原始目标 |
+|---|---|---|---|---|
+| `gbcrDuringMoves` / 每步平均 | 180 / 3 | 60 / 1 | **0 / 0** | ≤60 / ≤1（已过） |
+| `LayoutCount` | 130 | 69/69/68（↓47%） | **69/69/69（↓46.9%）** | ↓≥50%（**未达**） |
+| `LayoutDuration` | 均值 0.0077 s | 均值 0.0047 s | 0.008/0.005/0.007 s | ↓≥50%（**未达**） |
+| `RecalcStyleCount` | 186 | 124 | 124/124/124 | — |
+| 跟手 / 上钳 / 下钳 | true | true | true/true/true | 全 true |
+| S-11 `gbcrReads` / `moCallbacks` | 300 / 100 | 0 / 100 | 0/0/0、100/100/100 | 不回退 |
+
+结论：去掉最后一次回读后 `gbcrDuringMoves` 到 0，交互断言保持全 true；但 `LayoutCount` 仍是 69，
+说明剩余重排来自「每帧改一次影响布局的 height」，不是这次回读。原始 `≥50%` 目标未达；
+按 GAP-ANALYSIS 备选，下一步（低频提交/transform 预览）需用户先定手感与 ARIA 取舍，本次未擅自改交互。
+
+### S-27 实验：WebCrypto SHA-256 移出主线程 + 去掉多余 stat
+
+改动：`prehashFileEvidence` 改用 `crypto.webcrypto.subtle.digest("sha256")`（Node 在线程池计算），
+带 sha256 的 file 证据直接 `readFile`、去掉先 `stat` 再读的额外调用。基准同脚本同参数重跑 3 次：
+`s27-evidence-hash.webcrypto.run{1,2,3}.json`，`hashMatches=20`。
+
+| 指标 | D0 基线 | 首轮异步预哈希（a8de17a） | 本实验（run1/2/3） | 原始目标 |
+|---|---|---|---|---|
+| `hashed.totalMs`（锁内 done） | 12.39 ms | 5.14 ms | 3.679 / 5.620 / 2.942 ms（中位 3.679） | ≤110% 基线 |
+| `p99EventLoopDelayMs` | 1.263 / 1.268 / 1.271（中位 1.268） | 2.267 / 1.310 / 1.450（中位 1.450） | **1.174 / 1.238 / 1.211（中位 1.211，↓4.5%）** | ↓≥50%（**未达**） |
+| `maxEventLoopDelayMs`（锁内） | 13.06 / 13.53 / 14.57（中位 13.53） | 6.34 / 6.29 / 5.91（中位 6.29） | 4.28 / 6.98 / 4.97（中位 4.97，↓63.3%） | 参考 |
+| `prehashMaxEventLoopDelay` | — | 1.51–1.72 ms | 1.44–3.23 ms | 参考 |
+| `fullFlowTotalMs`（预哈希+锁内） | 基线锁内均值 12.39 ms | 14.21 / 14.19 / 14.73（115–119%） | **7.899 / 9.420 / 7.012（中位 7.899，约 64%）** | ≤110%（**已过**） |
+
+结论：移出主线程后全链路由 115–119% 降到 57–76%（中位 64%），`hashed.totalMs` 与 `max` 继续下降，
+p99 从 1.450 回落到 1.211（低于 D0 三次数值），但相对 D0 中位只降 4.5%，**未达写死的 ≥50%**。
+p99 采样粒度的争议不改变原指标，本轮不把它改称达标/改用 max 主判据；是否接受
+「全链路 ≤110% 已过 + 锁内/峰值显著改善 + p99 只小幅改善」的口径修订，需用户单独明确同意。
+下一步备选（若继续追字面 p99）：worker_threads、扩大采样窗口或 7 次中位数；或启用原先获准的
+`path+mtime+size` 缓存备选（只降热路径，需注明首次仍为异步哈希）。本次两项均未擅自实施。

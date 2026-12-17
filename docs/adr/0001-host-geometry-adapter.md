@@ -1,9 +1,13 @@
 # ADR-0001: HostGeometryAdapter — 收敛 SamPanelGeometry 对宿主内部 DOM 的强耦合
 
-**状态:** 提议（Proposed）
+**状态:** 已接受（Accepted；S-09 口径由 ADR-0005 修订）
 **日期:** 2026-12-17
 **决策者:** arch（架构 ADR 与几何适配重构）
 **关联发现:** S-02（P1）、S-09（P2）· 走查基线 `791109c9eaff0514d2598c91fdfba7863f7bfed4`
+
+> 2026-12-17 追记：用户批准 S-09 方案 A。ADR-0001:101 中「宽/高/折叠/手动高度收敛为单一
+> reducer/状态快照并由一个同步函数派生全部输出」的旧口径由 ADR-0005（面板双状态域）取代；
+> 本 ADR 的 HostGeometryAdapter 锚点契约本身不变。
 
 ## 背景
 

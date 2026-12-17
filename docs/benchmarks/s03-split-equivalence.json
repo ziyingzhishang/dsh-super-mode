@@ -1,0 +1,713 @@
+{
+  "schema": "s03-split-equivalence/v1",
+  "tool": "tools/verify-split-equivalence.mjs",
+  "generatedAt": "2026-12-17T06:29:18.304Z",
+  "node": "v24.14.1",
+  "platform": "darwin-arm64",
+  "timezone": "UTC",
+  "pre": {
+    "requested": "75a53a0",
+    "commit": "75a53a094a7b033bd89e6d393750212910ade2c9",
+    "author": "leixudong",
+    "date": "2026-12-17T10:55:25+08:00",
+    "subject": "fix(client): align inline artifact feedback styles; refresh UI audit reports and docs\n"
+  },
+  "post": {
+    "requested": "64dc421",
+    "commit": "64dc421f5d8a136ffdb1a2f8b322c7b84b6ea410",
+    "author": "leixudong",
+    "date": "2026-12-17T11:21:59+08:00",
+    "subject": "refactor(client): split client.js into client/src modules; real assembler + build test (S-03/S-07)\n"
+  },
+  "relationship": {
+    "postParent": "75a53a094a7b033bd89e6d393750212910ade2c9",
+    "directChild": true,
+    "reworkMentions": {
+      "preClient": 0,
+      "postClient": 202
+    }
+  },
+  "method": [
+    "git archive both revisions (no working-tree reads)",
+    "load both client.js bundles through window.__ModuleLoader__ with a minimal React stub",
+    "compare export surface, constants/i18n/styles, pure helper transcripts, preferences, locale, geometry and bridge seams",
+    "reload archived lib/command-contract.js modules; extract and evaluate each client's inlined generated contract",
+    "render SamWorkitemDock with a deterministic hooks runtime for legacy/rework fixtures",
+    "run every archived test/*.mjs from npm test plus test/build-client.mjs"
+  ],
+  "verdict": {
+    "equivalent": false,
+    "exitCode": 1,
+    "areas": 13,
+    "areasPassed": 8,
+    "areasFailed": 5,
+    "checks": 73,
+    "checksFailed": 15,
+    "failedAreas": [
+      "exports",
+      "constants",
+      "command-contract-inlined",
+      "render",
+      "existing-tests"
+    ]
+  },
+  "areas": [
+    {
+      "id": "archive",
+      "title": "git archive extraction and commit relationship",
+      "status": "pass",
+      "checks": [
+        {
+          "name": "post is a direct child of pre",
+          "equal": true
+        },
+        {
+          "name": "client.js exists in both archives",
+          "equal": true
+        }
+      ]
+    },
+    {
+      "id": "bundle-load",
+      "title": "window.__ModuleLoader__ registration and factory contract",
+      "status": "pass",
+      "checks": [
+        {
+          "name": "loader registration shape",
+          "equal": true
+        },
+        {
+          "name": "require module ids",
+          "equal": true
+        },
+        {
+          "name": "factory returns an object",
+          "equal": true
+        }
+      ]
+    },
+    {
+      "id": "exports",
+      "title": "export surface (manifest contract)",
+      "status": "fail",
+      "checks": [
+        {
+          "name": "export key set",
+          "equal": false,
+          "preDigest": "663232724869088e",
+          "postDigest": "04380ef72a74db68"
+        },
+        {
+          "name": "typeof of common exports",
+          "equal": true
+        },
+        {
+          "name": "function arity of common exports",
+          "equal": true
+        }
+      ]
+    },
+    {
+      "id": "constants",
+      "title": "top-level style, breakpoint, key and i18n constants",
+      "status": "fail",
+      "checks": [
+        {
+          "name": "STYLE_TEXT",
+          "equal": true
+        },
+        {
+          "name": "INBOX_STYLE",
+          "equal": false,
+          "preDigest": "c6c156e92ffa0242",
+          "postDigest": "37e5261da3b2fc44"
+        },
+        {
+          "name": "BREAKPOINTS",
+          "equal": true
+        },
+        {
+          "name": "PROJECTION_KEY",
+          "equal": true
+        },
+        {
+          "name": "PANEL_HEIGHT_STORAGE_KEY",
+          "equal": true
+        },
+        {
+          "name": "PANEL_COLLAPSED_STORAGE_KEY",
+          "equal": true
+        },
+        {
+          "name": "inject dependency list",
+          "equal": true
+        },
+        {
+          "name": "MESSAGES locale key set",
+          "equal": false,
+          "preDigest": "31f6acc3902e87ed",
+          "postDigest": "6e4b5ac20ba5f606"
+        },
+        {
+          "name": "MESSAGES zh text values",
+          "equal": false,
+          "preDigest": "0bce86bc1f45d342",
+          "postDigest": "592a2e96613804a8"
+        },
+        {
+          "name": "MESSAGES en text values",
+          "equal": false,
+          "preDigest": "0cda7c3e9ce8f021",
+          "postDigest": "bafbd523ae1001ef"
+        }
+      ]
+    },
+    {
+      "id": "pure-helpers",
+      "title": "behavior transcripts for exported pure/dock helper seams",
+      "status": "pass",
+      "checks": [
+        {
+          "name": "timestampKey",
+          "equal": true
+        },
+        {
+          "name": "workitemBucket",
+          "equal": true
+        },
+        {
+          "name": "dockSummary",
+          "equal": true
+        },
+        {
+          "name": "dockSummaryFallback",
+          "equal": true
+        },
+        {
+          "name": "sortedWorkitems10kOrder",
+          "equal": true
+        },
+        {
+          "name": "sortedWorkitemsEdge",
+          "equal": true
+        },
+        {
+          "name": "artifactTarget",
+          "equal": true
+        },
+        {
+          "name": "fileAddressFor",
+          "equal": true
+        },
+        {
+          "name": "derivePanelGeometry",
+          "equal": true
+        },
+        {
+          "name": "hostGeometryAdapterShape",
+          "equal": true
+        },
+        {
+          "name": "samPanelGeometryShape",
+          "equal": true
+        }
+      ]
+    },
+    {
+      "id": "preferences",
+      "title": "panel height / collapsed preference helpers",
+      "status": "pass",
+      "checks": [
+        {
+          "name": "preference transcript",
+          "equal": true
+        }
+      ]
+    },
+    {
+      "id": "locale",
+      "title": "resolveLocale and time formatting",
+      "status": "pass",
+      "checks": [
+        {
+          "name": "resolveLocale transcript",
+          "equal": true
+        },
+        {
+          "name": "timeText / clockText transcript",
+          "equal": true
+        }
+      ]
+    },
+    {
+      "id": "geometry",
+      "title": "derivePanelGeometry matrix and geometry adapter surface",
+      "status": "pass",
+      "checks": [
+        {
+          "name": "derivePanelGeometry matrix",
+          "equal": true
+        },
+        {
+          "name": "HostGeometryAdapter keys",
+          "equal": true
+        },
+        {
+          "name": "SamPanelGeometry shape",
+          "equal": true
+        }
+      ]
+    },
+    {
+      "id": "bridges",
+      "title": "acceptance / end submitters and artifact opener transcripts",
+      "status": "pass",
+      "checks": [
+        {
+          "name": "createAcceptanceSubmitter transcript",
+          "equal": true
+        },
+        {
+          "name": "createEndSubmitter transcript",
+          "equal": true
+        },
+        {
+          "name": "createArtifactOpener transcript",
+          "equal": true
+        }
+      ]
+    },
+    {
+      "id": "command-contract-lib",
+      "title": "archived lib/command-contract.js + core command modules",
+      "status": "pass",
+      "checks": [
+        {
+          "name": "libExports",
+          "equal": true
+        },
+        {
+          "name": "libContract",
+          "equal": true
+        },
+        {
+          "name": "libBehavior",
+          "equal": true
+        },
+        {
+          "name": "acceptanceExports",
+          "equal": true
+        },
+        {
+          "name": "endExports",
+          "equal": true
+        },
+        {
+          "name": "acceptanceShape",
+          "equal": true
+        },
+        {
+          "name": "endShape",
+          "equal": true
+        }
+      ]
+    },
+    {
+      "id": "command-contract-inlined",
+      "title": "generated command-contract copy inlined in client.js",
+      "status": "fail",
+      "checks": [
+        {
+          "name": "inlined declarations",
+          "equal": false,
+          "preDigest": "c3120557fc6b2fb1",
+          "postDigest": "758cd33ce64349fb"
+        },
+        {
+          "name": "inlined code",
+          "equal": false,
+          "preDigest": "6eeaf18ae55ee87f",
+          "postDigest": "7289537e005b1b46"
+        },
+        {
+          "name": "inlined acceptance/end behavior",
+          "equal": true
+        },
+        {
+          "name": "inlined COMMAND_CONTRACT",
+          "equal": false,
+          "preDigest": "ba5a365fd137bd68",
+          "postDigest": "3e522e62cf124da9"
+        },
+        {
+          "name": "inlined copy equals own generator output (pre, post)",
+          "equal": false,
+          "preDigest": "b5bea41b6c623f7c",
+          "postDigest": "fcbcf165908dd18a"
+        },
+        {
+          "name": "inlined copy equals own lib behavior (pre, post)",
+          "equal": true
+        }
+      ]
+    },
+    {
+      "id": "render",
+      "title": "SamWorkitemDock React-hook render transcript",
+      "status": "fail",
+      "checks": [
+        {
+          "name": "list snapshot: empty",
+          "equal": true
+        },
+        {
+          "name": "list snapshot: pending",
+          "equal": true
+        },
+        {
+          "name": "list snapshot: accepted",
+          "equal": true
+        },
+        {
+          "name": "list snapshot: rejected",
+          "equal": true
+        },
+        {
+          "name": "list snapshot: legacy",
+          "equal": true
+        },
+        {
+          "name": "list snapshot: mixed",
+          "equal": true
+        },
+        {
+          "name": "detail snapshot: pending",
+          "equal": true
+        },
+        {
+          "name": "detail snapshot: accepted",
+          "equal": true
+        },
+        {
+          "name": "detail snapshot: rejected",
+          "equal": false,
+          "preDigest": "e0db914f008b5011",
+          "postDigest": "84f0f978505463ce"
+        },
+        {
+          "name": "detail snapshot: legacy",
+          "equal": true
+        },
+        {
+          "name": "detail snapshot: mixed",
+          "equal": false,
+          "preDigest": "35fea3f52047b230",
+          "postDigest": "e18d69c7f460da04"
+        },
+        {
+          "name": "detail snapshot: rework-linked fixture",
+          "equal": false,
+          "preDigest": "ff2713b4e3b44e01",
+          "postDigest": "9dc83594a2037e95"
+        },
+        {
+          "name": "SamWorkitemDock hook sequence",
+          "equal": false,
+          "preDigest": "1f67c7977eeb485f",
+          "postDigest": "bf29f07a71f91fb2"
+        }
+      ]
+    },
+    {
+      "id": "existing-tests",
+      "title": "archived test suite exit codes (npm test + build-client)",
+      "status": "fail",
+      "checks": [
+        {
+          "name": "test/smoke.mjs exit code",
+          "equal": true
+        },
+        {
+          "name": "test/projection.mjs exit code",
+          "equal": true
+        },
+        {
+          "name": "test/acceptance.mjs exit code",
+          "equal": true
+        },
+        {
+          "name": "test/auto-accept.mjs exit code",
+          "equal": true
+        },
+        {
+          "name": "test/end.mjs exit code",
+          "equal": true
+        },
+        {
+          "name": "test/client.mjs exit code",
+          "equal": false,
+          "preDigest": "5feceb66ffc86f38",
+          "postDigest": "6b86b273ff34fce1"
+        },
+        {
+          "name": "test/i18n-keys.mjs exit code",
+          "equal": false,
+          "preDigest": "5feceb66ffc86f38",
+          "postDigest": "6b86b273ff34fce1"
+        },
+        {
+          "name": "test/hook-first-null.mjs exit code",
+          "equal": true
+        },
+        {
+          "name": "test/build-client.mjs exit code",
+          "equal": true
+        }
+      ]
+    }
+  ],
+  "differences": [
+    {
+      "area": "exports",
+      "check": "export key set",
+      "summary": "post has 31 exports, pre has 30; only in post: createReworkSubmitter; only in pre: (none)",
+      "evidence": {
+        "preCount": 30,
+        "postCount": 31,
+        "onlyPre": [],
+        "onlyPost": [
+          "createReworkSubmitter"
+        ]
+      }
+    },
+    {
+      "area": "constants",
+      "check": "INBOX_STYLE",
+      "summary": "INBOX_STYLE differs (pre 25961 chars, post 28520 chars; rework mentions 0 -> 13)",
+      "evidence": {
+        "preLength": 25961,
+        "postLength": 28520
+      }
+    },
+    {
+      "area": "constants",
+      "check": "MESSAGES locale key set",
+      "summary": "MESSAGES key set differs: +20 / -0 keys (per locale)",
+      "evidence": {
+        "added": [
+          "inbox.reworkCount",
+          "inbox.reworkFrom",
+          "rework.basis",
+          "rework.button",
+          "rework.eyebrow",
+          "rework.failed",
+          "rework.fromLabel",
+          "rework.help",
+          "rework.historyTitle",
+          "rework.needNote",
+          "rework.noHost",
+          "rework.openRework",
+          "rework.openSource",
+          "rework.pending",
+          "rework.recorded",
+          "rework.relationTitle",
+          "rework.reviewNote",
+          "rework.startedAt",
+          "rework.title",
+          "rework.working"
+        ],
+        "removed": []
+      }
+    },
+    {
+      "area": "constants",
+      "check": "MESSAGES zh text values",
+      "summary": "MESSAGES.zh text differs: 1 changed shared key(s) [accept.help], 20 added key(s)",
+      "evidence": {
+        "changed": [
+          {
+            "key": "accept.help",
+            "pre": "验收意见选填；留空也可以接受或退回。提交后由宿主命令直接记账。",
+            "post": "验收意见选填。提交只记录验收结论，不会自动通知 AI；不通过后需点「让 AI 按意见修改」才会创建返工单并唤醒当前会话。"
+          }
+        ],
+        "added": [
+          "inbox.reworkCount",
+          "inbox.reworkFrom",
+          "rework.basis",
+          "rework.button",
+          "rework.eyebrow",
+          "rework.failed",
+          "rework.fromLabel",
+          "rework.help",
+          "rework.historyTitle",
+          "rework.needNote",
+          "rework.noHost",
+          "rework.openRework",
+          "rework.openSource",
+          "rework.pending",
+          "rework.recorded",
+          "rework.relationTitle",
+          "rework.reviewNote",
+          "rework.startedAt",
+          "rework.title",
+          "rework.working"
+        ]
+      }
+    },
+    {
+      "area": "constants",
+      "check": "MESSAGES en text values",
+      "summary": "MESSAGES.en text differs: 1 changed shared key(s) [accept.help], 20 added key(s)",
+      "evidence": {
+        "changed": [
+          {
+            "key": "accept.help",
+            "pre": "The acceptance note is optional; accept or reject with it left blank. The host command records the verdict directly.",
+            "post": "The note is optional. Submitting only records the verdict and never wakes the AI; after a rejection, use “Ask AI to apply comments” to create a rework item and ... (181 chars)"
+          }
+        ],
+        "added": [
+          "inbox.reworkCount",
+          "inbox.reworkFrom",
+          "rework.basis",
+          "rework.button",
+          "rework.eyebrow",
+          "rework.failed",
+          "rework.fromLabel",
+          "rework.help",
+          "rework.historyTitle",
+          "rework.needNote",
+          "rework.noHost",
+          "rework.openRework",
+          "rework.openSource",
+          "rework.pending",
+          "rework.recorded",
+          "rework.relationTitle",
+          "rework.reviewNote",
+          "rework.startedAt",
+          "rework.title",
+          "rework.working"
+        ]
+      }
+    },
+    {
+      "area": "command-contract-inlined",
+      "check": "inlined declarations",
+      "summary": "post inlines 14 declarations vs pre 10",
+      "evidence": {
+        "added": [
+          "REWORK_COMMAND",
+          "parseReworkInput",
+          "formatReworkInput",
+          "validateReworkPayload"
+        ],
+        "removed": []
+      }
+    },
+    {
+      "area": "command-contract-inlined",
+      "check": "inlined code",
+      "summary": "inlined contract differs: pre 5678 chars, post 6889 chars; rework mentions 0 -> 11",
+      "evidence": {
+        "preLength": 5678,
+        "postLength": 6889
+      }
+    },
+    {
+      "area": "command-contract-inlined",
+      "check": "inlined COMMAND_CONTRACT",
+      "summary": "inlined COMMAND_CONTRACT differs",
+      "evidence": {
+        "preCommands": [
+          "sam-review",
+          "sam-end"
+        ],
+        "postCommands": [
+          "sam-review",
+          "sam-end",
+          "sam-rework"
+        ]
+      }
+    },
+    {
+      "area": "command-contract-inlined",
+      "check": "inlined copy equals own generator output (pre, post)",
+      "summary": "inlined copy vs generator: pre equal, post not equal",
+      "evidence": {
+        "preEqual": true,
+        "postEqual": false,
+        "generatorLengths": [
+          5678,
+          5678
+        ]
+      }
+    },
+    {
+      "area": "render",
+      "check": "detail snapshot: rejected",
+      "summary": "detail snapshot differs for fixture \"rejected\" (pre 174 nodes, post 204 nodes)",
+      "evidence": {
+        "postContainsRework": true
+      }
+    },
+    {
+      "area": "render",
+      "check": "detail snapshot: mixed",
+      "summary": "detail snapshot differs for fixture \"mixed\" (pre 174 nodes, post 204 nodes)",
+      "evidence": {
+        "postContainsRework": true
+      }
+    },
+    {
+      "area": "render",
+      "check": "detail snapshot: rework-linked fixture",
+      "summary": "rework-linked detail snapshot differs (post renders rework source/relations)"
+    },
+    {
+      "area": "render",
+      "check": "SamWorkitemDock hook sequence",
+      "summary": "hook sequence differs: pre 22 hooks, post 23; first divergence at index 11 (useRef -> useState)",
+      "evidence": {
+        "preLength": 22,
+        "postLength": 23,
+        "firstDivergenceIndex": 11,
+        "preAtDivergence": "useRef",
+        "postAtDivergence": "useState",
+        "commonPrefixLength": 11
+      }
+    },
+    {
+      "area": "existing-tests",
+      "check": "test/client.mjs exit code",
+      "summary": "test/client.mjs: pre exit 0, post exit 1 — inlined client contract is byte-identical to the generator output",
+      "evidence": {
+        "preExit": 0,
+        "postExit": 1,
+        "postAssertion": "inlined client contract is byte-identical to the generator output"
+      }
+    },
+    {
+      "area": "existing-tests",
+      "check": "test/i18n-keys.mjs exit code",
+      "summary": "test/i18n-keys.mjs: pre exit 0, post exit 1 — the merged key inventory matches docs/i18n-keys.snapshot.json",
+      "evidence": {
+        "preExit": 0,
+        "postExit": 1,
+        "postAssertion": "the merged key inventory matches docs/i18n-keys.snapshot.json"
+      }
+    }
+  ],
+  "informational": [
+    {
+      "area": "bundle-load",
+      "note": "factory require(\"react\") calls: pre 1, post 2 (chunk wrappers); both resolve the same module id."
+    }
+  ],
+  "notes": [
+    "All differing areas are consistent with the client half of /sam-rework landing inside the split commit: createReworkSubmitter is exported, 20 new rework.* i18n keys exist per locale, INBOX_STYLE gains rework rules, the inlined contract gains REWORK_COMMAND, and the hook/render transcript gains one useState plus rejected-detail rework UI.",
+    "The host half of /sam-rework is not in 64dc421 (lib/command-contract.js has no REWORK_COMMAND there); the later commit f489b6b adds core/rework-command.js and regenerates lib/command-contract.js.",
+    "At 64dc421 the split commit therefore also leaves two npm-test suites red: test/client.mjs (inlined contract != generator) and test/i18n-keys.mjs (merged key snapshot lags the new messages). Both pass at 75a53a0.",
+    "The 30 shared exports, all acceptance/end contract behavior, all legacy list/detail snapshots and the command-module transcripts match. Only the additive rework surface and its knock-on test/render effects differ."
+  ]
+}

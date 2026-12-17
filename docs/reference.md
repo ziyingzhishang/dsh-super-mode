@@ -196,7 +196,7 @@ SAM's patch **no longer configures** `tool-result-pruner`'s `thresholdChars / he
 npm test                         # smoke + projection/publication + dependency-free client render tests
 node test/projection.mjs         # projection fold, publication and optional registration
 node test/client.mjs             # dock rendering, acceptance submitter, and command wiring
-npm run verify:ui                 # five-viewport layout + inbox detail/decision-bar audit + interaction, theme and collapse audit (needs chrome-headless-shell)
+npm run verify:ui                 # 8-viewport layout + inbox interaction + keyboard/ARIA + forced-colors/prefers-contrast + scrollbar + panel state-table audits (needs chrome-headless-shell)
 npm run verify -- <stateDir>      # read-only event-chain validation
 npm run verify -- <stateDir> --state  # chain + byte-level current-state reconciliation
 npm run bootstrap -- <stateDir>   # first migration / add a state.checkpoint to an old chain

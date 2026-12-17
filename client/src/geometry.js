@@ -313,15 +313,18 @@ var BREAKPOINTS = styles.BREAKPOINTS;
 
         function applyWidth() { syncPanel(); }
 
-        function updateHandle() {
+        function updateHandle(knownHeight) {
           if (!handle) return;
           const low = minHeight();
           const high = Math.max(low, geometry.cap);
-          // aria-valuenow is the rendered value; in auto-height mode the CSS
-          // decides the height, so the DOM rect remains the only source for it
-          // (aria-valuemin/max still derive from the state snapshot).
-          const rect = panel.getBoundingClientRect();
-          const rendered = Math.round(rect.height);
+          // aria-valuenow is the rendered value. During a keyboard/reset sync
+          // the CSS decides the height, so the DOM rect is the source; during
+          // an S-10 drag rAF the clamped pointer value IS the height we just
+          // wrote to --sam-panel-height, so reuse it and avoid another layout
+          // read in the move window. The pointer-up sync still measures once.
+          const rendered = Number.isFinite(knownHeight)
+            ? Math.round(knownHeight)
+            : Math.round(panel.getBoundingClientRect().height);
           handle.setAttribute("aria-valuemin", String(low));
           handle.setAttribute("aria-valuemax", String(high));
           if (Number.isFinite(rendered) && rendered > 0) {
@@ -561,7 +564,7 @@ var BREAKPOINTS = styles.BREAKPOINTS;
               if (destroyed || !pointer) return;
               geometry.height = pointer.value + "px";
               setPanelVar("--sam-panel-height", geometry.height);
-              updateHandle();
+              updateHandle(pointer.value);
             });
           }
         }

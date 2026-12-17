@@ -1,0 +1,1100 @@
+{
+  "generatedAt": "2026-12-17T06:32:44.715Z",
+  "harness": "chrome-headless-shell over CDP: Input.dispatchKeyEvent / Input.dispatchMouseEvent, Emulation.setEmulatedMedia; live DOM and computed-style measurements only (no screenshot-coordinate assertions)",
+  "source": "client.js served unchanged by tools/ui-cdp.mjs; host variant at 1440x900",
+  "repoRoot": "/Users/xudong/Documents/dsh-super-mode",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "storageKey": "superagent-mode:sam-panel-height.v1",
+  "passed": true,
+  "summary": {
+    "checks": 43,
+    "passed": 43,
+    "failed": 0
+  },
+  "checks": [
+    {
+      "id": "s01.start.separator-semantics",
+      "label": "the resizer is role=separator, aria-orientation=horizontal and tabindex=0",
+      "ok": true,
+      "evidence": {
+        "role": "separator",
+        "orientation": "horizontal",
+        "tabindex": "0"
+      }
+    },
+    {
+      "id": "s01.start.aria-bounds-and-now",
+      "label": "aria-valuemin is 160, aria-valuemax is higher, and aria-valuenow matches the rendered height within 1px",
+      "ok": true,
+      "evidence": {
+        "ariaMin": "160",
+        "ariaMax": "427",
+        "ariaNow": "250",
+        "roundedHeight": 250
+      }
+    },
+    {
+      "id": "s01.start.storage-semantics",
+      "label": "localStorage is absent in auto mode or holds a finite manual value when the fixture starts from a saved height",
+      "ok": true,
+      "evidence": {
+        "storage": null,
+        "auto": true,
+        "inlineHeight": "",
+        "height": 250
+      }
+    },
+    {
+      "id": "s01.focus.tab-reaches-resizer",
+      "label": "real keyboard Tab traversal moves document.activeElement to the [data-sam-panel-resize] handle",
+      "ok": true,
+      "evidence": {
+        "tabs": 1,
+        "startedOnBody": true,
+        "activeElement": "DIV.sam-resizer"
+      }
+    },
+    {
+      "id": "s01.focus.focus-visible",
+      "label": "the Tab-focused resizer matches :focus-visible after CDP Input.dispatchKeyEvent Tab",
+      "ok": true,
+      "evidence": {
+        "focusVisible": true,
+        "activeIsResizer": true
+      }
+    },
+    {
+      "id": "s01.focus.outline-visible",
+      "label": "the focused resizer has a visible computed outline (style not none, width > 0)",
+      "ok": true,
+      "evidence": {
+        "outlineWidth": 2,
+        "outlineStyle": "solid",
+        "outlineColor": "rgb(29, 97, 208)",
+        "outlineOffset": "-2px"
+      }
+    },
+    {
+      "id": "s01.key.arrow-up-from-initial",
+      "label": "ArrowUp raises the panel by 24px from the fixture's starting height (clamped to the cap)",
+      "ok": true,
+      "evidence": {
+        "before": 250,
+        "after": 274,
+        "expected": 274,
+        "ariaNow": "274",
+        "storage": "274",
+        "ariaMax": "427"
+      }
+    },
+    {
+      "id": "s01.key.home-snaps-to-min",
+      "label": "Home snaps the rendered height to aria-valuemin",
+      "ok": true,
+      "evidence": {
+        "height": 160,
+        "ariaNow": "160",
+        "ariaMin": "160",
+        "storage": "160"
+      }
+    },
+    {
+      "id": "s01.key.arrow-down-clamped-at-min",
+      "label": "ArrowDown at aria-valuemin leaves height, aria-valuenow and storage unchanged",
+      "ok": true,
+      "evidence": {
+        "before": {
+          "height": 160,
+          "ariaNow": "160",
+          "storage": "160"
+        },
+        "after": {
+          "height": 160,
+          "ariaNow": "160",
+          "storage": "160"
+        }
+      }
+    },
+    {
+      "id": "s01.key.arrow-up-step-24",
+      "label": "ArrowUp from the minimum raises the rendered height by 24px",
+      "ok": true,
+      "evidence": {
+        "before": 160,
+        "after": 184,
+        "expected": 184,
+        "ariaNow": "184",
+        "storage": "184"
+      }
+    },
+    {
+      "id": "s01.key.arrow-down-step-24",
+      "label": "ArrowDown from min+24 lowers the rendered height by 24px",
+      "ok": true,
+      "evidence": {
+        "before": 184,
+        "after": 160,
+        "expected": 160,
+        "ariaNow": "160",
+        "storage": "160"
+      }
+    },
+    {
+      "id": "s01.key.shift-arrow-up-4x-step",
+      "label": "Shift+ArrowUp applies 4x the step (96px)",
+      "ok": true,
+      "evidence": {
+        "before": 160,
+        "after": 256,
+        "expected": 256,
+        "ariaNow": "256",
+        "storage": "256"
+      }
+    },
+    {
+      "id": "s01.key.end-snaps-to-max",
+      "label": "End snaps the rendered height to aria-valuemax",
+      "ok": true,
+      "evidence": {
+        "height": 427,
+        "ariaNow": "427",
+        "ariaMax": "427",
+        "storage": "427"
+      }
+    },
+    {
+      "id": "s01.key.arrow-up-clamped-at-max",
+      "label": "ArrowUp at aria-valuemax leaves height, aria-valuenow and storage unchanged",
+      "ok": true,
+      "evidence": {
+        "before": {
+          "height": 427,
+          "ariaNow": "427",
+          "storage": "427"
+        },
+        "after": {
+          "height": 427,
+          "ariaNow": "427",
+          "storage": "427"
+        }
+      }
+    },
+    {
+      "id": "s01.key.home-after-max",
+      "label": "Home after clamping at the cap returns the panel to aria-valuemin",
+      "ok": true,
+      "evidence": {
+        "height": 160,
+        "ariaNow": "160",
+        "ariaMin": "160",
+        "storage": "160"
+      }
+    },
+    {
+      "id": "s01.aria.valuenow-tracks-height",
+      "label": "after every key step aria-valuenow equals the rounded rendered panel height (±1px)",
+      "ok": true,
+      "evidence": {
+        "steps": 9,
+        "mismatches": []
+      }
+    },
+    {
+      "id": "s01.storage.manual-height-synced",
+      "label": "after every key step localStorage holds the rounded manual panel height",
+      "ok": true,
+      "evidence": {
+        "steps": 9,
+        "mismatches": []
+      }
+    },
+    {
+      "id": "s01.aria.bounds-stable",
+      "label": "aria-valuemin/max stay fixed and aria-valuenow stays within them for every key step",
+      "ok": true,
+      "evidence": {
+        "expectedMin": 160,
+        "expectedMax": 427,
+        "mismatches": []
+      }
+    },
+    {
+      "id": "s01.key.no-page-scroll",
+      "label": "handled Arrow/Home/End keys do not scroll the page (preventDefault)",
+      "ok": true,
+      "evidence": {
+        "baselineScrollY": 0,
+        "mismatches": []
+      }
+    },
+    {
+      "id": "s01.focus.retained-during-keys",
+      "label": "the resizer keeps keyboard focus and :focus-visible after every key step",
+      "ok": true,
+      "evidence": {
+        "steps": 9,
+        "mismatches": []
+      }
+    },
+    {
+      "id": "s15.baseline.default-theme",
+      "label": "before emulation the default theme is active: no forced-colors/contrast, 1px solid panel border, shadow present",
+      "ok": true,
+      "evidence": {
+        "forced": false,
+        "contrast": false,
+        "panelBorder": "1px solid rgb(198, 185, 163)",
+        "panelBackground": "rgb(255, 253, 246)",
+        "panelBoxShadow": "rgba(72, 49, 17, 0.106) 0px 12px 36px 0px, rgb(255, 255, 255) 0px 1px 0px 0px inset"
+      }
+    },
+    {
+      "id": "s15.baseline.sampled-nodes",
+      "label": "panel, row, selected tab, unselected tab, resizer and its grip are all present to sample",
+      "ok": true,
+      "evidence": {
+        "panel": true,
+        "row": true,
+        "selectedTab": true,
+        "unselectedTab": true,
+        "resizer": true,
+        "gripWidth": "36px",
+        "selectedRows": 0
+      }
+    },
+    {
+      "id": "s15.baseline.focus-visible",
+      "label": "the resizer is still keyboard-focused with :focus-visible entering the media-feature checks",
+      "ok": true,
+      "evidence": {
+        "isResizer": true,
+        "focusVisible": true,
+        "outlineWidth": "2px",
+        "outlineStyle": "solid",
+        "outlineColor": "rgb(29, 97, 208)"
+      }
+    },
+    {
+      "id": "s15.forced.match-media",
+      "label": "Emulation.setEmulatedMedia makes matchMedia('(forced-colors: active)') true",
+      "ok": true,
+      "evidence": {
+        "forced": true,
+        "contrast": false
+      }
+    },
+    {
+      "id": "s15.forced.panel-system-colors",
+      "label": "forced colors remap the panel background/foreground/border to system colors and drop the default shadow",
+      "ok": true,
+      "evidence": {
+        "before": {
+          "backgroundColor": "rgb(255, 253, 246)",
+          "color": "rgb(43, 39, 33)",
+          "border": "1px solid rgb(198, 185, 163)",
+          "boxShadow": "rgba(72, 49, 17, 0.106) 0px 12px 36px 0px, rgb(255, 255, 255) 0px 1px 0px 0px inset"
+        },
+        "after": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "color": "rgb(0, 0, 0)",
+          "border": "1px solid rgb(0, 0, 0)",
+          "boxShadow": "none"
+        }
+      }
+    },
+    {
+      "id": "s15.forced.row-border",
+      "label": "forced colors give list rows a solid system-color border and an opaque system background",
+      "ok": true,
+      "evidence": {
+        "before": {
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "border": "0px none rgb(43, 39, 33)"
+        },
+        "after": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "border": "1px solid rgb(0, 0, 0)"
+        }
+      }
+    },
+    {
+      "id": "s15.forced.selected-tab-distinguishable",
+      "label": "the selected tab maps to Highlight/HighlightText, differs from unselected tabs, and keeps >=3:1 text contrast",
+      "ok": true,
+      "evidence": {
+        "before": {
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "color": "rgb(46, 41, 33)"
+        },
+        "after": {
+          "backgroundColor": "rgba(5, 0, 73, 0.8)",
+          "color": "rgb(255, 255, 255)"
+        },
+        "unselected": {
+          "backgroundColor": "rgba(255, 255, 255, 0)",
+          "color": "rgb(0, 0, 0)"
+        },
+        "contrast": 11.3,
+        "selectedRowsWithAriaSelected": 0
+      }
+    },
+    {
+      "id": "s15.forced.resizer-separator",
+      "label": "the resizer gets an opaque ButtonText background that contrasts >=3:1 with the Canvas panel",
+      "ok": true,
+      "evidence": {
+        "before": "rgba(0, 0, 0, 0)",
+        "after": "rgb(0, 0, 0)",
+        "panelBackground": "rgb(255, 255, 255)",
+        "contrast": 21
+      }
+    },
+    {
+      "id": "s15.forced.resizer-grip",
+      "label": "the resizer grip stays visible in forced colors (its background changes and contrasts with the resizer band)",
+      "ok": true,
+      "evidence": {
+        "before": "rgb(216, 203, 182)",
+        "after": "rgb(255, 255, 255)",
+        "contrast": 21,
+        "gripSize": "36px x 3px"
+      }
+    },
+    {
+      "id": "s15.forced.focus-ring",
+      "label": "the keyboard-focused resizer keeps a visible >=2px solid system Highlight outline (contrast >=3:1)",
+      "ok": true,
+      "evidence": {
+        "before": {
+          "width": "2px",
+          "style": "solid",
+          "color": "rgb(29, 97, 208)"
+        },
+        "after": {
+          "width": "2px",
+          "style": "solid",
+          "color": "rgba(5, 0, 73, 0.8)"
+        },
+        "focusVisible": true,
+        "contrast": 11.3
+      }
+    },
+    {
+      "id": "s15.reset.forced-colors-cleared",
+      "label": "clearing the emulated media makes both matchMedia queries false again",
+      "ok": true,
+      "evidence": {
+        "forced": false,
+        "contrast": false
+      }
+    },
+    {
+      "id": "s15.reset.default-theme-restored",
+      "label": "clearing forced-colors restores every sampled default style exactly to the pre-emulation snapshot",
+      "ok": true,
+      "evidence": {
+        "diffCount": 0,
+        "diff": []
+      }
+    },
+    {
+      "id": "s15.contrast.match-media",
+      "label": "Emulation.setEmulatedMedia makes matchMedia('(prefers-contrast: more)') true (forced-colors stays false)",
+      "ok": true,
+      "evidence": {
+        "forced": false,
+        "contrast": true
+      }
+    },
+    {
+      "id": "s15.contrast.panel-border-2px",
+      "label": "prefers-contrast: more widens the panel border from the default 1px to 2px solid",
+      "ok": true,
+      "evidence": {
+        "before": "1px solid rgb(198, 185, 163)",
+        "after": "2px solid rgb(0, 0, 0)"
+      }
+    },
+    {
+      "id": "s15.contrast.focus-outline-visible",
+      "label": "the keyboard-focused resizer keeps a visible solid outline under prefers-contrast: more",
+      "ok": true,
+      "evidence": {
+        "focusVisible": true,
+        "outlineWidth": "2px",
+        "outlineStyle": "solid",
+        "outlineColor": "rgb(29, 97, 208)",
+        "outlineOffset": "2px",
+        "outlineContrast": 5.62,
+        "defaultOutlineContrast": 5.62
+      }
+    },
+    {
+      "id": "s15.reset.contrast-cleared",
+      "label": "clearing the emulated media makes both matchMedia queries false again after prefers-contrast",
+      "ok": true,
+      "evidence": {
+        "forced": false,
+        "contrast": false
+      }
+    },
+    {
+      "id": "s15.reset.default-theme-restored-after-contrast",
+      "label": "clearing prefers-contrast restores every sampled default style exactly to the pre-emulation snapshot",
+      "ok": true,
+      "evidence": {
+        "diffCount": 0,
+        "diff": []
+      }
+    },
+    {
+      "id": "s01.drag.height-follows-pointer",
+      "label": "a real pointer drag on the resizer increases the rendered height by the drag distance (~60px upward)",
+      "ok": true,
+      "evidence": {
+        "before": 160,
+        "after": 220,
+        "expected": 220,
+        "deltaY": -60
+      }
+    },
+    {
+      "id": "s01.drag.aria-storage-refresh",
+      "label": "at pointer release aria-valuenow and localStorage reflect the dragged height",
+      "ok": true,
+      "evidence": {
+        "before": {
+          "ariaNow": "160",
+          "storage": "160"
+        },
+        "after": {
+          "ariaNow": "220",
+          "storage": "220",
+          "roundedHeight": 220
+        }
+      }
+    },
+    {
+      "id": "s01.drag.aria-bounds-preserved",
+      "label": "pointer drag leaves aria-valuemin/max unchanged and the refreshed aria-valuenow within them",
+      "ok": true,
+      "evidence": {
+        "ariaMin": "160",
+        "ariaMax": "427",
+        "ariaNow": "220"
+      }
+    },
+    {
+      "id": "s01.drag.resizing-state-cleared",
+      "label": "the panel leaves the is-resizing state after pointer release",
+      "ok": true,
+      "evidence": {
+        "isResizing": false,
+        "activeIsResizer": true
+      }
+    },
+    {
+      "id": "runtime.no-page-errors",
+      "label": "no console error, uncaught exception or error-level log entry was collected by the CDP page facade",
+      "ok": true,
+      "evidence": {
+        "count": 0,
+        "errors": []
+      }
+    },
+    {
+      "id": "runtime.no-harness-errors",
+      "label": "window.__samHarness.errors stayed empty through the whole audit",
+      "ok": true,
+      "evidence": {
+        "count": 0,
+        "errors": []
+      }
+    }
+  ],
+  "evidence": {
+    "initial": {
+      "height": 250,
+      "roundedHeight": 250,
+      "ariaNow": "250",
+      "ariaMin": "160",
+      "ariaMax": "427",
+      "storage": null,
+      "inlineHeight": "",
+      "focusVisible": false,
+      "outline": "3 none rgb(43, 39, 33)",
+      "scrollY": 0
+    },
+    "tabStart": {
+      "onBody": true,
+      "tag": "BODY"
+    },
+    "focus": {
+      "tabs": 1,
+      "startedOnBody": true,
+      "activeIsResizer": true,
+      "activeElement": "DIV.sam-resizer",
+      "focusVisible": true,
+      "outlineWidth": 2,
+      "outlineStyle": "solid",
+      "outlineColor": "rgb(29, 97, 208)",
+      "outlineOffset": "-2px"
+    },
+    "keyboardSteps": [
+      {
+        "label": "ArrowUp (initial)",
+        "height": 274,
+        "ariaNow": "274",
+        "ariaMin": "160",
+        "ariaMax": "427",
+        "storage": "274",
+        "scrollY": 0,
+        "activeIsResizer": true,
+        "focusVisible": true
+      },
+      {
+        "label": "Home",
+        "height": 160,
+        "ariaNow": "160",
+        "ariaMin": "160",
+        "ariaMax": "427",
+        "storage": "160",
+        "scrollY": 0,
+        "activeIsResizer": true,
+        "focusVisible": true
+      },
+      {
+        "label": "ArrowDown at min",
+        "height": 160,
+        "ariaNow": "160",
+        "ariaMin": "160",
+        "ariaMax": "427",
+        "storage": "160",
+        "scrollY": 0,
+        "activeIsResizer": true,
+        "focusVisible": true
+      },
+      {
+        "label": "ArrowUp from min",
+        "height": 184,
+        "ariaNow": "184",
+        "ariaMin": "160",
+        "ariaMax": "427",
+        "storage": "184",
+        "scrollY": 0,
+        "activeIsResizer": true,
+        "focusVisible": true
+      },
+      {
+        "label": "ArrowDown from min+24",
+        "height": 160,
+        "ariaNow": "160",
+        "ariaMin": "160",
+        "ariaMax": "427",
+        "storage": "160",
+        "scrollY": 0,
+        "activeIsResizer": true,
+        "focusVisible": true
+      },
+      {
+        "label": "Shift+ArrowUp",
+        "height": 256,
+        "ariaNow": "256",
+        "ariaMin": "160",
+        "ariaMax": "427",
+        "storage": "256",
+        "scrollY": 0,
+        "activeIsResizer": true,
+        "focusVisible": true
+      },
+      {
+        "label": "End",
+        "height": 427,
+        "ariaNow": "427",
+        "ariaMin": "160",
+        "ariaMax": "427",
+        "storage": "427",
+        "scrollY": 0,
+        "activeIsResizer": true,
+        "focusVisible": true
+      },
+      {
+        "label": "ArrowUp at max",
+        "height": 427,
+        "ariaNow": "427",
+        "ariaMin": "160",
+        "ariaMax": "427",
+        "storage": "427",
+        "scrollY": 0,
+        "activeIsResizer": true,
+        "focusVisible": true
+      },
+      {
+        "label": "Home after max",
+        "height": 160,
+        "ariaNow": "160",
+        "ariaMin": "160",
+        "ariaMax": "427",
+        "storage": "160",
+        "scrollY": 0,
+        "activeIsResizer": true,
+        "focusVisible": true
+      }
+    ],
+    "defaultSnapshot": {
+      "forced": false,
+      "contrast": false,
+      "panel": {
+        "backgroundColor": "rgb(255, 253, 246)",
+        "color": "rgb(43, 39, 33)",
+        "borderTopWidth": "1px",
+        "borderTopStyle": "solid",
+        "borderTopColor": "rgb(198, 185, 163)",
+        "outlineWidth": "3px",
+        "outlineStyle": "none",
+        "outlineColor": "rgb(43, 39, 33)",
+        "outlineOffset": "0px",
+        "boxShadow": "rgba(72, 49, 17, 0.106) 0px 12px 36px 0px, rgb(255, 255, 255) 0px 1px 0px 0px inset"
+      },
+      "row": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(43, 39, 33)",
+        "borderTopWidth": "0px",
+        "borderTopStyle": "none",
+        "borderTopColor": "rgb(43, 39, 33)",
+        "outlineWidth": "3px",
+        "outlineStyle": "none",
+        "outlineColor": "rgb(43, 39, 33)",
+        "outlineOffset": "0px",
+        "boxShadow": "none"
+      },
+      "selectedTab": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(46, 41, 33)",
+        "borderTopWidth": "0px",
+        "borderTopStyle": "none",
+        "borderTopColor": "rgb(46, 41, 33)",
+        "outlineWidth": "3px",
+        "outlineStyle": "none",
+        "outlineColor": "rgb(46, 41, 33)",
+        "outlineOffset": "0px",
+        "boxShadow": "none"
+      },
+      "unselectedTab": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(81, 73, 60)",
+        "borderTopWidth": "0px",
+        "borderTopStyle": "none",
+        "borderTopColor": "rgb(81, 73, 60)",
+        "outlineWidth": "3px",
+        "outlineStyle": "none",
+        "outlineColor": "rgb(81, 73, 60)",
+        "outlineOffset": "0px",
+        "boxShadow": "none"
+      },
+      "resizer": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(43, 39, 33)",
+        "borderTopWidth": "0px",
+        "borderTopStyle": "none",
+        "borderTopColor": "rgb(43, 39, 33)",
+        "outlineWidth": "2px",
+        "outlineStyle": "solid",
+        "outlineColor": "rgb(29, 97, 208)",
+        "outlineOffset": "-2px",
+        "boxShadow": "none"
+      },
+      "grip": {
+        "backgroundColor": "rgb(216, 203, 182)",
+        "width": "36px",
+        "height": "3px"
+      },
+      "focus": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(43, 39, 33)",
+        "borderTopWidth": "0px",
+        "borderTopStyle": "none",
+        "borderTopColor": "rgb(43, 39, 33)",
+        "outlineWidth": "2px",
+        "outlineStyle": "solid",
+        "outlineColor": "rgb(29, 97, 208)",
+        "outlineOffset": "-2px",
+        "boxShadow": "none",
+        "isResizer": true,
+        "focusVisible": true
+      },
+      "selectedRows": 0
+    },
+    "selectionCoverage": {
+      "selectedTab": true,
+      "selectedRowsWithAriaSelected": 0,
+      "note": "list rows expose no aria-selected in this fixture; selected state is sampled on the selected tab"
+    },
+    "forcedColorsSnapshot": {
+      "forced": true,
+      "contrast": false,
+      "panel": {
+        "backgroundColor": "rgb(255, 255, 255)",
+        "color": "rgb(0, 0, 0)",
+        "borderTopWidth": "1px",
+        "borderTopStyle": "solid",
+        "borderTopColor": "rgb(0, 0, 0)",
+        "outlineWidth": "3px",
+        "outlineStyle": "none",
+        "outlineColor": "rgb(0, 0, 0)",
+        "outlineOffset": "0px",
+        "boxShadow": "none"
+      },
+      "row": {
+        "backgroundColor": "rgb(255, 255, 255)",
+        "color": "rgb(0, 0, 0)",
+        "borderTopWidth": "1px",
+        "borderTopStyle": "solid",
+        "borderTopColor": "rgb(0, 0, 0)",
+        "outlineWidth": "3px",
+        "outlineStyle": "none",
+        "outlineColor": "rgb(0, 0, 0)",
+        "outlineOffset": "0px",
+        "boxShadow": "none"
+      },
+      "selectedTab": {
+        "backgroundColor": "rgba(5, 0, 73, 0.8)",
+        "color": "rgb(255, 255, 255)",
+        "borderTopWidth": "0px",
+        "borderTopStyle": "none",
+        "borderTopColor": "rgb(0, 0, 0)",
+        "outlineWidth": "3px",
+        "outlineStyle": "none",
+        "outlineColor": "rgb(255, 255, 255)",
+        "outlineOffset": "0px",
+        "boxShadow": "none"
+      },
+      "unselectedTab": {
+        "backgroundColor": "rgba(255, 255, 255, 0)",
+        "color": "rgb(0, 0, 0)",
+        "borderTopWidth": "0px",
+        "borderTopStyle": "none",
+        "borderTopColor": "rgb(0, 0, 0)",
+        "outlineWidth": "3px",
+        "outlineStyle": "none",
+        "outlineColor": "rgb(0, 0, 0)",
+        "outlineOffset": "0px",
+        "boxShadow": "none"
+      },
+      "resizer": {
+        "backgroundColor": "rgb(0, 0, 0)",
+        "color": "rgb(0, 0, 0)",
+        "borderTopWidth": "0px",
+        "borderTopStyle": "none",
+        "borderTopColor": "rgb(0, 0, 0)",
+        "outlineWidth": "2px",
+        "outlineStyle": "solid",
+        "outlineColor": "rgba(5, 0, 73, 0.8)",
+        "outlineOffset": "2px",
+        "boxShadow": "none"
+      },
+      "grip": {
+        "backgroundColor": "rgb(255, 255, 255)",
+        "width": "36px",
+        "height": "3px"
+      },
+      "focus": {
+        "backgroundColor": "rgb(0, 0, 0)",
+        "color": "rgb(0, 0, 0)",
+        "borderTopWidth": "0px",
+        "borderTopStyle": "none",
+        "borderTopColor": "rgb(0, 0, 0)",
+        "outlineWidth": "2px",
+        "outlineStyle": "solid",
+        "outlineColor": "rgba(5, 0, 73, 0.8)",
+        "outlineOffset": "2px",
+        "boxShadow": "none",
+        "isResizer": true,
+        "focusVisible": true
+      },
+      "selectedRows": 0
+    },
+    "afterForcedColorsReset": {
+      "forced": false,
+      "contrast": false,
+      "panel": {
+        "backgroundColor": "rgb(255, 253, 246)",
+        "color": "rgb(43, 39, 33)",
+        "borderTopWidth": "1px",
+        "borderTopStyle": "solid",
+        "borderTopColor": "rgb(198, 185, 163)",
+        "outlineWidth": "3px",
+        "outlineStyle": "none",
+        "outlineColor": "rgb(43, 39, 33)",
+        "outlineOffset": "0px",
+        "boxShadow": "rgba(72, 49, 17, 0.106) 0px 12px 36px 0px, rgb(255, 255, 255) 0px 1px 0px 0px inset"
+      },
+      "row": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(43, 39, 33)",
+        "borderTopWidth": "0px",
+        "borderTopStyle": "none",
+        "borderTopColor": "rgb(43, 39, 33)",
+        "outlineWidth": "3px",
+        "outlineStyle": "none",
+        "outlineColor": "rgb(43, 39, 33)",
+        "outlineOffset": "0px",
+        "boxShadow": "none"
+      },
+      "selectedTab": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(46, 41, 33)",
+        "borderTopWidth": "0px",
+        "borderTopStyle": "none",
+        "borderTopColor": "rgb(46, 41, 33)",
+        "outlineWidth": "3px",
+        "outlineStyle": "none",
+        "outlineColor": "rgb(46, 41, 33)",
+        "outlineOffset": "0px",
+        "boxShadow": "none"
+      },
+      "unselectedTab": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(81, 73, 60)",
+        "borderTopWidth": "0px",
+        "borderTopStyle": "none",
+        "borderTopColor": "rgb(81, 73, 60)",
+        "outlineWidth": "3px",
+        "outlineStyle": "none",
+        "outlineColor": "rgb(81, 73, 60)",
+        "outlineOffset": "0px",
+        "boxShadow": "none"
+      },
+      "resizer": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(43, 39, 33)",
+        "borderTopWidth": "0px",
+        "borderTopStyle": "none",
+        "borderTopColor": "rgb(43, 39, 33)",
+        "outlineWidth": "2px",
+        "outlineStyle": "solid",
+        "outlineColor": "rgb(29, 97, 208)",
+        "outlineOffset": "-2px",
+        "boxShadow": "none"
+      },
+      "grip": {
+        "backgroundColor": "rgb(216, 203, 182)",
+        "width": "36px",
+        "height": "3px"
+      },
+      "focus": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(43, 39, 33)",
+        "borderTopWidth": "0px",
+        "borderTopStyle": "none",
+        "borderTopColor": "rgb(43, 39, 33)",
+        "outlineWidth": "2px",
+        "outlineStyle": "solid",
+        "outlineColor": "rgb(29, 97, 208)",
+        "outlineOffset": "-2px",
+        "boxShadow": "none",
+        "isResizer": true,
+        "focusVisible": true
+      },
+      "selectedRows": 0
+    },
+    "prefersContrastSnapshot": {
+      "forced": false,
+      "contrast": true,
+      "panel": {
+        "backgroundColor": "rgb(255, 253, 246)",
+        "color": "rgb(43, 39, 33)",
+        "borderTopWidth": "2px",
+        "borderTopStyle": "solid",
+        "borderTopColor": "rgb(0, 0, 0)",
+        "outlineWidth": "3px",
+        "outlineStyle": "none",
+        "outlineColor": "rgb(43, 39, 33)",
+        "outlineOffset": "0px",
+        "boxShadow": "rgba(72, 49, 17, 0.106) 0px 12px 36px 0px, rgb(255, 255, 255) 0px 1px 0px 0px inset"
+      },
+      "row": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(43, 39, 33)",
+        "borderTopWidth": "0px",
+        "borderTopStyle": "none",
+        "borderTopColor": "rgb(43, 39, 33)",
+        "outlineWidth": "3px",
+        "outlineStyle": "none",
+        "outlineColor": "rgb(43, 39, 33)",
+        "outlineOffset": "0px",
+        "boxShadow": "none"
+      },
+      "selectedTab": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(46, 41, 33)",
+        "borderTopWidth": "0px",
+        "borderTopStyle": "none",
+        "borderTopColor": "rgb(46, 41, 33)",
+        "outlineWidth": "3px",
+        "outlineStyle": "none",
+        "outlineColor": "rgb(46, 41, 33)",
+        "outlineOffset": "0px",
+        "boxShadow": "none"
+      },
+      "unselectedTab": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(81, 73, 60)",
+        "borderTopWidth": "0px",
+        "borderTopStyle": "none",
+        "borderTopColor": "rgb(81, 73, 60)",
+        "outlineWidth": "3px",
+        "outlineStyle": "none",
+        "outlineColor": "rgb(81, 73, 60)",
+        "outlineOffset": "0px",
+        "boxShadow": "none"
+      },
+      "resizer": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(43, 39, 33)",
+        "borderTopWidth": "0px",
+        "borderTopStyle": "none",
+        "borderTopColor": "rgb(43, 39, 33)",
+        "outlineWidth": "2px",
+        "outlineStyle": "solid",
+        "outlineColor": "rgb(29, 97, 208)",
+        "outlineOffset": "2px",
+        "boxShadow": "none"
+      },
+      "grip": {
+        "backgroundColor": "rgb(216, 203, 182)",
+        "width": "36px",
+        "height": "3px"
+      },
+      "focus": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(43, 39, 33)",
+        "borderTopWidth": "0px",
+        "borderTopStyle": "none",
+        "borderTopColor": "rgb(43, 39, 33)",
+        "outlineWidth": "2px",
+        "outlineStyle": "solid",
+        "outlineColor": "rgb(29, 97, 208)",
+        "outlineOffset": "2px",
+        "boxShadow": "none",
+        "isResizer": true,
+        "focusVisible": true
+      },
+      "selectedRows": 0
+    },
+    "afterContrastReset": {
+      "forced": false,
+      "contrast": false,
+      "panel": {
+        "backgroundColor": "rgb(255, 253, 246)",
+        "color": "rgb(43, 39, 33)",
+        "borderTopWidth": "1px",
+        "borderTopStyle": "solid",
+        "borderTopColor": "rgb(198, 185, 163)",
+        "outlineWidth": "3px",
+        "outlineStyle": "none",
+        "outlineColor": "rgb(43, 39, 33)",
+        "outlineOffset": "0px",
+        "boxShadow": "rgba(72, 49, 17, 0.106) 0px 12px 36px 0px, rgb(255, 255, 255) 0px 1px 0px 0px inset"
+      },
+      "row": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(43, 39, 33)",
+        "borderTopWidth": "0px",
+        "borderTopStyle": "none",
+        "borderTopColor": "rgb(43, 39, 33)",
+        "outlineWidth": "3px",
+        "outlineStyle": "none",
+        "outlineColor": "rgb(43, 39, 33)",
+        "outlineOffset": "0px",
+        "boxShadow": "none"
+      },
+      "selectedTab": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(46, 41, 33)",
+        "borderTopWidth": "0px",
+        "borderTopStyle": "none",
+        "borderTopColor": "rgb(46, 41, 33)",
+        "outlineWidth": "3px",
+        "outlineStyle": "none",
+        "outlineColor": "rgb(46, 41, 33)",
+        "outlineOffset": "0px",
+        "boxShadow": "none"
+      },
+      "unselectedTab": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(81, 73, 60)",
+        "borderTopWidth": "0px",
+        "borderTopStyle": "none",
+        "borderTopColor": "rgb(81, 73, 60)",
+        "outlineWidth": "3px",
+        "outlineStyle": "none",
+        "outlineColor": "rgb(81, 73, 60)",
+        "outlineOffset": "0px",
+        "boxShadow": "none"
+      },
+      "resizer": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(43, 39, 33)",
+        "borderTopWidth": "0px",
+        "borderTopStyle": "none",
+        "borderTopColor": "rgb(43, 39, 33)",
+        "outlineWidth": "2px",
+        "outlineStyle": "solid",
+        "outlineColor": "rgb(29, 97, 208)",
+        "outlineOffset": "-2px",
+        "boxShadow": "none"
+      },
+      "grip": {
+        "backgroundColor": "rgb(216, 203, 182)",
+        "width": "36px",
+        "height": "3px"
+      },
+      "focus": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(43, 39, 33)",
+        "borderTopWidth": "0px",
+        "borderTopStyle": "none",
+        "borderTopColor": "rgb(43, 39, 33)",
+        "outlineWidth": "2px",
+        "outlineStyle": "solid",
+        "outlineColor": "rgb(29, 97, 208)",
+        "outlineOffset": "-2px",
+        "boxShadow": "none",
+        "isResizer": true,
+        "focusVisible": true
+      },
+      "selectedRows": 0
+    },
+    "drag": {
+      "before": {
+        "height": 160,
+        "roundedHeight": 160,
+        "ariaNow": "160",
+        "ariaMin": "160",
+        "ariaMax": "427",
+        "storage": "160",
+        "inlineHeight": "160px",
+        "focusVisible": true,
+        "outline": "2 solid rgb(29, 97, 208)",
+        "scrollY": 0
+      },
+      "after": {
+        "height": 220,
+        "roundedHeight": 220,
+        "ariaNow": "220",
+        "ariaMin": "160",
+        "ariaMax": "427",
+        "storage": "220",
+        "inlineHeight": "220px",
+        "focusVisible": true,
+        "outline": "2 solid rgb(29, 97, 208)",
+        "scrollY": 0
+      },
+      "deltaY": -60
+    }
+  }
+}
