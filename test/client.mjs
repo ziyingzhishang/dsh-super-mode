@@ -93,12 +93,31 @@ function makeHookRenderer(props) {
   const values = [];
   let cursor = 0;
   let expectedHooks = null;
+  let memoRuns = 0;
   React.useState = (initial) => {
     const index = cursor++;
     if (!(index in values)) values[index] = typeof initial === "function" ? initial() : initial;
     return [values[index], (update) => {
       values[index] = typeof update === "function" ? update(values[index]) : update;
     }];
+  };
+  // S-05: a minimal useMemo with React's reference-equality dependency
+  // semantics. memoRuns counts factory executions (not cache hits) so tests
+  // can prove an unrelated state change skips recompute.
+  React.useMemo = (factory, deps) => {
+    const index = cursor++;
+    const previous = values[index];
+    const depsChanged = !previous
+      || !Array.isArray(previous.deps)
+      || !Array.isArray(deps)
+      || previous.deps.length !== deps.length
+      || previous.deps.some((dep, i) => dep !== deps[i]);
+    if (depsChanged) {
+      const value = factory();
+      memoRuns += 1;
+      values[index] = { deps: deps ? deps.slice() : deps, value };
+    }
+    return values[index].value;
   };
   return {
     render() {
@@ -111,6 +130,7 @@ function makeHookRenderer(props) {
       else assert.equal(cursor, expectedHooks, "every render must call the same number of hooks");
       return tree;
     },
+    memoRuns: () => memoRuns,
   };
 }
 
@@ -1438,6 +1458,33 @@ assert.ok(/\.sam-panel\.is-collapsed\s+\.sam-body,[\s\S]{0,120}?display:\s*none/
     // S-22: forced-colors and increased-contrast support are present.
     assert.ok(client.INBOX_STYLE.includes("@media (forced-colors: active)"), "S-22: forced-colors palette is present");
     assert.ok(client.INBOX_STYLE.includes("@media (prefers-contrast: more)"), "S-22: increased-contrast focus is present");
+  }
+
+  {
+    // S-05: derived data (sort + map + bucketing + second sort + find +
+    // findIndex) is memoized by its real inputs. Typing a note changes only
+    // `drafts`, so the factories must not re-run even though the component
+    // re-renders; a real input change (new items) must recompute.
+    let items = [pending, accepted];
+    const runtime = makeHookRenderer(() => ({ useProjection: () => dockState(items), t }));
+    let view = openRow(runtime, "WI-101");
+    const note = findAttr(view, "data-sam-review-note", "WI-101");
+    assert.ok(note, "the review detail exposes a note field for the S-05 probe");
+    const before = runtime.memoRuns();
+
+    note.props.onChange({ target: { value: "正在输入备注" } });
+    view = runtime.render();
+    assert.equal(findAttr(view, "data-sam-review-note", "WI-101").props.value, "正在输入备注", "the draft is recorded");
+    assert.equal(runtime.memoRuns(), before, "S-05: typing a note must not recompute derived data");
+
+    items = [pending, accepted, makeItem({
+      id: "WI-200",
+      title: "新增的一条",
+      updatedAt: "2026-12-15T17:00:00.000Z",
+    })];
+    view = runtime.render();
+    assert.ok(runtime.memoRuns() > before, "S-05: a real input change (new items) must recompute derived data");
+    assert.ok(findAttr(view, "data-sam-panel"), "the panel stays mounted through the input change");
   }
 
 console.log("\nclient checks passed");

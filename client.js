@@ -5,6 +5,15 @@ window.__ModuleLoader__.load({
     const React = require("react");
     const h = React.createElement;
 
+    // S-05: memoize pure derived data (sort + map + bucketing + find) so an
+    // unrelated state change — typing a note via setDrafts — skips the
+    // O(n log n) recompute. A minimal React (as in the dependency-free tests)
+    // may not provide useMemo; fall back to an immediate call so rendering
+    // stays correct without memoization.
+    const useMemo = (factory, deps) => (
+      typeof React.useMemo === "function" ? React.useMemo(factory, deps) : factory()
+    );
+
     const NS = "superagent-mode";
     const PROJECTION_KEY = "samWorkitems";
 
@@ -2410,25 +2419,45 @@ window.__ModuleLoader__.load({
       if (!rawState || typeof rawState !== "object") return null;
       const state = rawState;
       const sourceItems = Array.isArray(state.items) ? state.items : [];
-      const displayItems = effectiveItems(sortedWorkitems(state), decisions, ended);
+      // S-05: pure derived data is memoized by its real inputs. Typing a note
+      // (setDrafts) changes neither items/decisions/ended nor openId, so the
+      // sort + map + bucketing + second sort + find + findIndex skip recompute.
+      const displayItems = useMemo(
+        () => effectiveItems(sortedWorkitems(state), decisions, ended),
+        [sourceItems, decisions, ended],
+      );
+      const buckets = useMemo(() => {
+        const next = { active: [], accepted: [], legacy: [] };
+        displayItems.forEach((item) => {
+          const bucket = inboxBucketKey(workitemBucket(item));
+          next[bucket].push(item);
+        });
+        // "Open" keeps the updatedAt order inside a status, but what is waiting
+        // on the human (fresh review or a stale accepted record) comes first.
+        // Other active states follow so blocked/working/failed items never push
+        // an actionable review below the fold.
+        const activeWeight = { review: 0, rejected: 1, working: 2, blocked: 3, failed: 4, cancelled: 5 };
+        next.active.sort((left, right) => (
+          (activeWeight[workitemBucket(left)] ?? 9) - (activeWeight[workitemBucket(right)] ?? 9)
+        ));
+        return next;
+      }, [displayItems]);
+      const openItem = useMemo(
+        () => (openId === null || openId === undefined
+          ? null
+          : (displayItems.find((item) => item.id === openId) || null)),
+        [displayItems, openId],
+      );
+      const detailBucket = openItem ? workitemBucket(openItem) : null;
+      const detailIndex = useMemo(
+        () => (openItem ? (buckets[inboxBucketKey(detailBucket)] || []).findIndex((item) => item.id === openItem.id) : -1),
+        [openItem, buckets, detailBucket],
+      );
       // WI-314: with nothing to show the dock must leave no chrome at all. Keep
       // every hook above this point unconditional so a later 0 -> 1 projection
       // re-renders the full panel through the same hook order.
       if (displayItems.length === 0) return null;
 
-      const buckets = { active: [], accepted: [], legacy: [] };
-      displayItems.forEach((item) => {
-        const bucket = inboxBucketKey(workitemBucket(item));
-        buckets[bucket].push(item);
-      });
-      // "Open" keeps the updatedAt order inside a status, but what is waiting
-      // on the human (fresh review or a stale accepted record) comes first.
-      // Other active states follow so blocked/working/failed items never push
-      // an actionable review below the fold.
-      const activeWeight = { review: 0, rejected: 1, working: 2, blocked: 3, failed: 4, cancelled: 5 };
-      buckets.active.sort((left, right) => (
-        (activeWeight[workitemBucket(left)] ?? 9) - (activeWeight[workitemBucket(right)] ?? 9)
-      ));
       const counts = { active: buckets.active.length, accepted: buckets.accepted.length, legacy: buckets.legacy.length };
       const canSubmit = typeof submitAcceptance === "function";
       const canEnd = typeof submitEnd === "function";
@@ -2436,14 +2465,9 @@ window.__ModuleLoader__.load({
       const tabKeys = ["active", "accepted", "legacy"];
       const detailKeys = ["summary", "evidence", "records"];
       const safeFilter = tabKeys.indexOf(filter) !== -1 ? filter : "active";
-      const openItem = openId === null || openId === undefined
-        ? null
-        : (displayItems.find((item) => item.id === openId) || null);
       const viewMode = openItem ? "detail" : "list";
-      const detailBucket = openItem ? workitemBucket(openItem) : null;
       const detailStale = Boolean(openItem && openItem.verification && openItem.verification.state === "stale-acceptance");
       const detailList = openItem ? (buckets[inboxBucketKey(detailBucket)] || []) : [];
-      const detailIndex = openItem ? detailList.findIndex((item) => item.id === openItem.id) : -1;
 
       function afterRender(work) {
         if (typeof window === "undefined" || typeof document === "undefined" || !panelNode) return;
