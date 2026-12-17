@@ -1924,7 +1924,9 @@ window.__ModuleLoader__.load({
       }
       let height = null;
       const minHeight = Math.min(PANEL_HEIGHT_MIN, capNumber > 0 ? capNumber : PANEL_HEIGHT_MIN);
-      if (snapshot.detailView) {
+      if (snapshot.pointerActive && snapshot.pointerValue !== null && snapshot.pointerValue !== undefined) {
+        height = Math.round(snapshot.pointerValue) + "px";
+      } else if (snapshot.detailView) {
         const narrow = Boolean(snapshot.narrow);
         const maxHeight = narrow ? 620 : 610;
         const ratio = narrow ? 0.76 : 0.7;
@@ -2048,10 +2050,20 @@ window.__ModuleLoader__.load({
         let releaseScheduled = 0;
         let destroyed = false;
         let pointer = null;
-        let cap = 0;
-        let manual = readPanelHeightPreference(win);
-        let frozen = null;
-        let pinned = manual !== null;
+        // S-09: the single serializable panel state snapshot. Every source value
+        // (manual/frozen/pinned/cap) and derived value (width/height/capVar)
+        // lives here; syncPanel() is the only writer of the derived values and
+        // the CSS vars. Transient drag state (pointer) stays a ref.
+        const geometry = {
+          width: null,
+          height: null,
+          cap: 0,
+          capVar: null,
+          manual: readPanelHeightPreference(win),
+          frozen: null,
+          pinned: false,
+        };
+        geometry.pinned = geometry.manual !== null;
         const warnedMissing = new Set();
 
         function reportMissingAnchor(name) {
@@ -2078,12 +2090,8 @@ window.__ModuleLoader__.load({
           else win.clearTimeout(id);
         }
 
-        function floorHalf(height) {
-          return Math.max(0, Math.floor((Number(height) || 0) * 0.5));
-        }
-
         function minHeight() {
-          return Math.min(PANEL_HEIGHT_MIN, cap > 0 ? cap : PANEL_HEIGHT_MIN);
+          return Math.min(PANEL_HEIGHT_MIN, geometry.cap > 0 ? geometry.cap : PANEL_HEIGHT_MIN);
         }
 
         function clampTo(limit, value) {
@@ -2119,33 +2127,46 @@ window.__ModuleLoader__.load({
         // dock notices when the concrete card becomes available and binds to it
         // at last.
 
-        // S-09: one snapshot builder for the single derivation; every writer
-        // reads the same source so width/height/cap can never drift apart.
-        function geometrySource() {
-          return {
+        // S-09: single sync function — one snapshot in, one-way write out. The
+        // derived values are committed to `geometry` and then written to the
+        // panel. `updateCap`'s original `if (pointer) return` becomes the
+        // cap-var freeze below, and the drag preview height flows through
+        // pointerValue so a card resize mid-drag never clobbers the live value.
+        function syncPanel() {
+          const derived = derivePanelGeometry({
             card,
             scroller,
-            manual,
-            frozen,
-            pinned,
-            cap,
+            manual: geometry.manual,
+            frozen: geometry.frozen,
+            pinned: geometry.pinned,
+            cap: geometry.cap,
             pointerActive: Boolean(pointer),
+            pointerValue: pointer ? pointer.value : null,
             detailView: isDetailView(),
             narrow: win.innerWidth > 0 && win.innerWidth <= BREAKPOINTS.narrow,
             innerWidth: win.innerWidth,
             innerHeight: win.innerHeight,
             cssMaxHeight: typeof win.getComputedStyle === "function" ? win.getComputedStyle(panel).maxHeight : "none",
-          };
+          });
+          geometry.cap = derived.capNumber;
+          geometry.width = derived.width;
+          geometry.height = derived.height;
+          if (!pointer) geometry.capVar = derived.capVar;
+          setWidth(geometry.width);
+          setPanelVar("--sam-panel-height", geometry.height);
+          setPanelVar("--sam-panel-cap", geometry.capVar);
+          updateHandle();
         }
 
-        function applyWidth() {
-          setWidth(derivePanelGeometry(geometrySource()).width);
-        }
+        function applyWidth() { syncPanel(); }
 
         function updateHandle() {
           if (!handle) return;
           const low = minHeight();
-          const high = Math.max(low, cap);
+          const high = Math.max(low, geometry.cap);
+          // aria-valuenow is the rendered value; in auto-height mode the CSS
+          // decides the height, so the DOM rect remains the only source for it
+          // (aria-valuemin/max still derive from the state snapshot).
           const rect = panel.getBoundingClientRect();
           const rendered = Math.round(rect.height);
           handle.setAttribute("aria-valuemin", String(low));
@@ -2160,32 +2181,11 @@ window.__ModuleLoader__.load({
             && panel.classList.contains("is-detail"));
         }
 
-        // Direction A reading height. The list keeps whatever manual height the
-        // user pinned (or auto height); opening a detail temporarily takes
-        // min(610px, 70vh) — 76vh / 620px on narrow screens, matching the
-        // approved prototype — and ignores the list's 50% drag cap. Removing
-        // the `is-detail` class lets the MutationObserver restore the list
-        // height without ever clearing the stored manual preference.
-        function detailHeight() {
-          const narrow = win.innerWidth > 0 && win.innerWidth <= BREAKPOINTS.narrow;
-          const maxHeight = narrow ? 620 : 610;
-          const ratio = narrow ? 0.76 : 0.7;
-          const viewport = win.innerHeight > 0 ? Math.round(win.innerHeight * ratio) : maxHeight;
-          return Math.max(minHeight(), Math.min(maxHeight, viewport));
-        }
-
-        function applyHeight() {
-          setPanelVar("--sam-panel-height", derivePanelGeometry(geometrySource()).height);
-          updateHandle();
-        }
+        function applyHeight() { syncPanel(); }
 
         function updateCap() {
           if (pointer) return;
-          const derived = derivePanelGeometry(geometrySource());
-          cap = derived.capNumber;
-          setPanelVar("--sam-panel-cap", derived.capVar);
-          updateHandle();
-          if (isDetailView()) applyHeight();
+          syncPanel();
         }
 
         function syncScroller() {
@@ -2271,11 +2271,11 @@ window.__ModuleLoader__.load({
         }
 
         function pinCurrentHeight() {
-          if (destroyed || pinned) return;
+          if (destroyed || geometry.pinned) return;
           const rect = panel.getBoundingClientRect();
           if (!(rect.height > 0)) return;
-          frozen = Math.round(Math.max(minHeight(), Math.min(cap > 0 ? cap : rect.height, rect.height)));
-          pinned = true;
+          geometry.frozen = Math.round(Math.max(minHeight(), Math.min(geometry.cap > 0 ? geometry.cap : rect.height, rect.height)));
+          geometry.pinned = true;
           applyHeight();
         }
 
@@ -2283,7 +2283,7 @@ window.__ModuleLoader__.load({
           if (releaseScheduled) cancelRaf(releaseScheduled);
           releaseScheduled = raf(() => {
             releaseScheduled = 0;
-            if (destroyed || pointer || manual !== null || !pinned) return;
+            if (destroyed || pointer || geometry.manual !== null || !geometry.pinned) return;
             const isVisible = (element) => typeof element.getClientRects !== "function"
               || element.getClientRects().length > 0;
             const stillExpanded = typeof panel.querySelectorAll === "function"
@@ -2291,23 +2291,23 @@ window.__ModuleLoader__.load({
                 && (!element.closest || !element.closest("details:not([open])")))
                 || Array.from(panel.querySelectorAll("details[open]")).some(isVisible));
             if (stillExpanded) return;
-            pinned = false;
-            frozen = null;
+            geometry.pinned = false;
+            geometry.frozen = null;
             applyHeight();
           });
         }
 
         function resetAuto() {
-          manual = null;
-          frozen = null;
-          pinned = false;
+          geometry.manual = null;
+          geometry.frozen = null;
+          geometry.pinned = false;
           writePanelHeightPreference(win, null);
           applyHeight();
         }
 
         function releaseAutoHeight() {
-          pinned = false;
-          frozen = null;
+          geometry.pinned = false;
+          geometry.frozen = null;
           applyHeight();
         }
 
@@ -2320,14 +2320,14 @@ window.__ModuleLoader__.load({
           }
           updateCap();
           const rect = panel.getBoundingClientRect();
-          const activeCap = cap > 0 ? cap : Math.max(PANEL_HEIGHT_MIN, Math.round(rect.height));
+          const activeCap = geometry.cap > 0 ? geometry.cap : Math.max(PANEL_HEIGHT_MIN, Math.round(rect.height));
           pointer = {
             id: event.pointerId,
             startY: event.clientY,
             startHeight: rect.height,
-            startManual: manual,
-            startFrozen: frozen,
-            startPinned: pinned,
+            startManual: geometry.manual,
+            startFrozen: geometry.frozen,
+            startPinned: geometry.pinned,
             cap: activeCap,
             value: rect.height,
             changed: false,
@@ -2344,7 +2344,8 @@ window.__ModuleLoader__.load({
           const next = Math.round(Math.max(low, Math.min(pointer.cap, pointer.startHeight + pointer.startY - event.clientY)));
           pointer.value = next;
           if (Math.abs(next - pointer.startHeight) >= 0.5) pointer.changed = true;
-          setPanelVar("--sam-panel-height", next + "px");
+          geometry.height = next + "px";
+          setPanelVar("--sam-panel-height", geometry.height);
           updateHandle();
         }
 
@@ -2356,17 +2357,17 @@ window.__ModuleLoader__.load({
           try { if (handle && handle.releasePointerCapture) handle.releasePointerCapture(active.id); } catch (error) {}
           if (panel.classList) panel.classList.remove("is-resizing");
           if (cancelled || !active.changed) {
-            manual = active.startManual;
-            frozen = active.startFrozen;
-            pinned = active.startPinned;
+            geometry.manual = active.startManual;
+            geometry.frozen = active.startFrozen;
+            geometry.pinned = active.startPinned;
             updateCap();
             applyHeight();
             return;
           }
-          manual = clampTo(active.cap, active.value);
-          frozen = null;
-          pinned = true;
-          writePanelHeightPreference(win, manual);
+          geometry.manual = clampTo(active.cap, active.value);
+          geometry.frozen = null;
+          geometry.pinned = true;
+          writePanelHeightPreference(win, geometry.manual);
           updateCap();
           applyHeight();
         }
@@ -2415,7 +2416,7 @@ window.__ModuleLoader__.load({
           const rect = panel.getBoundingClientRect();
           const step = event.shiftKey ? PANEL_HEIGHT_STEP * 4 : PANEL_HEIGHT_STEP;
           const low = minHeight();
-          const high = Math.max(low, cap);
+          const high = Math.max(low, geometry.cap);
           let next = rect.height;
           if (event.key === "Home") next = low;
           else if (event.key === "End") next = high;
@@ -2423,10 +2424,10 @@ window.__ModuleLoader__.load({
           else next = rect.height - step;
           next = Math.round(Math.max(low, Math.min(high, next)));
           if (event.key !== "Home" && event.key !== "End" && Math.abs(next - rect.height) < 0.5) return;
-          manual = next;
-          frozen = null;
-          pinned = true;
-          writePanelHeightPreference(win, manual);
+          geometry.manual = next;
+          geometry.frozen = null;
+          geometry.pinned = true;
+          writePanelHeightPreference(win, geometry.manual);
           applyHeight();
         }
 

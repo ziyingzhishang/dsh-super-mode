@@ -402,7 +402,6 @@ function qualityCounts(q) {
     legacy,
     accepted: n(q?.acceptedDone),
     rejected: n(q?.rejectedDone),
-    stale: n(q?.staleAcceptanceDone),
   };
 }
 
@@ -420,7 +419,7 @@ export function renderSnapshot(snap, locale = DEFAULT_LOCALE) {
     if (w.quality) {
       const q = w.quality;
       const c = qualityCounts(q);
-      lines.push(`Quality: awaiting human review ${c.pending} · accepted ${c.accepted} · rejected ${c.rejected} · stale acceptance ${c.stale} · legacy not verifiable ${c.legacy} | cwd covered ${q.cwdCovered ?? 0}/${q.total ?? 0} · assignee covered ${q.assigneeCovered ?? 0}/${q.total ?? 0}`);
+      lines.push(`Quality: awaiting human review ${c.pending} · accepted ${c.accepted} · rejected ${c.rejected} · legacy not verifiable ${c.legacy} | cwd covered ${q.cwdCovered ?? 0}/${q.total ?? 0} · assignee covered ${q.assigneeCovered ?? 0}/${q.total ?? 0}`);
     }
     lines.push(attentionHead(a, locale));
     lines.push(`Rules ${r.state ?? "?"}: ${r.count ?? 0} rule${r.count === 1 ? "" : "s"}${r.source ? ` (${r.source})` : ""}`);
@@ -444,7 +443,7 @@ export function renderSnapshot(snap, locale = DEFAULT_LOCALE) {
   if (w.quality) {
     const q = w.quality;
     const c = qualityCounts(q);
-    lines.push(`质量：待人工验收 ${c.pending} · 验收通过 ${c.accepted} · 已退回 ${c.rejected} · 待复验 ${c.stale} · 旧记录不可验收 ${c.legacy} ｜ cwd 覆盖 ${q.cwdCovered ?? 0}/${q.total ?? 0} · assignee 覆盖 ${q.assigneeCovered ?? 0}/${q.total ?? 0}`);
+    lines.push(`质量：待人工验收 ${c.pending} · 验收通过 ${c.accepted} · 已退回 ${c.rejected} · 旧记录不可验收 ${c.legacy} ｜ cwd 覆盖 ${q.cwdCovered ?? 0}/${q.total ?? 0} · assignee 覆盖 ${q.assigneeCovered ?? 0}/${q.total ?? 0}`);
   }
   lines.push(attentionHead(a));
   lines.push(`规则 ${r.state ?? "?"}：${r.count ?? 0} 条${r.source ? `（${r.source}）` : ""}`);

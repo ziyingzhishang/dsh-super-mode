@@ -44,10 +44,10 @@
 
 `package.json` 声明 `dsh.client`（`platform: "web"`、`immediately`，注入 `slots` 与 `locale`）、`./client` 与 `./icon` 导出，以及 bundle `meta.title` / `meta.description`。patch 还插入无行为的包根 Host 插件，使这份元数据能被发现：`dsh-client-modules` 只扫描活动包根 Loader 条目的 `dsh.client`。有了这条根条目，`client.js` 才会注册 `zh`/`en` 词典及 `conversation.input.dock` / `sam-workitems` 槽位；`locale/zh.json` 与 `locale/en.json` 提供 bundle 元数据。客户端模块自己的 `inject` 请求 `remote` 与 `remote.commands`；验收与结束表单通过 `remote.commands.execute(sessionId, line, attachments)` 提交，不直接读写账本，也不注册 HTTP 路由。
 
-- 视图为空时面板隐藏。非空时，一个可折叠标题行下面是三页签收件箱：**待处理**、**已验收**、**旧记录**（内部键 `active`、`accepted`、`legacy`），每个页签带计数。待处理内按关注优先级排序：待人工验收（含验收已过期）、已退回、进行中、受阻、失败、已取消；同一状态内按 `updatedAt` 倒序（ID 倒序兜底）。已验收与旧记录各有页签，旧记录只读。行是原生按钮（`data-sam-open`），不再是可折叠元素。pending 不在视图里，面板也不读取它。
-- 打开一行后用一个详情视图替换列表；同一时间只保留一个详情。详情头显示状态徽章、ID、更新时间、标题和情境说明（交来验收、退回原因、验收过期提示或旧记录只读说明）。随后是三个页签：**摘要**（模型的结构化自报：summary、artifacts、checks、limitations、references）、**证据**（宿主观测快照）与**记录**（进度加审计信息：revision、session、更新时间、verification 状态、验收记录、宿主 commandId）。`.samx-detail-scroll` 是唯一的内容滚动区；页签栏在上，决定条固定在下。
+- 视图为空时面板隐藏。非空时，一个可折叠标题行下面是三页签收件箱：**待处理**、**已验收**、**旧记录**（内部键 `active`、`accepted`、`legacy`），每个页签带计数。待处理内按关注优先级排序：待人工验收、已退回、进行中、受阻、失败、已取消；同一状态内按 `updatedAt` 倒序（ID 倒序兜底）。已验收与旧记录各有页签，旧记录只读。行是原生按钮（`data-sam-open`），不再是可折叠元素。pending 不在视图里，面板也不读取它。
+- 打开一行后用一个详情视图替换列表；同一时间只保留一个详情。详情头显示状态徽章、ID、更新时间、标题和情境说明（交来验收、退回原因或旧记录只读说明）。随后是三个页签：**摘要**（模型的结构化自报：summary、artifacts、checks、limitations、references）、**证据**（宿主观测快照）与**记录**（进度加审计信息：revision、session、更新时间、verification 状态、验收记录、宿主 commandId）。`.samx-detail-scroll` 是唯一的内容滚动区；页签栏在上，决定条固定在下。
 - 证据保留 `done` 时账本记录的宿主观测事实（`exists`、`sha256`、`hashMatches`、`hashError`），不代表工作内容正确。证据徽章始终标明观测状态：有快照时为「证据已核对 N 项」，已提交但宿主未留下快照时为「尚无证据快照」，旧记录为「旧记录不可验收」。只有核对过的快照才渲染「自动取证结果不是验收结论」的注释。没有独立验收记录前，`done` 仍是未验收。
-- done 工单始终显示 verification 状态（`unverified`、`accepted`、`rejected`、`stale-acceptance` 或旧格式）。已有验收记录时，页签上方的横幅显示 verdict、备注、作者（`byType` user/host 与名称）、时间与所依据 revision；「记录」页签的审计再给出完整验收信息与宿主 commandId，没有则说明未记录。验收始终独立于自报与证据：没有独立验收的已提交工单仍显示 done 未验收。验收已过期的记录留在待处理并提示复验，绝不计入已验收。
+- done 工单始终显示 verification 状态（`unverified`、`accepted`、`rejected` 或旧格式）。已有验收记录时，页签上方的横幅显示 verdict、备注、作者（`byType` user/host 与名称）、时间与所依据 revision；「记录」页签的审计再给出完整验收信息与宿主 commandId，没有则说明未记录。验收始终独立于自报与证据：没有独立验收的已提交工单仍显示 done 未验收。
 - 对处于待人工验收或已退回、且符合条件的 `done` 工单（revision 为整数、result 为对象、verification 非旧格式且带 evidence 数组），页签下方的固定决定条显示**接受**／**退回修改**、本次裁决将绑定的 revision，以及默认收起（意见为空时）的选填验收意见展开控件。意见留空不会禁用任一按钮，宿主仍会收到合法裁决；命令在途时两个按钮都锁定禁用。命令失败或被拒时会留在详情中，保留草稿并原处显示错误；成功后关闭详情、清空备注、把宿主命令输出显示为反馈并返回列表。接受会把待处理列表滚回顶部并把焦点放到第一行（若已无待处理项则落在页签）；退回恢复列表位置并聚焦被退回的行。被退回的工单可在详情中再次复核；归档验收若没有备注，会显示未填写验收意见。
 - 面板宽度与中心跟随相邻的 composer 卡片。列表默认按内容自适应高度。顶部拖拽柄支持指针拖动或键盘（方向键步进、Home/End 跳到上下限、双击恢复自动），带 `role="separator"` 与操作提示。手动高度以 `superagent-mode:sam-panel-height.v1` 写入 `localStorage` 并跨刷新保留；可见高度上限为会话滚动区高度的一半（`Math.floor(clientHeight * 0.5)`），窗口变矮时临时收紧但不抹除首选项。打开详情时隐藏拖拽柄，把高度预算提升到 `min(610px, 70vh)`（700px 及以下为 `min(620px, 76vh)`），不受列表上限约束；返回列表恢复其手动高度。打开详情期间记住列表滚动位置；打开详情或切换页签时详情滚动归零；目标页签内容足以滚动时，把其标题停到顶部。`进行中` 的状态图标以 1.6s 线性无限旋转，`prefers-reduced-motion: reduce` 时静止。
 - 面板跟随宿主主题，不提供独立开关：`.sam-panel` 默认使用亮色 `--sam-*` 调色板，`body[data-ds-dark-theme] .sam-panel` 将其替换为暗色调色板并设 `color-scheme: dark`。调色板覆盖外壳、详情视图、页签、表单控件、反馈条和折叠阴影。审计会读取这些实时渲染表面的计算颜色，并核对两种主题下的 19 组主要文案/控件 token 对比度不低于 4.5:1；浅淡的装饰性 token 不在该对比度保证内。
@@ -148,8 +148,8 @@
 - **cwd / assignee**：`assign` 必须带 `assignee`；`done` 必须能从入参或 exec scope 得到 `cwd`。拿不到就用 `attention` 登记 help，不要编造。公开 `workitem` 工具没有 `blocked` action。
 - **fail**：必须带非空 `reason`，写入独立 `reason` 字段，`result` 保持 `null`；不能借 done 的字段写失败。
 - **verification**：新 done 保存 `version:2`、`acceptance:null`、证据核对结果与 `checkedAt`，视图 `verification.state:"unverified"`。旧字符串 result 或缺 version 的 done 只显示 `legacy-unverified`（不补造、不自动 accepted）。
-- **acceptance 分离**：store 的 `recordAcceptance()` 接受 `{verdict: accepted|rejected, byType: user|host, by, at, basedOnRevision, note}`，按 revision 绑定。`note` 可以省略或为空，统一归为 `""`；传入非字符串会被拒绝。revision 变化后视图显示 `stale-acceptance`。该 API **未注册为 agent 工具**；产品通路是上文的宿主 `/sam-review` 命令。命令固定写 `byType:"user"`、`by:"local-user"` 与宿主提供的 `commandId`；store API 本身仍不认证调用方，直接调用的代码可以给别的标注。注册它并不会让记录变成密码学签名，也不证明证据为真。
-- **quality**：`listWorkitems()` 返回的数组带 `quality`（cwd / assignee 覆盖率、unverified / legacy / accepted / stale 计数、未验收 done 数）；`mode_status` 输出一行质量摘要。旧数据不会被补字段。
+- **acceptance 分离**：store 的 `recordAcceptance()` 接受 `{verdict: accepted|rejected, byType: user|host, by, at, basedOnRevision, note}`，按 revision 绑定。`note` 可以省略或为空，统一归为 `""`；传入非字符串会被拒绝。裁决记录后即使工单 revision 变化也保持显示。该 API **未注册为 agent 工具**；产品通路是上文的宿主 `/sam-review` 命令。命令固定写 `byType:"user"`、`by:"local-user"` 与宿主提供的 `commandId`；store API 本身仍不认证调用方，直接调用的代码可以给别的标注。注册它并不会让记录变成密码学签名，也不证明证据为真。
+- **quality**：`listWorkitems()` 返回的数组带 `quality`（cwd / assignee 覆盖率、unverified / legacy / accepted / rejected 计数、未验收 done 数）；`mode_status` 输出一行质量摘要。旧数据不会被补字段。
 
 ## 自动验收影子复核（Phase 1 实验，默认关闭）
 

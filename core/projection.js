@@ -189,10 +189,32 @@ export function extractItems(payload) {
   return [];
 }
 
+/**
+ * 只有影响 SAM 面板渲染的显示字段发生变化才触发刷新（client.js 逐字段核对）。
+ * 其余字段是存储内部冗余，变化时不重建/不替换，避免对整对象做 JSON.stringify
+ * 深比较：request、authorization、kind、detail、scope、source、version、assignee、
+ * createdAt、autoAccept、endedAt、endedBy、endCommandId。
+ *
+ * 嵌套对象（verification/acceptance/result/progress）整体比较，保证任何显示
+ * 子字段（如 verification.state、acceptance.verdict、result.summary、progress[].note）
+ * 变化仍被识别；仅顶层内部字段变化时被忽略。
+ */
+const DISPLAY_ITEM_FIELDS = [
+  "id", "title", "status", "revision", "updatedAt", "cwd", "sessionId",
+  "blockedReason", "reason", "verification", "acceptance", "result", "progress",
+];
+
+function displaySlice(item) {
+  const slice = {};
+  for (const key of DISPLAY_ITEM_FIELDS) slice[key] = item[key];
+  return slice;
+}
+
 function sameItem(left, right) {
   if (left === right) return true;
+  if (!isObject(left) || !isObject(right)) return false;
   try {
-    return JSON.stringify(left) === JSON.stringify(right);
+    return JSON.stringify(displaySlice(left)) === JSON.stringify(displaySlice(right));
   } catch {
     return false;
   }

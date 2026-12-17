@@ -1,5 +1,36 @@
 # Changelog
 
+## Unreleased — 2026-12-17
+
+### 架构走查与性能整改（S 系列）
+
+**架构决策记录（ADR）**：新增 `docs/adr/` 四篇——0001 HostGeometryAdapter 收敛几何组件对宿主内部 DOM 的强耦合（S-02/S-09）、0002 锁租约与 fail-closed 语义（S-14/S-32）、0003 projection 只读快照边界（S-20）、0004 client.js 单体拆分构建方案（S-03）；配套零依赖装配原型 `tools/build-client.mjs`。
+
+**UI 无障碍与渲染卫生（W1 · 8 项）**：`client.js` 清理死代码与冗余样式、修正无障碍属性与渲染卫生（S-01/04/08/15/16/21/22/23），`test/client.mjs` 扩展回归断言，`npm test` 全绿。
+
+**锁与并发（S-14/S-32 + F1）**：`lib/eventlog.js` 落地锁租约与 token 校验释放，消除文件锁 TOCTOU 与 finally 误删；新增 `test/lock-race.mjs` 与 `tools/repro-lock-race.mjs` 竞态复现。跟进 F1：stale 锁回收改为带门控复核 + token 校验 claim 的串行化回收，`test/lock-reclaim-race.mjs`。
+
+**命令契约单源（S-12a/S-12b）**：新增 `lib/command-contract.js` 单一命令契约与生成 schema 快照 `docs/command-contract.json`，`/sam-review`、`/sam-end` 解析统一收敛（S-12a）；`client.js` 改用生成副本内联，`tools/generate-command-contract.mjs` 支持 `--inject-client`，`test/client.mjs` 字节等价断言通过（S-12b）。
+
+**派生列表记忆化（S-05）**：`client.js` 用 `useMemo` 记忆化派生列表数据，减少重复计算。
+
+**i18n 字典契约（S-18）**：新增 `test/i18n-keys.mjs` 与 `docs/i18n-keys.snapshot.json`（183 键快照 + 冲突检测），zh/en 双语锁步。
+
+**Hook 顺序契约（S-33）**：`test/client.mjs` 增加 hook 调用顺序契约；随后修复 null 首帧条件 hook 早退，并新增 `test/hook-first-null.mjs` 证明 null→对象两帧 hook 序列一致（修前红：首帧 15 / 次帧 19；修后绿：两帧各 19），已挂入 `npm test`。
+
+**几何适配与边界（S-02/S-09/S-20）**：`client.js` 引入 HostGeometryAdapter 注入（S-02）、派生几何来源（S-09，第一版仅 derive，单一状态源收口仍在进行）与 projection 只读边界守卫（S-20）；新增 `test/geometry-adapter.mjs`、`test/projection-boundary.mjs`、`test/state-source.mjs`。
+
+**归档分桶确定性（S-29）**：`lib/store.js` 对非法/未知时间戳改用确定性归档分桶，`test/archive-partition.mjs`。
+
+**性能（S-27/S-28/S-10/S-11 基线）**：
+- S-28 事件追加由全量重验链 O(N²) 改为可信链尾增量校验 O(N)：5000 条 67 s → 250 ms（约 268×），`test/eventlog-incremental.mjs`。
+- S-27 证据 sha256 移出同步锁为有界异步预哈希：锁内 done 12.39 ms → 5.14 ms（↓58%），最坏事件循环阻塞 13.72 ms → 6.18 ms（↓55%），`test/evidence-hash.mjs`（69 checks）。
+- S-10/S-11 建立 CDP 热路径基线：拖拽每步 3 次 `getBoundingClientRect` 回读（`gbcrDuringMoves=180`）、无关 mutation 每次 1 回调 + 3 回读（`gbcrReads=300`）；`tools/bench-ui-hotpaths.mjs` + `docs/benchmarks/s10-s11-ui-hotpaths.run{1,2,3}.json`，W3a 修复后对照基线判定。
+
+**CI 浏览器 UI 车道（S-31/S-32）**：新增 `.github/workflows/ui.yml` 浏览器 UI 车道与 `docs/ui-testing.md`，补 `tools/repro-lock-race.mjs` 竞态复现。
+
+基准数字出处：`docs/benchmarks/README.md`（D0 基线 `791109c`，修复后分别测于 `8ccf4af`/`a8de17a`）。
+
 ### Phase16 — SAM 工作项面板 A 方向：三态收件箱、阅读式详情与固定决定条
 - 列表由“逐项折叠的长页”改为三页签收件箱：**待处理**（含验收过期）/ **已验收** / **旧记录**，页签各自计数；待处理按等待人工处理优先排序（待验收、已退回、进行中、受阻、失败、已取消），同状态内按更新时间倒序。旧记录保持只读，不再占据活动列表。
 - 单条打开后进入独立的详情视图：标题区保留状态、ID、更新时间与情境说明，下面用 **摘要** / **证据** / **记录** 三个页签承载模型自报、宿主观测证据和进度/审计信息；同一时间只渲染一个详情。验收记录横幅显示裁决、意见、作者、时间与所依据 revision；审计仍保留完整字段与宿主 commandId。证据、自报、验收三层的语义边界不变。

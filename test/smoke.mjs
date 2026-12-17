@@ -471,8 +471,8 @@ function testWriteContract() {
   const rawDone = raw.items.find((i) => i.id === w.id);
   rawDone.revision += 1;
   writeFileSync(path.join(dir, "workitems.json"), JSON.stringify(raw, null, 2));
-  s.getWorkitem(w.id).verification?.state === "stale-acceptance"
-    ? ok("revision 变化后验收视图 stale-acceptance") : fail("stale acceptance 未识别");
+  s.getWorkitem(w.id).verification?.state === "accepted"
+    ? ok("revision 变化后验收视图保持 accepted（裁决不因 revision 变化失效）") : fail(`验收未保持 accepted：${JSON.stringify(s.getWorkitem(w.id).verification)}`);
   writeFileSync(path.join(dir, "workitems.json"), goodRaw);
 
   const b = s.openWorkitem({ title: "失败合同", request: "R", authorization: { basis: "explicit", quote: "用户明确要求：实施 v1.0.2" }, cwd: dir });

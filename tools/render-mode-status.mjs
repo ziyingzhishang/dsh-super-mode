@@ -70,7 +70,6 @@ function syntheticSnapshot(lang) {
         pendingReviewDone: 1,
         acceptedDone: 1,
         rejectedDone: 0,
-        staleAcceptanceDone: 0,
         legacyUnverifiedDone: 1,
         unverifiedDone: 2,
         total: 5,

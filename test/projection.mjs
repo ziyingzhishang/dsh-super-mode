@@ -28,6 +28,33 @@ function fixture(id, sessionId, overrides = {}) {
   };
 }
 
+// 完整工单快照：包含存储内部字段（request/authorization/kind/detail/scope/source/
+// version/assignee/createdAt/autoAccept/endedAt/endedBy/endCommandId），用于验证
+// S-26「仅显示字段变化才刷新」。
+function fullItem(id, overrides = {}) {
+  return {
+    id,
+    sessionId: "owner-A",
+    title: `Task ${id}`,
+    request: "原始请求文本，很长的一段描述，用于占据字符串体积",
+    authorization: { basis: "explicit", quote: "用户原话片段", ref: { sessionId: "s-1", messageId: "m-1" }, verified: false, declaredBy: "agent-self-report" },
+    kind: "task",
+    detail: "补充说明",
+    scope: "project",
+    source: "agent",
+    status: "assigned",
+    version: 2,
+    assignee: "alice",
+    blockedReason: null,
+    progress: [],
+    result: null,
+    createdAt: "2026-12-15T03:00:00.000Z",
+    updatedAt: "2026-12-15T04:00:00.000Z",
+    revision: 1,
+    ...overrides,
+  };
+}
+
 function testProjectionContract() {
   const projection = createSamWorkitemsProjection();
   assert.equal(projection.key, SAM_WORKITEMS_KEY);
@@ -314,8 +341,154 @@ async function testInstall() {
   ok("install optionally registers the projection and disposes through scope.effect");
 }
 
+function testDisplayFieldComparison() {
+  const projection = createSamWorkitemsProjection();
+  let state = projection.init({ id: "owner-A" });
+  const seed = fullItem("WI-D1");
+  state = projection.apply(state, {
+    type: SAM_WORKITEM_EVENT, seq: 1, time: 1000, data: { item: seed },
+  });
+  assert.equal(state.items.length, 1);
+
+  // 类 1：只改存储内部字段（非显示字段）→ sameItem 视为相同 → 不刷新（状态引用不变）。
+  const internalOnly = {
+    ...seed,
+    request: "changed request",
+    authorization: { basis: "rule", ruleId: "R-1", rulesVersion: "v2", decisionId: "RD-1", verified: false, declaredBy: "agent-self-report" },
+    kind: "bug",
+    detail: "changed detail",
+    scope: "session",
+    source: "host",
+    version: 99,
+    assignee: "bob",
+    createdAt: "2026-12-15T03:30:00.000Z",
+    autoAccept: { version: 1, policyId: "pilot", policyDigest: "d", baseHead: "h", repoRoot: "/r", rootSessionId: "owner-A", boundAt: "2026-12-15T03:31:00.000Z" },
+    endedAt: "2026-12-15T05:00:00.000Z",
+    endedBy: "local-user",
+    endCommandId: "cmd-1",
+  };
+  assert.strictEqual(
+    projection.apply(state, { type: SAM_WORKITEM_EVENT, seq: 2, time: 1001, data: { item: internalOnly } }),
+    state,
+  );
+  ok("S-26: 只改内部冗余字段不刷新（request/authorization/kind/detail/scope/source/version/assignee/createdAt/autoAccept/endedAt/endedBy/endCommandId）");
+
+  // 类 2：任一显示字段变化 → sameItem 视为不同 → 必须刷新（状态引用变化 + 字段已更新）。
+  const displayCases = [
+    ["revision", { revision: 2 }],
+    ["updatedAt", { updatedAt: "2026-12-15T04:00:01.000Z" }],
+    ["status", { status: "working" }],
+    ["title", { title: "renamed" }],
+    ["cwd", { cwd: "/tmp/new-cwd" }],
+    ["blockedReason", { blockedReason: "need help" }],
+    ["reason", { reason: "boom" }],
+    ["progress", { progress: [{ at: "2026-12-15T04:00:01.000Z", note: "step" }] }],
+    ["result", { result: { summary: "s", artifacts: [], checks: [] } }],
+    ["verification.state", { verification: { state: "unverified", checkedAt: null, evidence: [] } }],
+    ["acceptance", { acceptance: { verdict: "accepted", byType: "user", by: "u", at: "2026-12-15T05:00:00.000Z", basedOnRevision: 1, note: "ok" } }],
+  ];
+  let seq = 3;
+  for (const [label, patch] of displayCases) {
+    const current = state.items.find((item) => item.id === "WI-D1");
+    const changed = { ...current, ...patch };
+    const next = projection.apply(state, {
+      type: SAM_WORKITEM_EVENT, seq: seq++, time: 1000 + seq, data: { item: changed },
+    });
+    assert.notStrictEqual(next, state, `display field "${label}" must trigger a refresh`);
+    const key = label.split(".")[0];
+    assert.deepEqual(next.items.find((item) => item.id === "WI-D1")[key], changed[key], `display field "${label}" value not applied`);
+    state = next;
+  }
+  ok("S-26: revision/updatedAt/status/title/cwd/blockedReason/reason/progress/result/verification.state/acceptance 任一变化都会刷新");
+}
+
+// S-26 刷新基准：新（按显示字段切片）比较不得慢于旧（全量 JSON.stringify）。
+// sameItem 未导出，这里内联两份实现做同输入、同迭代的对比；字段清单与
+// core/projection.js 的 DISPLAY_ITEM_FIELDS 保持一致。
+function legacySameItem(left, right) {
+  if (left === right) return true;
+  try {
+    return JSON.stringify(left) === JSON.stringify(right);
+  } catch {
+    return false;
+  }
+}
+
+function slicedSameItem(left, right) {
+  if (left === right) return true;
+  if (!left || typeof left !== "object" || !right || typeof right !== "object") return false;
+  const fields = [
+    "id", "title", "status", "revision", "updatedAt", "cwd", "sessionId",
+    "blockedReason", "reason", "verification", "acceptance", "result", "progress",
+  ];
+  const slice = (item) => {
+    const out = {};
+    for (const key of fields) out[key] = item[key];
+    return out;
+  };
+  try {
+    return JSON.stringify(slice(left)) === JSON.stringify(slice(right));
+  } catch {
+    return false;
+  }
+}
+
+function testRefreshBenchmark() {
+  const realistic = {
+    ...fullItem("WI-B1"),
+    status: "done",
+    cwd: "/tmp/project",
+    result: {
+      summary: "delivery summary",
+      artifacts: [
+        { kind: "file", path: "/tmp/a.txt", sha256: "a".repeat(64) },
+        { kind: "url", url: "https://example.com/x" },
+        { kind: "commit", ref: "abc123", sha256: "b".repeat(64) },
+      ],
+      checks: [
+        { command: "npm test", exitCode: 0, evidence: "291 passed" },
+        { command: "node bench", exitCode: 0 },
+      ],
+      limitations: ["none"],
+      references: ["docs/README.md"],
+    },
+    verification: {
+      state: "unverified",
+      checkedAt: "2026-12-15T04:00:00.000Z",
+      evidence: [
+        { kind: "file", path: "/tmp/a.txt", exists: true, sha256: "a".repeat(64), hashMatches: true },
+        { kind: "url", url: "https://example.com/x", exists: false, hashMatches: false },
+      ],
+    },
+    progress: [
+      { at: "2026-12-15T04:00:01.000Z", note: "step 1" },
+      { at: "2026-12-15T04:00:02.000Z", note: "step 2" },
+    ],
+  };
+  // 内部字段变化、显示字段完全一致的典型「应跳过刷新」场景。
+  const internalOnly = { ...realistic, request: "x".repeat(300), authorization: { basis: "rule", ruleId: "R", rulesVersion: "v9", decisionId: "RD", verified: false, declaredBy: "agent-self-report" } };
+  assert.equal(slicedSameItem(realistic, internalOnly), true);
+  assert.equal(legacySameItem(realistic, internalOnly), false);
+
+  const N = 20_000;
+  for (let i = 0; i < 2000; i++) { legacySameItem(realistic, internalOnly); slicedSameItem(realistic, internalOnly); }
+  let t0 = process.hrtime.bigint();
+  for (let i = 0; i < N; i++) legacySameItem(realistic, internalOnly);
+  const legacyMs = Number(process.hrtime.bigint() - t0) / 1e6;
+  t0 = process.hrtime.bigint();
+  for (let i = 0; i < N; i++) slicedSameItem(realistic, internalOnly);
+  const slicedMs = Number(process.hrtime.bigint() - t0) / 1e6;
+  assert.ok(
+    slicedMs <= legacyMs * 1.15,
+    `sliced comparison (${slicedMs.toFixed(2)}ms) should not be slower than legacy full stringify (${legacyMs.toFixed(2)}ms)`,
+  );
+  ok(`S-26: 显示字段切片比较不慢于全量 stringify（${slicedMs.toFixed(2)}ms vs ${legacyMs.toFixed(2)}ms / ${N} 次）`);
+}
+
 testProjectionContract();
 testLegacyResultCompatibility();
+testDisplayFieldComparison();
+testRefreshBenchmark();
 await testPublication();
 await testInstall();
 console.log(`\n${passed} projection checks passed`);
