@@ -1,6 +1,7 @@
 /** 模式核心工具：rules_check / workitem / attention / mode_status。buildTools 纯逻辑，registerTools 薄壳。 */
 import { checkRules } from "../lib/rules.js";
 import { attentionHead, DEFAULT_LOCALE, localizeToolDescriptions, normalizeLocale } from "./i18n.js";
+import { prehashFileEvidence } from "../lib/store.js";
 
 function extractExecScope(args, exec) {
   const sessionId = args?.sessionId
@@ -183,11 +184,11 @@ export function buildTools(store, options = {}) {
       },
       execute: async (args, exec) => {
         try {
-          const transition = (patch) => {
+          const transition = (patch, extraOpts = {}) => {
             if (!Number.isInteger(args.expectedRevision) || args.expectedRevision < 0) {
               throw new Error("workitem 状态迁移必须带 expectedRevision（当前 revision；用 list 查询）");
             }
-            return store.transitionWorkitem(args.id, patch, { expectedRevision: args.expectedRevision });
+            return store.transitionWorkitem(args.id, patch, { expectedRevision: args.expectedRevision, ...extraOpts });
           };
           switch (args.action) {
             case "open": {
@@ -210,7 +211,11 @@ export function buildTools(store, options = {}) {
             case "progress":
               return { ok: true, item: transition({ status: "working", note: args.note }) };
             case "done": {
-              const item = transition({ status: "done", result: args.result, cwd: extractExecScope(args, exec).cwd });
+              const scope = extractExecScope(args, exec);
+              const wi = store.getWorkitem(args.id);
+              // S-27：锁外异步有界预哈希 file 证据，锁内只比较不读文件（不阻塞事件循环）
+              const prehashedEvidence = await prehashFileEvidence(args.result?.artifacts, { cwd: wi?.cwd ?? scope.cwd });
+              const item = transition({ status: "done", result: args.result, cwd: scope.cwd }, { prehashedEvidence });
               // Shadow review is deliberately fire-and-forget and never changes a
               // done/failed result. Journal/host failures are isolated from the tool.
               if (item?.autoAccept && options.autoAcceptCoordinator) {

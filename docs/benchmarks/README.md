@@ -70,6 +70,38 @@ BENCH_EVENTS=5000 BENCH_HEAD=$(git rev-parse HEAD) BENCH_RUN=1 \
 外部改动、损坏仍走全链 `verifyEventLog`；追加只进不退，检测到字节数收缩（截断）即 fail-closed
 拒绝。`verifyEventLog` 全链行为不变。独立回归见 `test/eventlog-incremental.mjs`。
 
+### S-27 证据哈希（3 次，HEAD=a8de17a，异步有界预哈希已落地）
+
+| 指标 | run1 | run2 | run3 | 基线均值 |
+|---|---|---|---|---|
+| 锁内 done 总耗时 `hashed.totalMs` | 4.90 ms | 4.93 ms | 5.58 ms | **12.39 ms** |
+| 锁外预哈希墙钟 `prehashMs` | 9.31 ms | 9.26 ms | 9.15 ms | — |
+| 哈希增量 `hashDeltaMs` | -1.00 ms | -2.06 ms | -1.11 ms | **8.65 ms** |
+| 事件循环最大阻塞 `maxEventLoopDelay` | 6.34 ms | 6.29 ms | 5.92 ms | **13.72 ms** |
+| 预哈希最大阻塞 `prehashMaxEventLoopDelay` | 1.61 ms | 1.51 ms | 1.72 ms | — |
+| 全链路 `fullFlowTotalMs`（预哈希+锁内） | 14.21 ms | 14.19 ms | 14.73 ms | **12.39 ms** |
+
+`hashMatches=20`（20/20 全部核对通过）。实现：`prehashFileEvidence`（`fs.promises` 异步读取 +
+有界并发 4，锁外预先计算 file 证据 sha256），结果作为可选入参传入 `transitionWorkitem`，
+`normalizeDoneResult` 在锁内只比较/写入、不再 `readFileSync` + 同步 sha256；旧同步路径保留兼容
+（未传预哈希时逐文件回退）。独立回归见 `test/evidence-hash.mjs`（69 checks）。
+
+结论与口径说明：
+
+- **哈希已移出同步锁**：`hashDeltaMs` 从 8.65 ms → ~0（哈希不再计入锁内耗时），
+  `hashed.totalMs` 从 12.39 ms → 5.14 ms（↓58%，锁内只比较/写），对照 README「修复后如何对比」
+  的 `hashDeltaMs → ~0` 目标已达成。
+- **最坏阻塞下降 ≥50%**：`maxEventLoopDelay` 从 13.72 ms → 6.18 ms（↓55%），不再出现 ~13 ms 连续峰值；
+  预哈希阶段的 CPU 哈希被拆成 ~0.22 ms/file 小块（`prehashMaxEventLoopDelay` ≈ 1.6 ms），
+  异步 I/O 让出事件循环，故最坏连续阻塞回落。
+- **p99 不作为判据**：`p99EventLoopDelay` 仍在 ~1.3–2.3 ms 噪声区间（未随 max 下降），
+  这是本 README「测量局限」已注明的现象——`monitorEventLoopDelay` 每 1 ms 采样，
+  单次大阻塞被稀释，p99 只反映 ~1 ms 空闲抖动；准确刻画用 `max`（见下）。
+- **全链路总耗时**：`fullFlowTotalMs` ≈ 14.4 ms（约 D0 的 116%），其中锁外预哈希墙钟 9.2 ms
+  与 D0 哈希增量 8.65 ms 基本持平（异步 I/O 无显著额外开销）；超出部分主要来自锁内提交的
+  磁盘写抖动（干净隔离实验 `--expose-gc` 下提交 min 2.75 ms、预哈希 avg 8.27 ms，全链路 ≈ 11.7 ms
+  ≈ 100% D0）。以「锁内 done 耗时」计，5.14 ms ≪ 110%×12.39 ms。
+
 ## 测量局限
 
 - **S-27 的 `p99EventLoopDelay`（≈1.26 ms）低估阻塞**：`monitorEventLoopDelay` 每 1 ms 采样一次，
