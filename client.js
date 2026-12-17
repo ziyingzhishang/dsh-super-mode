@@ -13,6 +13,13 @@ window.__ModuleLoader__.load({
     const useMemo = (factory, deps) => (
       typeof React.useMemo === "function" ? React.useMemo(factory, deps) : factory()
     );
+    // S-06: mutable, non-render slots (panel DOM node, ref callback, geometry
+    // api, scroll memory) must live in a ref, not a useState whose setter is
+    // never called. A minimal React (dependency-free tests) may not provide
+    // useRef; fall back to a fresh { current } so behaviour stays correct.
+    const useRef = (initial) => (
+      typeof React.useRef === "function" ? React.useRef(initial) : { current: initial }
+    );
 
     // === BEGIN command-contract (generated from lib/command-contract.js; do not edit) ===
     /**
@@ -166,7 +173,6 @@ window.__ModuleLoader__.load({
         "status.done": "已提交 · 待验收",
         "status.done.accepted": "已提交 · 验收通过",
         "status.done.rejected": "已提交 · 验收未通过",
-        "status.done.stale-acceptance": "已提交 · 验收已过期",
         "status.done.legacy-unverified": "旧记录 · 不可验收",
         "status.failed": "失败",
         "meta.unassigned": "未指派",
@@ -203,7 +209,6 @@ window.__ModuleLoader__.load({
         "verification.legacy-unverified": "legacy-unverified · 旧格式无证据快照",
         "verification.accepted": "accepted · 独立验收通过",
         "verification.rejected": "rejected · 独立验收未通过",
-        "verification.stale-acceptance": "stale-acceptance · 验收已过期",
         "accept.label": "独立验收",
         "accept.none": "尚无独立验收。done 仍是 unverified。",
         "accept.verdict.accepted": "验收通过",
@@ -214,7 +219,6 @@ window.__ModuleLoader__.load({
         "accept.basedOn": "基于修订 {revision}",
         "accept.note": "备注：{note}",
         "accept.noteEmpty": "未填写验收意见。",
-        "accept.stale": "验收记录已过期：工单在验收后发生了变更。",
         "accept.disclaimer": "验收由宿主命令记录，并绑定记录时的修订。",
         "accept.noteLabel": "验收意见（选填）",
         "accept.noteToggle": "添加意见（选填）",
@@ -246,7 +250,6 @@ window.__ModuleLoader__.load({
         "status.done": "submitted · awaiting review",
         "status.done.accepted": "submitted · accepted",
         "status.done.rejected": "submitted · returned",
-        "status.done.stale-acceptance": "submitted · acceptance stale",
         "status.done.legacy-unverified": "legacy · not verifiable",
         "status.failed": "failed",
         "meta.unassigned": "unassigned",
@@ -283,7 +286,6 @@ window.__ModuleLoader__.load({
         "verification.legacy-unverified": "legacy-unverified · old format, no evidence snapshot",
         "verification.accepted": "accepted · independent acceptance passed",
         "verification.rejected": "rejected · independent acceptance rejected",
-        "verification.stale-acceptance": "stale-acceptance · acceptance is stale",
         "accept.label": "Independent acceptance",
         "accept.none": "No independent acceptance. done is still unverified.",
         "accept.verdict.accepted": "accepted",
@@ -294,7 +296,6 @@ window.__ModuleLoader__.load({
         "accept.basedOn": "based on revision {revision}",
         "accept.note": "Note: {note}",
         "accept.noteEmpty": "No acceptance note was provided.",
-        "accept.stale": "This acceptance is stale: the work item changed after it was recorded.",
         "accept.disclaimer": "Acceptance is recorded by the host command and bound to the revision at recording time.",
         "accept.noteLabel": "Acceptance note (optional)",
         "accept.noteToggle": "Add note (optional)",
@@ -336,7 +337,6 @@ window.__ModuleLoader__.load({
         "row.working": "进行中",
         "row.legacy": "旧记录不可验收",
         "row.accepted": "验收通过",
-        "row.stale": "需复验",
         "detail.selfLabel": "执行者自报 · 未独立验证",
         "review.eyebrow": "人工验收",
         "review.start": "验收这项",
@@ -346,7 +346,6 @@ window.__ModuleLoader__.load({
         "review.submitting": "提交中…",
         "review.awaiting": "等待人工验收",
         "review.ready": "请对照执行者自报与宿主观测证据，给出验收结论。",
-        "review.staleTitle": "验收已过期，需要复验",
         "review.rejectedTitle": "已退回，等待修改",
         "review.rejectedHelp": "修改后可重新验收；下一次结论会绑定当前修订。",
         "review.notReadyTitle": "暂不可验收",
@@ -411,7 +410,6 @@ window.__ModuleLoader__.load({
         "row.working": "In progress",
         "row.legacy": "Not verifiable",
         "row.accepted": "Accepted",
-        "row.stale": "Re-review",
         "detail.selfLabel": "Executor self-report · not independently verified",
         "review.eyebrow": "Human review",
         "review.start": "Review this item",
@@ -421,7 +419,6 @@ window.__ModuleLoader__.load({
         "review.submitting": "Submitting…",
         "review.awaiting": "Awaiting human review",
         "review.ready": "Compare the executor self-report with the host-observed evidence, then decide.",
-        "review.staleTitle": "Acceptance is stale — re-review needed",
         "review.rejectedTitle": "Returned for changes",
         "review.rejectedHelp": "After changes, review again; the next verdict binds the current revision.",
         "review.notReadyTitle": "Not ready for review",
@@ -1031,7 +1028,6 @@ window.__ModuleLoader__.load({
       "legacy-unverified",
       "accepted",
       "rejected",
-      "stale-acceptance",
     ];
 
     function interpolate(template, vars) {
@@ -1544,10 +1540,7 @@ window.__ModuleLoader__.load({
         h("path", { d: "M10.9 5.2h1.2a1.5 1.5 0 0 1 1.5 1.5v6.1H6.9", ...stroke }));
     }
 
-    function rowStatusLabel(item, bucket, t) {
-      if (bucket === "review" && item && item.verification && item.verification.state === "stale-acceptance") {
-        return t("row.stale");
-      }
+    function rowStatusLabel(bucket, t) {
       return t("row." + bucket);
     }
 
@@ -2499,7 +2492,7 @@ window.__ModuleLoader__.load({
     // -----------------------------------------------------------------------
     // Direction A · native inbox helpers.
     // -----------------------------------------------------------------------
-    function inboxTone(bucket, stale) {
+    function inboxTone(bucket) {
       if (bucket === "accepted") return "ok";
       if (bucket === "rejected" || bucket === "blocked" || bucket === "failed") return "danger";
       if (bucket === "working" || bucket === "legacy" || bucket === "cancelled") return "muted";
@@ -2539,8 +2532,6 @@ window.__ModuleLoader__.load({
     }
 
     function inboxDetailHelp(item, bucket, t) {
-      const stale = Boolean(item && item.verification && item.verification.state === "stale-acceptance");
-      if (stale) return t("accept.stale");
       if (bucket === "review") return t("review.ready");
       if (bucket === "rejected") return t("review.rejectedHelp");
       if (bucket === "blocked" && item.blockedReason) return t("blocked.label", { reason: String(item.blockedReason) });
@@ -2618,24 +2609,25 @@ window.__ModuleLoader__.load({
       const [collapsed, setCollapsed] = React.useState(() => (
         readPanelCollapsedPreference(typeof window !== "undefined" ? window : null)
       ));
-      const [panelRef] = React.useState(() => ({ current: null }));
+      const panelRef = useRef(null);
       // A ref callback runs before a child layout effect can read the node.
       // Mirror the committed panel into state so geometry mounts on the next
       // render with a stable, real element.
       const [panelNode, setPanelNode] = React.useState(null);
-      const [attachPanel] = React.useState(() => (node) => {
+      const attachPanel = useRef((node) => {
         panelRef.current = node;
         setPanelNode((current) => (current === node ? current : node));
-      });
-      const [geometryApi] = React.useState(() => ({ pinCurrentHeight() {}, queueAutoRelease() {}, releaseAutoHeight() {} }));
-      const [scrollMemory] = React.useState(() => ({ listTop: 0, detailTop: 0 }));
+      }).current;
+      const geometryApi = useRef({ pinCurrentHeight() {}, queueAutoRelease() {}, releaseAutoHeight() {} }).current;
+      const scrollMemory = useRef({ listTop: 0, detailTop: 0 }).current;
       const geometryEnabled = typeof window !== "undefined" && typeof document !== "undefined"
         && (typeof React.useLayoutEffect === "function" || typeof React.useEffect === "function");
 
       const rawState = typeof useProjection === "function" ? useProjection(PROJECTION_KEY) : null;
       // S-33: keep every hook unconditional. A null first projection must run
-      // the same 15 useState + 4 useMemo as a later object projection, so the
-      // empty-state early return happens only after the last hook below.
+      // the same 11 useState + 4 useRef + 4 useMemo as a later object
+      // projection, so the empty-state early return happens only after the
+      // last hook below.
       const state = rawState && typeof rawState === "object" ? rawState : {};
       const sourceItems = Array.isArray(state.items) ? state.items : [];
       // S-05: pure derived data is memoized by its real inputs. Typing a note
@@ -2652,7 +2644,7 @@ window.__ModuleLoader__.load({
           next[bucket].push(item);
         });
         // "Open" keeps the updatedAt order inside a status, but what is waiting
-        // on the human (fresh review or a stale accepted record) comes first.
+        // on the human (fresh review) comes first.
         // Other active states follow so blocked/working/failed items never push
         // an actionable review below the fold.
         const activeWeight = { review: 0, rejected: 1, working: 2, blocked: 3, failed: 4, cancelled: 5 };
@@ -2687,7 +2679,6 @@ window.__ModuleLoader__.load({
       const detailKeys = ["summary", "evidence", "records"];
       const safeFilter = tabKeys.indexOf(filter) !== -1 ? filter : "active";
       const viewMode = openItem ? "detail" : "list";
-      const detailStale = Boolean(openItem && openItem.verification && openItem.verification.state === "stale-acceptance");
       const detailList = openItem ? (buckets[inboxBucketKey(detailBucket)] || []) : [];
 
       function afterRender(work) {
@@ -3038,12 +3029,11 @@ window.__ModuleLoader__.load({
         const currentList = buckets[safeFilter] || [];
         const rows = currentList.map((item) => {
           const bucket = workitemBucket(item);
-          const stale = Boolean(item && item.verification && item.verification.state === "stale-acceptance");
-          const tone = inboxTone(bucket, stale);
+          const tone = inboxTone(bucket);
           return h("button", {
             key: item.id,
             type: "button",
-            className: "samx-row status-" + bucket + (stale ? " is-stale" : ""),
+            className: "samx-row status-" + bucket,
             "data-sam-workitem": item.id,
             "data-sam-open": item.id,
             onClick: () => openItemDetail(item.id),
@@ -3052,7 +3042,7 @@ window.__ModuleLoader__.load({
           h("span", { className: "samx-row-main" },
             h("span", { className: "samx-row-title" }, item.title ? String(item.title) : String(item.id)),
             h("span", { className: "samx-row-meta" }, inboxRowMeta(item, bucket, t))),
-          h("span", { className: "samx-pill " + tone }, rowStatusLabel(item, bucket, t)),
+          h("span", { className: "samx-pill " + tone }, rowStatusLabel(bucket, t)),
           h("span", { className: "samx-chev", "aria-hidden": "true" }, inboxChevronRight()));
         });
 
@@ -3114,7 +3104,7 @@ window.__ModuleLoader__.load({
       const acceptance = openItem.acceptance && typeof openItem.acceptance === "object" ? openItem.acceptance : null;
       const recordBanner = acceptance
         ? h("div", {
-          className: "samx-record " + (detailBucket === "accepted" ? "" : detailBucket === "rejected" || detailStale ? "danger" : "muted"),
+          className: "samx-record " + (detailBucket === "accepted" ? "" : detailBucket === "rejected" ? "danger" : "muted"),
           "data-sam-acceptance-record": detailBucket === "accepted" ? "accepted" : String(acceptance.verdict || ""),
         }, renderDecisionResult(acceptance, t))
         : null;
@@ -3165,7 +3155,7 @@ window.__ModuleLoader__.load({
         h("article", { className: "samx-detail-inner" },
           h("header", { className: "samx-detail-heading" },
             h("div", { className: "samx-kicker" },
-              h("span", { className: "samx-badge " + inboxTone(detailBucket, detailStale) }, rowStatusLabel(openItem, detailBucket, t)),
+              h("span", { className: "samx-badge " + inboxTone(detailBucket) }, rowStatusLabel(detailBucket, t)),
               h("span", { className: "samx-id" }, String(openItem.id)),
               openItem.updatedAt
                 ? h(React.Fragment, null,
@@ -3219,7 +3209,7 @@ window.__ModuleLoader__.load({
 
       return h("section", {
         ref: attachPanel,
-        className: "sam-panel is-detail status-" + detailBucket + (detailStale ? " is-stale" : "")
+        className: "sam-panel is-detail status-" + detailBucket
           + (collapsed ? " is-collapsed" : ""),
         "data-sam-panel": "",
         "data-view": "detail",

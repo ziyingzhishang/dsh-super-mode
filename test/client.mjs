@@ -138,6 +138,14 @@ function makeHookRenderer(props) {
     }
     return values[index].value;
   };
+  // S-06: useRef holds a stable { current } across renders — the mutable,
+  // non-render slot semantics the refactored panel slots rely on.
+  React.useRef = (initial) => {
+    const index = cursor++;
+    sequence.push("useRef");
+    if (!(index in values)) values[index] = { current: initial };
+    return values[index];
+  };
   return {
     render() {
       cursor = 0;
@@ -275,16 +283,17 @@ const cancelled = makeItem({
   verification: undefined,
   acceptance: null,
 });
-const stale = makeItem({
+const revisionChanged = makeItem({
   id: "WI-108",
   title: "验收后又有改动",
   updatedAt: "2026-12-15T16:10:00.000Z",
-  verification: { state: "stale-acceptance" },
+  revision: 4,
+  verification: { state: "accepted" },
   acceptance: {
     verdict: "accepted",
     byType: "user",
     by: "local-user",
-    basedOnRevision: 2,
+    basedOnRevision: 3,
     note: "上次一致",
     at: "2026-12-15T16:00:00.000Z",
   },
@@ -302,7 +311,8 @@ const dockState = (items) => ({
 // ---------------------------------------------------------------------------
 
 assert.equal(client.workitemBucket(pending), "review");
-assert.equal(client.workitemBucket(stale), "review", "stale acceptance must never count as accepted");
+assert.equal(client.workitemBucket(revisionChanged), "accepted",
+  "a recorded accepted verdict stays displayed when the revision moves past the recorded one");
 assert.equal(client.workitemBucket(rejected), "rejected");
 assert.equal(client.workitemBucket(accepted), "accepted");
 assert.equal(client.workitemBucket(legacy), "legacy");
@@ -369,7 +379,7 @@ function openRow(runtime, id) {
 }
 
 {
-  const state = dockState([pending, stale, rejected, legacy, blocked, working, failed, accepted]);
+  const state = dockState([pending, revisionChanged, rejected, legacy, blocked, working, failed, accepted]);
   const runtime = makeHookRenderer({ useProjection: () => state, t });
   let view = runtime.render();
   assert.ok(findAttr(view, "data-sam-panel"), "the panel has a stable scoped root");
@@ -378,7 +388,7 @@ function openRow(runtime, id) {
 
   const tabs = findAllAttr(view, "data-sam-tab");
   assert.deepEqual(tabs.map((tab) => tab.props["data-sam-tab"]), ["active", "accepted", "legacy"]);
-  assert.deepEqual(tabs.map((tab) => compact(tab)), ["待处理 6", "已验收 1", "旧记录 1"]);
+  assert.deepEqual(tabs.map((tab) => compact(tab)), ["待处理 5", "已验收 2", "旧记录 1"]);
   assert.equal(tabs[0].props["aria-selected"], "true");
   assert.equal(tabs[1].props["aria-selected"], "false");
   assert.equal(tabs[0].props.tabIndex, 0);
@@ -398,11 +408,10 @@ function openRow(runtime, id) {
   assert.ok(resizer.props["aria-label"], "S-01: the resizer has a localised label");
 
   const activeIds = findAllAttr(view, "data-sam-open").map((row) => String(row.props["data-sam-workitem"]));
-  assert.deepEqual([...activeIds].sort(), ["WI-101", "WI-103", "WI-105", "WI-106", "WI-107", "WI-108"].sort());
-  assert.deepEqual(activeIds.slice(0, 2).sort(), ["WI-101", "WI-108"].sort(),
-    "items waiting on a human decision (including stale acceptance) stay ahead of working/blocked/failed rows");
+  assert.deepEqual([...activeIds].sort(), ["WI-101", "WI-103", "WI-105", "WI-106", "WI-107"].sort());
+  assert.deepEqual(activeIds.slice(0, 2).sort(), ["WI-101", "WI-103"].sort(),
+    "items waiting on a human decision (review and rejected) stay ahead of working/blocked/failed rows");
   assert.ok(compact(findAttr(view, "data-sam-open", "WI-101")).includes("待人工验收"));
-  assert.ok(compact(findAttr(view, "data-sam-open", "WI-108")).includes("需复验"));
   assert.ok(compact(findAttr(view, "data-sam-open", "WI-103")).includes("已退回"));
   assert.ok(compact(findAttr(view, "data-sam-open", "WI-105")).includes("受阻"));
   assert.ok(compact(findAttr(view, "data-sam-open", "WI-106")).includes("进行中"));
@@ -419,9 +428,11 @@ function openRow(runtime, id) {
   findAttr(view, "data-sam-tab", "accepted").props.onClick();
   view = runtime.render();
   assert.equal(findAttr(view, "data-sam-tab", "accepted").props["aria-selected"], "true");
-  assert.deepEqual(findAllAttr(view, "data-sam-open").map((row) => row.props["data-sam-workitem"]), ["WI-102"]);
+  assert.deepEqual(findAllAttr(view, "data-sam-open").map((row) => row.props["data-sam-workitem"]), ["WI-108", "WI-102"]);
   assert.ok(compact(findAttr(view, "data-sam-open", "WI-102")).includes("验收通过"));
   assert.ok(compact(findAttr(view, "data-sam-open", "WI-102")).includes("验收于"), "an accepted row leads with when it was accepted");
+  assert.ok(compact(findAttr(view, "data-sam-open", "WI-108")).includes("验收通过"),
+    "a verdict stays displayed even after the revision moves past the recorded one");
   assert.equal(findAttr(view, "data-sam-workitem", "WI-101"), undefined);
 
   findAttr(view, "data-sam-tab", "legacy").props.onClick();

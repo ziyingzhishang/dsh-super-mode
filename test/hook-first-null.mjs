@@ -2,7 +2,7 @@
  * S-33 补充回归：null 首帧 → 对象次帧的条件 hook 捕获。
  *
  * 独立于 test/client.mjs，也不改 client.js。它用自己的最小 fake React
- * （useState / useMemo）加载 client.js，并严格检查每一次 render 的 hook
+ * （useState / useMemo / useRef）加载 client.js，并严格检查每一次 render 的 hook
  * 调用数量与顺序。场景：
  *
  *   - 第一帧：useProjection 返回 null / undefined（投影尚未注入）；
@@ -77,7 +77,14 @@ const useMemo = (factory, deps) => {
   return values[index].value;
 };
 
-const React = { Fragment, createElement, useState, useMemo };
+const useRef = (initial) => {
+  const index = cursor++;
+  log.push("useRef");
+  if (!(index in values)) values[index] = { current: initial };
+  return values[index];
+};
+
+const React = { Fragment, createElement, useState, useMemo, useRef };
 const client = specification.factory((name) => {
   assert.equal(name, "react", "the client factory only asks for react");
   return React;

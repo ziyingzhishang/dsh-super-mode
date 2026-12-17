@@ -1,5 +1,5 @@
 {
-  "count": 183,
+  "count": 178,
   "keys": [
     "accept.accept",
     "accept.basedOn",
@@ -23,7 +23,6 @@
     "accept.noteToggle",
     "accept.recorded",
     "accept.reject",
-    "accept.stale",
     "accept.unknownError",
     "accept.verdict.accepted",
     "accept.verdict.rejected",
@@ -149,7 +148,6 @@
     "review.rejectedHelp",
     "review.rejectedTitle",
     "review.restart",
-    "review.staleTitle",
     "review.start",
     "review.submitting",
     "row.accepted",
@@ -159,7 +157,6 @@
     "row.legacy",
     "row.rejected",
     "row.review",
-    "row.stale",
     "row.working",
     "self.artifacts",
     "self.checks",
@@ -175,14 +172,12 @@
     "status.done.accepted",
     "status.done.legacy-unverified",
     "status.done.rejected",
-    "status.done.stale-acceptance",
     "status.failed",
     "status.open",
     "status.working",
     "verification.accepted",
     "verification.legacy-unverified",
     "verification.rejected",
-    "verification.stale-acceptance",
     "verification.unverified"
   ]
 }

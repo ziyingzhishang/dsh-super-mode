@@ -7,7 +7,7 @@
  * export silently hides:
  *
  *   1. The zh/en key sets of every dictionary — and of the merged result —
- *      are identical, and the merged set is the committed 183-key inventory.
+ *      are identical, and the merged set is the committed 178-key inventory.
  *   2. No key is defined twice inside one dictionary, and no key is redefined
  *      across dictionaries (a later `Object.assign` would silently overwrite
  *      the earlier translation).
@@ -141,7 +141,7 @@ for (const locale of LOCALES) {
 }
 
 // ---------------------------------------------------------------------------
-// 4. The merged dictionary is the committed 183-key inventory, and zh/en stay
+// 4. The merged dictionary is the committed 178-key inventory, and zh/en stay
 //    identical after the merge. The parity check lives in a helper so the
 //    self-check below can prove it actually fires.
 // ---------------------------------------------------------------------------
@@ -166,10 +166,10 @@ assertKeyParity(zhTable, enTable);
 
 const zhKeys = Object.keys(zhTable).sort();
 const snapshot = JSON.parse(readFileSync(new URL("../docs/i18n-keys.snapshot.json", import.meta.url), "utf8"));
-assert.equal(snapshot.count, 183, "the merged dictionary has the committed 183 keys");
+assert.equal(snapshot.count, 178, "the merged dictionary has the committed 178 keys");
 assert.deepEqual(snapshot.keys, zhKeys,
   "the merged key inventory matches docs/i18n-keys.snapshot.json");
-assert.equal(zhKeys.length, 183, "the merged dictionary exposes exactly 183 keys");
+assert.equal(zhKeys.length, 178, "the merged dictionary exposes exactly 178 keys");
 
 // ---------------------------------------------------------------------------
 // 5. Self-check: the parity assertion must actually catch a dropped key.
