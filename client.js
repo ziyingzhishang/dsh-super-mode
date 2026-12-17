@@ -1894,6 +1894,125 @@ window.__ModuleLoader__.load({
       }
     }
 
+    // -----------------------------------------------------------------------
+    // S-09 single source of truth for the panel's derived geometry. One pure
+    // function maps a state snapshot to the three derived values (width,
+    // height, drag-cap) the panel writes; the writers below never re-derive
+    // the math themselves.
+    // -----------------------------------------------------------------------
+    function derivePanelGeometry(source) {
+      const snapshot = source || {};
+      const floorHalf = (height) => Math.max(0, Math.floor((Number(height) || 0) * 0.5));
+      const pointerActive = Boolean(snapshot.pointerActive);
+      const hasScroller = Boolean(snapshot.scroller);
+      let capNumber = Number(snapshot.cap) || 0;
+      let capVar = null;
+      if (!pointerActive) {
+        if (hasScroller) {
+          capNumber = floorHalf(snapshot.scroller.clientHeight);
+          capVar = capNumber + "px";
+        } else {
+          const cssMax = parseFloat(snapshot.cssMaxHeight);
+          capNumber = Number.isFinite(cssMax) && cssMax > 0 ? Math.floor(cssMax) : floorHalf(snapshot.innerHeight);
+        }
+      }
+      let width = null;
+      if (snapshot.card && typeof snapshot.card.getBoundingClientRect === "function") {
+        const rect = snapshot.card.getBoundingClientRect();
+        const w = rect ? rect.width : 0;
+        if (w > 0) width = Math.round(w * 100) / 100 + "px";
+      }
+      let height = null;
+      const minHeight = Math.min(PANEL_HEIGHT_MIN, capNumber > 0 ? capNumber : PANEL_HEIGHT_MIN);
+      if (snapshot.detailView) {
+        const narrow = Boolean(snapshot.narrow);
+        const maxHeight = narrow ? 620 : 610;
+        const ratio = narrow ? 0.76 : 0.7;
+        const viewport = snapshot.innerHeight > 0 ? Math.round(snapshot.innerHeight * ratio) : maxHeight;
+        height = Math.max(minHeight, Math.min(maxHeight, viewport)) + "px";
+      } else if (snapshot.manual !== null && snapshot.manual !== undefined) {
+        height = Math.round(snapshot.manual) + "px";
+      } else if (snapshot.pinned && snapshot.frozen !== null && snapshot.frozen !== undefined) {
+        height = Math.round(snapshot.frozen) + "px";
+      }
+      return { capNumber, width, height, capVar };
+    }
+
+    // -----------------------------------------------------------------------
+    // HostGeometryAdapter (S-02). Every host-private attribute name lives ONLY
+    // in HOST_ANCHORS and the four semantic methods below; the geometry engine
+    // never references the literal strings, so a host DOM-contract change only
+    // touches this block. `root` is the panel element; doc/win derive from it.
+    // -----------------------------------------------------------------------
+    const HOST_ANCHORS = {
+      composerCard: "data-composer-card",
+      composerSeat: "data-composer-seat",
+      chainOverlayFallback: "data-chain-overlay-fallback",
+      conversationScroll: "data-conversation-scroll",
+      phase: "data-phase",
+      contentPhase: "data-content-phase",
+    };
+
+    function elementVisible(el, win) {
+      if (!el || typeof el.getClientRects !== "function") return false;
+      if (el.getClientRects().length === 0) return false;
+      const style = win && typeof win.getComputedStyle === "function" ? win.getComputedStyle(el) : null;
+      return !style || (style.visibility !== "hidden" && style.display !== "none");
+    }
+
+    const HostGeometryAdapter = {
+      getCard(root) {
+        const doc = root.ownerDocument;
+        const win = doc && doc.defaultView ? doc.defaultView : null;
+        let node = root.parentElement;
+        while (node && doc && node !== doc.body && node !== doc.documentElement) {
+          if (typeof node.querySelectorAll === "function") {
+            const cards = Array.prototype.slice.call(node.querySelectorAll("[" + HOST_ANCHORS.composerCard + "]"));
+            for (let index = 0; index < cards.length; index += 1) {
+              if (cards[index] !== root && elementVisible(cards[index], win)) return cards[index];
+            }
+          }
+          node = node.parentElement;
+        }
+        return null;
+      },
+      getObservedRoot(root) {
+        const doc = root.ownerDocument;
+        let node = root.parentElement;
+        let stack = null;
+        let chainFallback = null;
+        while (node && doc && node !== doc.body && node !== doc.documentElement) {
+          if (typeof node.hasAttribute === "function") {
+            if (node.hasAttribute(HOST_ANCHORS.composerSeat)) return node;
+            if (!chainFallback && node.hasAttribute(HOST_ANCHORS.chainOverlayFallback)) chainFallback = node;
+          }
+          if (!stack && typeof node.querySelector === "function" && node.querySelector("[" + HOST_ANCHORS.composerCard + "]")) stack = node;
+          node = node.parentElement;
+        }
+        return chainFallback || stack || root.parentElement;
+      },
+      getScroller(root) {
+        const doc = root.ownerDocument;
+        let node = root.parentElement;
+        while (node) {
+          if (typeof node.hasAttribute === "function" && node.hasAttribute(HOST_ANCHORS.conversationScroll)) return node;
+          if (doc && (node === doc.body || node === doc.documentElement)) break;
+          node = node.parentElement;
+        }
+        return null;
+      },
+      getPhaseRoot(root) {
+        const doc = root.ownerDocument;
+        let node = root.parentElement;
+        while (node && doc && node !== doc.body && node !== doc.documentElement) {
+          if (typeof node.hasAttribute === "function"
+            && (node.hasAttribute(HOST_ANCHORS.phase) || node.hasAttribute(HOST_ANCHORS.contentPhase))) return node;
+          node = node.parentElement;
+        }
+        return null;
+      },
+    };
+
     // Host geometry lives in a child component so the dependency-free client
     // tests (which only provide React.useState) can still render the dock.
     // The DOM hooks read the real composer card and conversation scroller
@@ -1905,6 +2024,9 @@ window.__ModuleLoader__.load({
       const api = props && props.api ? props.api : null;
       const t = props && typeof props.t === "function" ? props.t : (key) => key;
       const layoutEffect = typeof React.useLayoutEffect === "function" ? React.useLayoutEffect : React.useEffect;
+      const adapter = props && props.geometryAdapter && typeof props.geometryAdapter === "object"
+        ? props.geometryAdapter
+        : HostGeometryAdapter;
 
       layoutEffect(() => {
         const panel = attachedNode || (panelRef && panelRef.current);
@@ -1930,6 +2052,20 @@ window.__ModuleLoader__.load({
         let manual = readPanelHeightPreference(win);
         let frozen = null;
         let pinned = manual !== null;
+        const warnedMissing = new Set();
+
+        function reportMissingAnchor(name) {
+          if (warnedMissing.has(name)) return;
+          warnedMissing.add(name);
+          if (typeof console !== "undefined" && typeof console.warn === "function") {
+            console.warn("[sam] host geometry anchor missing: " + name + "; degrading to native layout");
+          }
+          try {
+            if (win && win.__samHarness && Array.isArray(win.__samHarness.errors)) {
+              win.__samHarness.errors.push("sam.geometry.missingAnchor:" + name);
+            }
+          } catch (error) { /* diagnostics are best effort */ }
+        }
 
         function raf(callback) {
           if (typeof win.requestAnimationFrame === "function") return win.requestAnimationFrame(callback);
@@ -1975,77 +2111,35 @@ window.__ModuleLoader__.load({
           }
         }
 
-        function isVisible(el) {
-          if (!el || typeof el.getClientRects !== "function") return false;
-          if (el.getClientRects().length === 0) return false;
-          const style = typeof win.getComputedStyle === "function" ? win.getComputedStyle(el) : null;
-          return !style || (style.visibility !== "hidden" && style.display !== "none");
-        }
-
-        function findCard() {
-          let node = panel.parentElement;
-          while (node && node !== doc.body && node !== doc.documentElement) {
-            if (typeof node.querySelectorAll === "function") {
-              const cards = Array.prototype.slice.call(node.querySelectorAll("[data-composer-card]"));
-              for (let index = 0; index < cards.length; index += 1) {
-                if (cards[index] !== panel && isVisible(cards[index])) return cards[index];
-              }
-            }
-            node = node.parentElement;
-          }
-          return null;
-        }
-
-        function findObservedRoot() {
-          let node = panel.parentElement;
-          let stack = null;
-          let chainFallback = null;
-          while (node && node !== doc.body && node !== doc.documentElement) {
-            if (typeof node.hasAttribute === "function") {
-              if (node.hasAttribute("data-composer-seat")) return node;
-              if (!chainFallback && node.hasAttribute("data-chain-overlay-fallback")) chainFallback = node;
-            }
-            if (!stack && typeof node.querySelector === "function" && node.querySelector("[data-composer-card]")) stack = node;
-            node = node.parentElement;
-          }
-          return chainFallback || stack || panel.parentElement;
-        }
-
-        function findScroller() {
-          let node = panel.parentElement;
-          while (node) {
-            if (typeof node.hasAttribute === "function" && node.hasAttribute("data-conversation-scroll")) return node;
-            if (node === doc.body || node === doc.documentElement) break;
-            node = node.parentElement;
-          }
-          return null;
-        }
-
         // The host hides the whole composer seat while a conversation is
         // settling by putting data-phase="settling" on an ancestor well
         // outside the seat. The card is present in the DOM but not visible,
-        // so findCard() skips it and there is no card ResizeObserver to wait
-        // on. Watch that ancestor's phase switch so the dock notices when the
-        // concrete card becomes available and binds to it at last.
-        function findPhaseRoot() {
-          let node = panel.parentElement;
-          while (node && node !== doc.body && node !== doc.documentElement) {
-            if (typeof node.hasAttribute === "function"
-              && (node.hasAttribute("data-phase") || node.hasAttribute("data-content-phase"))) return node;
-            node = node.parentElement;
-          }
-          return null;
+        // so HostGeometryAdapter.getCard() skips it and there is no card
+        // ResizeObserver to wait on. Watch that ancestor's phase switch so the
+        // dock notices when the concrete card becomes available and binds to it
+        // at last.
+
+        // S-09: one snapshot builder for the single derivation; every writer
+        // reads the same source so width/height/cap can never drift apart.
+        function geometrySource() {
+          return {
+            card,
+            scroller,
+            manual,
+            frozen,
+            pinned,
+            cap,
+            pointerActive: Boolean(pointer),
+            detailView: isDetailView(),
+            narrow: win.innerWidth > 0 && win.innerWidth <= BREAKPOINTS.narrow,
+            innerWidth: win.innerWidth,
+            innerHeight: win.innerHeight,
+            cssMaxHeight: typeof win.getComputedStyle === "function" ? win.getComputedStyle(panel).maxHeight : "none",
+          };
         }
 
         function applyWidth() {
-          if (!card) {
-            setWidth(null);
-            return;
-          }
-          const rect = card.getBoundingClientRect();
-          const width = rect ? rect.width : 0;
-          if (width > 0) setWidth(Math.round(width * 100) / 100 + "px");
-          else setWidth(null);
+          setWidth(derivePanelGeometry(geometrySource()).width);
         }
 
         function updateHandle() {
@@ -2081,30 +2175,21 @@ window.__ModuleLoader__.load({
         }
 
         function applyHeight() {
-          let value = null;
-          if (isDetailView()) value = detailHeight() + "px";
-          else if (manual !== null) value = Math.round(manual) + "px";
-          else if (pinned && frozen !== null) value = Math.round(frozen) + "px";
-          setPanelVar("--sam-panel-height", value);
+          setPanelVar("--sam-panel-height", derivePanelGeometry(geometrySource()).height);
           updateHandle();
         }
 
         function updateCap() {
           if (pointer) return;
-          if (scroller) {
-            cap = floorHalf(scroller.clientHeight);
-            setPanelVar("--sam-panel-cap", cap + "px");
-          } else {
-            setPanelVar("--sam-panel-cap", null);
-            const cssMax = typeof win.getComputedStyle === "function" ? parseFloat(win.getComputedStyle(panel).maxHeight) : NaN;
-            cap = Number.isFinite(cssMax) && cssMax > 0 ? Math.floor(cssMax) : floorHalf(win.innerHeight);
-          }
+          const derived = derivePanelGeometry(geometrySource());
+          cap = derived.capNumber;
+          setPanelVar("--sam-panel-cap", derived.capVar);
           updateHandle();
           if (isDetailView()) applyHeight();
         }
 
         function syncScroller() {
-          const next = findScroller();
+          const next = adapter.getScroller(panel);
           if (next !== scroller) {
             if (scrollerObserver) scrollerObserver.disconnect();
             scrollerObserver = null;
@@ -2127,7 +2212,7 @@ window.__ModuleLoader__.load({
 
         function alignAndObserve() {
           if (destroyed) return;
-          const nextCard = findCard();
+          const nextCard = adapter.getCard(panel);
           if (nextCard !== card) {
             if (cardObserver) cardObserver.disconnect();
             cardObserver = null;
@@ -2138,7 +2223,7 @@ window.__ModuleLoader__.load({
             }
           }
           applyWidth();
-          const nextRoot = findObservedRoot();
+          const nextRoot = adapter.getObservedRoot(panel) || panel;
           if (nextRoot !== observedRoot) {
             if (domObserver) domObserver.disconnect();
             domObserver = null;
@@ -2157,7 +2242,7 @@ window.__ModuleLoader__.load({
               }
             }
           }
-          const nextPhaseRoot = findPhaseRoot();
+          const nextPhaseRoot = adapter.getPhaseRoot(panel);
           if (nextPhaseRoot !== phaseRoot) {
             if (phaseObserver) phaseObserver.disconnect();
             phaseObserver = null;
@@ -2167,7 +2252,7 @@ window.__ModuleLoader__.load({
               try {
                 phaseObserver.observe(phaseRoot, {
                   attributes: true,
-                  attributeFilter: ["data-phase", "data-content-phase", "class", "style", "hidden"],
+                  attributeFilter: [HOST_ANCHORS.phase, HOST_ANCHORS.contentPhase, "class", "style", "hidden"],
                 });
               } catch (error) {
                 phaseObserver = null;
@@ -2176,6 +2261,13 @@ window.__ModuleLoader__.load({
           }
           syncScroller();
           applyHeight();
+          // S-02 degradation diagnostics: warn once per mount per structurally
+          // missing anchor. A null card while a phase root exists is a normal
+          // settling transient (the phase observer binds the card later), so
+          // card is only reported when no phase root can recover it.
+          if (card === null && phaseRoot === null) reportMissingAnchor("card");
+          if (phaseRoot === null) reportMissingAnchor("phaseRoot");
+          if (scroller === null) reportMissingAnchor("scroller");
         }
 
         function pinCurrentHeight() {
@@ -2540,8 +2632,10 @@ window.__ModuleLoader__.load({
         && (typeof React.useLayoutEffect === "function" || typeof React.useEffect === "function");
 
       const rawState = typeof useProjection === "function" ? useProjection(PROJECTION_KEY) : null;
-      if (!rawState || typeof rawState !== "object") return null;
-      const state = rawState;
+      // S-33: keep every hook unconditional. A null first projection must run
+      // the same 15 useState + 4 useMemo as a later object projection, so the
+      // empty-state early return happens only after the last hook below.
+      const state = rawState && typeof rawState === "object" ? rawState : {};
       const sourceItems = Array.isArray(state.items) ? state.items : [];
       // S-05: pure derived data is memoized by its real inputs. Typing a note
       // (setDrafts) changes neither items/decisions/ended nor openId, so the
@@ -2577,9 +2671,11 @@ window.__ModuleLoader__.load({
         () => (openItem ? (buckets[inboxBucketKey(detailBucket)] || []).findIndex((item) => item.id === openItem.id) : -1),
         [openItem, buckets, detailBucket],
       );
-      // WI-314: with nothing to show the dock must leave no chrome at all. Keep
-      // every hook above this point unconditional so a later 0 -> 1 projection
-      // re-renders the full panel through the same hook order.
+      // WI-314 / S-33: with nothing to show (or no projection yet) the dock
+      // must leave no chrome at all. Both early returns live after the last
+      // unconditional hook so a null -> object projection re-renders the full
+      // panel through the same hook order/count.
+      if (!rawState || typeof rawState !== "object") return null;
       if (displayItems.length === 0) return null;
 
       const counts = { active: buckets.active.length, accepted: buckets.accepted.length, legacy: buckets.legacy.length };
@@ -3237,6 +3333,15 @@ window.__ModuleLoader__.load({
       createArtifactOpener,
       artifactTarget,
       fileAddressFor,
+      HostGeometryAdapter,
+      SamPanelGeometry,
+      derivePanelGeometry,
+      PANEL_HEIGHT_STORAGE_KEY,
+      PANEL_COLLAPSED_STORAGE_KEY,
+      readPanelHeightPreference,
+      writePanelHeightPreference,
+      readPanelCollapsedPreference,
+      writePanelCollapsedPreference,
     };
     return exports;
   },

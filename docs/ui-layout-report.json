@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T14:01:56.425Z",
+  "generatedAt": "2026-12-17T01:36:37.217Z",
   "harness": "chrome-headless-shell over CDP (dynamic DOM measurement; no screenshot-coordinate assertions)",
   "source": "client.js (served unchanged; React 18.3.1 UMD vendored in tools/vendor/react)",
   "viewports": [
@@ -230,7 +230,7 @@
           "ok": true,
           "evidence": {
             "view": "detail",
-            "text": "01\n证据快照 · 宿主观测\n\n证据已核对 2 项\nfile\ndocs/guide.md\n存在 · SHA-256 一致\nurl\nhttps://example.com/export-guide\n\n这是自动取证结果，不是验收结论；「证据已核对」与「验收通过」是两枚不同的徽章。\n\n检查于 12/15/2026, 3:42"
+            "text": "01\n证据快照 · 宿主观测\n\n证据已核对 2 项\nfile\ndocs/guide.md\n存在 · SHA-256 一致\nurl\nhttps://example.com/export-guide\n\n这是自动取证结果，不是验收结论；「证据已核对」与「验收通过」是两枚不同的徽章。\n\n检查于 2026/12/15 15:42"
           }
         },
         {
@@ -481,7 +481,7 @@
           "ok": true,
           "evidence": {
             "view": "detail",
-            "text": "01\n证据快照 · 宿主观测\n\n证据已核对 2 项\nfile\ndocs/guide.md\n存在 · SHA-256 一致\nurl\nhttps://example.com/export-guide\n\n这是自动取证结果，不是验收结论；「证据已核对」与「验收通过」是两枚不同的徽章。\n\n检查于 12/15/2026, 3:42"
+            "text": "01\n证据快照 · 宿主观测\n\n证据已核对 2 项\nfile\ndocs/guide.md\n存在 · SHA-256 一致\nurl\nhttps://example.com/export-guide\n\n这是自动取证结果，不是验收结论；「证据已核对」与「验收通过」是两枚不同的徽章。\n\n检查于 2026/12/15 15:42"
           }
         },
         {
@@ -732,7 +732,7 @@
           "ok": true,
           "evidence": {
             "view": "detail",
-            "text": "01\n证据快照 · 宿主观测\n\n证据已核对 2 项\nfile\ndocs/guide.md\n存在 · SHA-256 一致\nurl\nhttps://example.com/export-guide\n\n这是自动取证结果，不是验收结论；「证据已核对」与「验收通过」是两枚不同的徽章。\n\n检查于 12/15/2026, 3:42"
+            "text": "01\n证据快照 · 宿主观测\n\n证据已核对 2 项\nfile\ndocs/guide.md\n存在 · SHA-256 一致\nurl\nhttps://example.com/export-guide\n\n这是自动取证结果，不是验收结论；「证据已核对」与「验收通过」是两枚不同的徽章。\n\n检查于 2026/12/15 15:42"
           }
         },
         {
@@ -983,7 +983,7 @@
           "ok": true,
           "evidence": {
             "view": "detail",
-            "text": "01\n证据快照 · 宿主观测\n\n证据已核对 2 项\nfile\ndocs/guide.md\n存在 · SHA-256 一致\nurl\nhttps://example.com/export-guide\n\n这是自动取证结果，不是验收结论；「证据已核对」与「验收通过」是两枚不同的徽章。\n\n检查于 12/15/2026, 3:42"
+            "text": "01\n证据快照 · 宿主观测\n\n证据已核对 2 项\nfile\ndocs/guide.md\n存在 · SHA-256 一致\nurl\nhttps://example.com/export-guide\n\n这是自动取证结果，不是验收结论；「证据已核对」与「验收通过」是两枚不同的徽章。\n\n检查于 2026/12/15 15:42"
           }
         },
         {
@@ -1234,7 +1234,7 @@
           "ok": true,
           "evidence": {
             "view": "detail",
-            "text": "01\n证据快照 · 宿主观测\n\n证据已核对 2 项\nfile\ndocs/guide.md\n存在 · SHA-256 一致\nurl\nhttps://example.com/export-guide\n\n这是自动取证结果，不是验收结论；「证据已核对」与「验收通过」是两枚不同的徽章。\n\n检查于 12/15/2026, 3:42"
+            "text": "01\n证据快照 · 宿主观测\n\n证据已核对 2 项\nfile\ndocs/guide.md\n存在 · SHA-256 一致\nurl\nhttps://example.com/export-guide\n\n这是自动取证结果，不是验收结论；「证据已核对」与「验收通过」是两枚不同的徽章。\n\n检查于 2026/12/15 15:42"
           }
         },
         {
