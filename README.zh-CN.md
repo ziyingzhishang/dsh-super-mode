@@ -7,7 +7,7 @@
 ## 先读三句话
 
 - **是建议，不是门禁。** `rules_check` 只给准入建议，从不拦截宿主写入。`requested`、`authorization` 与 `verified` 都是 agent 自报；只有宿主才能在工具调用前真正拒绝权限。
-- **是回执，不是验收。** `workitem done` 提交结构化主张与证据，直到有人记录裁决前都停在 `unverified`。面板通过宿主 `/sam-review` 命令发送 **接受**／**退回修改**，验收意见选填，并绑定当前 revision。它记录的是本地用户的裁决，不是密码学签名，也不证明证据内容为真。
+- **是回执，不是验收。** `workitem done` 提交结构化主张与证据，直到有人记录裁决前都停在 `unverified`。面板通过宿主 `/sam-review` 命令发送 **接受**／**退回修改**，验收意见选填，并绑定当前 revision。它记录的是本地用户的裁决，不是密码学签名，也不证明证据内容为真。**退回修改只记录该裁决，不会自动发起返工。** 带非空意见的退回项另外提供独立 **发起返工** 按钮，经 `/sam-rework <id>` 创建一张关联的 `kind:"rework"` 工单，并把已记录的验收意见发给当前会话的 AI；它不篡改原退回单，也不把返工当成验收。
 - **单用户本地工具。** 不是多租户授权，不是合规审计，也不防篡改。会话面板只通过这个宿主命令写入人工裁决；本包不注册 HTTP 路由。
 
 ## 一眼看懂
@@ -20,7 +20,7 @@
 | `workitem` | 公开 action：`open`、`assign`、`progress`、`done`、`fail`、`list`。存储状态机是 `open → assigned → working → blocked → done \| failed`，但公开工具不能把工单设为 `blocked`，只有存量记录或旧兼容记录会携带它。`assign` / `progress` / `done` / `fail` 必须带 `expectedRevision`；`open` 要结构化 `authorization` 并返回首个 revision；`done` 要结构化证据，`fail` 要 `reason`。 |
 | `attention` | 待人关注项：登记、带必填回执销账、列表。会去重、会老化，但不会自动归档。 |
 | `mode_status` | 一屏健康度摘要：工单计数与焦点、质量缺口、关注项计数与老化、规则库状态、事件链与状态摘要对账、schema 版本、状态目录、paused 与路径警告。 |
-| SAM 工作项面板 | 位于 `conversation.input.dock` 的折叠面板，读取 `samWorkitems` 会话投影；分开显示宿主观测证据、模型自报与独立验收。符合条件的 `done` 工单提供验收意见（选填）与 **接受**／**退回修改**，经宿主命令服务提交 `/sam-review`。 |
+| SAM 工作项面板 | 位于 `conversation.input.dock` 的折叠面板，读取 `samWorkitems` 会话投影；分开显示宿主观测证据、模型自报与独立验收。符合条件的 `done` 工单提供验收意见（选填）与 **接受**／**退回修改**，经宿主命令服务提交 `/sam-review`。带有验收意见的退回项还会显示独立的 **发起返工** 按钮，经 `/sam-rework` 创建关联返工单，并在原单与返工单的详情里互相链接。 |
 
 ## 架构
 
@@ -54,6 +54,8 @@ bundle 用 patch 插入两个 preset：`superagent-mode` 是手动选择的模�
 
 符合条件且为 `done` 的工单，打开后可填写验收意见（选填）并选 **接受** 或 **退回修改**；决定条固定在页签内容滚动区下方，读到底仍可操作。意见可以留空：直接提交仍会记录裁决，验收记录会显示未填写验收意见。面板调用 `remote.commands.execute(sessionId, '/sam-review <id> <verdict> <revision> [note]')`。宿主命令写入带 `by:"local-user"` 与宿主提供 `commandId` 的验收记录，再刷新会话投影。没有 commandId 或命令被拒时，记录不变，面板会在原处显示错误。裁决绑定写入时的 revision，之后工单 revision 变化也不会清除已记录的裁决。这是人工宿主通路，不是 agent 工具。刷新或重开会话后账本仍是权威来源，仍需通过工具读取。
 
+**退回修改不会自动开始返工。** 在一条带非空意见的驳回记录落账后，已退回的详情里会出现独立的 **发起返工** 按钮。它调用 `remote.commands.execute(sessionId, '/sam-rework <id>')`；意见和 revision 由宿主从账本读取，不由客户端发送。宿主命令创建一张新工单：`kind:"rework"`，`reworkOf` 记录原单 id、revision、验收时间／命令 ID 与意见，原单的 `reworkIds` 追加新单 id。原单仍为 `done`、`acceptance.verdict:"rejected"`，验收记录不会被覆盖。命令随后把验收意见作为用户消息投递给当前会话的 AI，让它按新的返工单行动。对同一次驳回重试会找到已有返工单而不是重复创建；已经投递过的返工单再次重试也不会重复唤醒 AI。验收意见为空时按钮禁用并解释原因；已经有关联返工单时，原单详情显示返工链接而不是创建按钮。原单与返工单详情互相链接，并展示形成该返工的原验收意见。若会话投影尚未刷新，按钮会保持禁用并显示等待中，避免同一操作重复创建工单。
+
 ## 自动验收影子复核（Phase 1，实验、默认关闭）
 
 Phase 1 只做影子观察：在 root 会话 `workitem open` 显式绑定 `autoAccept:{policyId}` 后，`done` 会按宿主策略采集只读材料、运行机械 checks，并异步启动无工具的 `superagent-reviewer` 做结构化复核。结果只写入 `${stateDir}/auto-accept-shadow/` 的 0600 独立日志，**从不写人工验收、`reviews`、投影或 UI**；`done` 仍是「待人工验收」。默认 `policies:{}` 什么都不启用，仅建议在可信仓库试用。策略文件、绑定条件、失败关闭路径与升级注意事项见[技术参考](docs/reference.zh-CN.md#自动验收影子复核phase-1-实验默认关闭)。
@@ -76,7 +78,7 @@ Phase 1 只做影子观察：在 root 会话 `workitem open` 显式绑定 `autoA
 
 面板跟随宿主主题：默认使用亮色方案，宿主设置 `body[data-ds-dark-theme]` 时，面板、详情页签、验收表单与折叠后的标题行一起切换到对应的暗色方案。标题行的折叠按钮把面板收成单行 42px，保留标题、在宽度允许时显示摘要计数，并提供展开按钮。折叠行的下边沿与展开态的面板下边沿保持同一位置：底部锚定的 composer 吸收减少的高度，折叠行随之下移，因此不会遮挡输入框。折叠态隐藏主体、拖拽柄与反馈条，但列表或详情保持挂载。折叠偏好以 `superagent-mode:sam-panel-collapsed.v1` 跨刷新保存；展开即清除偏好，同一次挂载内折叠再展开会保留当前视图与滚动位置。500px 及以下宽度不显示折叠行的计数。
 
-两套合成数据 CDP 审计覆盖这套面板：布局审计在五个视口（1440×900、1024×768、760×900、375×812、320×720）各做 25 项检查，覆盖真实样式挂载、无横向溢出、主控件尺寸与字号、列表与详情几何、详情高度预算、详情滚到底时固定决定条仍在原位、证据与记录页签切换、选填意见、Esc 返回、折叠/展开两种箭头方向，以及产物行内「已打开」徽章且不出现面板顶部 tip。交互审计另做 57 项检查，覆盖与 composer 对齐、审批接管与冷启动 settling、拖拽/键盘/重置调高与高度持久化、详情解除列表高度上限并在返回后恢复、六档宽度的折叠底边几何、两套主题调色板与对比度、首条工单出现时的过渡与 console 清洁度。见 [ui-layout-report.json](docs/ui-layout-report.json) 与 [ui-workitem-dock-report.json](docs/ui-workitem-dock-report.json)。
+两套合成数据 CDP 审计覆盖这套面板：布局审计在五个视口（1440×900、1024×768、760×900、375×812、320×720）各做 25 项检查，覆盖真实样式挂载、无横向溢出、主控件尺寸与字号、列表与详情几何、详情高度预算、详情滚到底时固定决定条仍在原位、证据与记录页签切换、选填意见、Esc 返回、折叠/展开两种箭头方向，以及产物行内「已打开」徽章且不出现面板顶部 tip。交互审计另做 64 项检查，覆盖与 composer 对齐、审批接管与冷启动 settling、拖拽/键盘/重置调高与高度持久化、详情解除列表高度上限并在返回后恢复、六档宽度的折叠底边几何、两套主题调色板与对比度、首条工单出现时的过渡、返工区的空意见禁用／只发送工单 id／成功回执与投影后的双向关联，以及 console 清洁度。见 [ui-layout-report.json](docs/ui-layout-report.json) 与 [ui-workitem-dock-report.json](docs/ui-workitem-dock-report.json)。
 
 ![SAM 工作项列表，待处理、已验收与旧记录分栏显示](docs/effect-workitem-list.zh-CN.png)
 

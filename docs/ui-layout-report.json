@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T02:54:00.489Z",
+  "generatedAt": "2026-12-17T03:32:26.271Z",
   "harness": "chrome-headless-shell over CDP (dynamic DOM measurement; no screenshot-coordinate assertions)",
   "source": "client.js (served unchanged; React 18.3.1 UMD vendored in tools/vendor/react)",
   "viewports": [
@@ -206,22 +206,22 @@
             "noteOpen": "true",
             "toggle": {
               "x": 587.5,
-              "y": 723.44,
+              "y": 705.44,
               "width": 60,
               "height": 32,
               "right": 647.5,
-              "bottom": 755.44,
+              "bottom": 737.44,
               "text": "收起意见",
               "expanded": "true"
             },
             "textarea": {
               "visible": true,
               "x": 657.5,
-              "y": 702.5,
+              "y": 684.5,
               "width": 364,
               "height": 55.5,
               "right": 1021.5,
-              "bottom": 758
+              "bottom": 740
             }
           }
         },
@@ -495,22 +495,22 @@
             "noteOpen": "true",
             "toggle": {
               "x": 379.5,
-              "y": 591.44,
+              "y": 573.44,
               "width": 60,
               "height": 32,
               "right": 439.5,
-              "bottom": 623.44,
+              "bottom": 605.44,
               "text": "收起意见",
               "expanded": "true"
             },
             "textarea": {
               "visible": true,
               "x": 449.5,
-              "y": 570.5,
+              "y": 552.5,
               "width": 364,
               "height": 55.5,
               "right": 813.5,
-              "bottom": 626
+              "bottom": 608
             }
           }
         },
@@ -784,22 +784,22 @@
             "noteOpen": "true",
             "toggle": {
               "x": 149,
-              "y": 723.44,
+              "y": 687.44,
               "width": 60,
               "height": 32,
               "right": 209,
-              "bottom": 755.44,
+              "bottom": 719.44,
               "text": "收起意见",
               "expanded": "true"
             },
             "textarea": {
               "visible": true,
               "x": 219,
-              "y": 702.5,
+              "y": 666.5,
               "width": 333,
               "height": 55.5,
               "right": 552,
-              "bottom": 758
+              "bottom": 722
             }
           }
         },
@@ -1073,22 +1073,22 @@
             "noteOpen": "true",
             "toggle": {
               "x": 203.64,
-              "y": 478.5,
+              "y": 460.5,
               "width": 64,
               "height": 44,
               "right": 267.64,
-              "bottom": 522.5,
+              "bottom": 504.5,
               "text": "收起意见",
               "expanded": "true"
             },
             "textarea": {
               "visible": true,
               "x": 41,
-              "y": 528.5,
+              "y": 510.5,
               "width": 278,
               "height": 55.5,
               "right": 319,
-              "bottom": 584
+              "bottom": 566
             }
           }
         },
@@ -1362,22 +1362,22 @@
             "noteOpen": "true",
             "toggle": {
               "x": 203.64,
-              "y": 386.5,
+              "y": 350.5,
               "width": 64,
               "height": 44,
               "right": 267.64,
-              "bottom": 430.5,
+              "bottom": 394.5,
               "text": "收起意见",
               "expanded": "true"
             },
             "textarea": {
               "visible": true,
               "x": 41,
-              "y": 436.5,
+              "y": 400.5,
               "width": 223,
               "height": 55.5,
               "right": 264,
-              "bottom": 492
+              "bottom": 456
             }
           }
         },

@@ -254,7 +254,7 @@ CSS 行会被整体右移、注入样式字节漂移。`test/build-client.mjs` �
 纳入 `files` 并用 `npm pack --dry-run` 断言含入口与全部 chunk。
 
 **验证（S6 全绿）**：`node test/build-client.mjs`、`node tools/build-client.mjs --check`、`npm test`
-（含 `test/client.mjs` 逐字段导出断言）、`npm run verify:ui`（57/57）、`npm pack --dry-run`（130 文件）。
+（含 `test/client.mjs` 逐字段导出断言）、`npm run verify:ui`（64/64）、`npm pack --dry-run`（136 文件）。
 
 ## 相关决策
 

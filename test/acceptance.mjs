@@ -14,6 +14,7 @@ import {
   parseAcceptanceInput,
 } from "../core/acceptance-command.js";
 import { END_COMMAND } from "../core/end-command.js";
+import { REWORK_COMMAND } from "../core/rework-command.js";
 
 function fixture() {
   const dir = mkdtempSync(path.join(tmpdir(), "sam-accept-"));
@@ -315,12 +316,16 @@ function fixture() {
     applyCore(ctx, { stateDir: dir, locale: "en" });
     assert.ok(injected.some((names) => names.includes("commands")), "core optionally injects commands");
     assert.equal(registeredTools.length, 4);
-    assert.equal(commands.length, 2, "core registers both human commands");
+    assert.equal(commands.length, 3, "core registers all three human commands");
+    const reworkDefinition = commands.find((entry) => entry.name === REWORK_COMMAND);
+    assert.ok(reworkDefinition, "the rework command is registered");
+    assert.equal(reworkDefinition.definitionId, "superagent-mode.human-rework");
     const definition = commands.find((entry) => entry.name === ACCEPTANCE_COMMAND);
     assert.ok(definition, "the acceptance command is registered");
     const endDefinition = commands.find((entry) => entry.name === END_COMMAND);
     assert.ok(endDefinition, "the manual end command is registered");
     assert.equal(endDefinition.definitionId, "superagent-mode.human-end");
+    assert.ok(reworkDefinition.description.includes("rework"));
     assert.equal(definition.name, ACCEPTANCE_COMMAND);
     assert.equal(definition.definitionId, "superagent-mode.human-acceptance");
     assert.ok(definition.description.includes("Human acceptance"));

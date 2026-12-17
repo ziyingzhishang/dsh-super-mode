@@ -14,12 +14,16 @@ import { parseEndInput } from "../core/end-command.js";
 import {
   ACCEPTANCE_COMMAND,
   END_COMMAND,
+  REWORK_COMMAND,
   ACCEPTANCE_VERDICTS,
   COMMAND_CONTRACT,
   formatAcceptanceInput,
   formatEndInput,
+  formatReworkInput,
+  parseReworkInput,
   validateAcceptancePayload,
   validateEndPayload,
+  validateReworkPayload,
 } from "../lib/command-contract.js";
 import { renderClientContract, CLIENT_MARKERS } from "../tools/generate-command-contract.mjs";
 
@@ -1347,6 +1351,61 @@ console.log("ok: the client bridge submits a parseable sam-review line and propa
 console.log("ok: the end bridge submits /sam-end without a revision, validates its input, and surfaces host errors");
 
 // ---------------------------------------------------------------------------
+// The rework bridge submits only the id; the recorded comment is read by host
+// ---------------------------------------------------------------------------
+
+{
+  const executed = [];
+  let nextResponse = {
+    ok: true,
+    value: { commandId: "cmd-rework-8", result: { kind: "success", text: "已创建关联返工单 WI-201（原单 WI-42），并把验收意见发给当前会话的 AI。" } },
+  };
+  const submitRework = client.createReworkSubmitter(async (...args) => {
+    executed.push(args);
+    return nextResponse;
+  }, "owner-A");
+
+  assert.deepEqual(await submitRework({ id: "WI-42" }), {
+    ok: true,
+    commandId: "cmd-rework-8",
+    text: "已创建关联返工单 WI-201（原单 WI-42），并把验收意见发给当前会话的 AI。",
+  });
+  assert.equal(executed[0][0], "owner-A");
+  assert.equal(executed[0][1], "/sam-rework WI-42");
+  assert.deepEqual(executed[0][2], []);
+  assert.deepEqual(parseReworkInput(executed[0][1].slice("/sam-rework ".length)), { id: "WI-42" });
+
+  await submitRework({ id: " WI-42 " });
+  assert.equal(executed[1][1], "/sam-rework WI-42", "ids are trimmed and no note is ever sent from the client");
+  for (const bad of [{ id: "WI 42" }, { id: "" }, null]) {
+    const invalid = await submitRework(bad);
+    assert.equal(invalid.ok, false);
+  }
+  assert.equal(executed.length, 2, "invalid requests never reach the host command bridge");
+
+  nextResponse = { ok: true, value: { commandId: "cmd-9", result: { kind: "error", text: "验收意见为空，无法按意见修改" } } };
+  const refused = await submitRework({ id: "WI-42" });
+  assert.equal(refused.ok, false);
+  assert.match(refused.error, /验收意见为空/);
+
+  nextResponse = { ok: false, error: { code: "offline", message: "Host unavailable" } };
+  const unavailable = await submitRework({ id: "WI-42" });
+  assert.equal(unavailable.ok, false);
+  assert.match(unavailable.error, /Host unavailable/);
+
+  nextResponse = { ok: true, value: { result: { kind: "success", text: "Saved." } } };
+  const noCommand = await submitRework({ id: "WI-42" });
+  assert.equal(noCommand.ok, false);
+  assert.match(noCommand.error, /no commandId/);
+
+  const thrown = client.createReworkSubmitter(async () => { throw new Error("bridge closed"); }, "owner-A");
+  const dropped = await thrown({ id: "WI-42" });
+  assert.equal(dropped.ok, false);
+  assert.match(dropped.error, /bridge closed/);
+}
+console.log("ok: the rework bridge submits /sam-rework <id>, validates its input, and surfaces host errors");
+
+// ---------------------------------------------------------------------------
 // apply(): optional sidebarRight injection, slot wiring, style installation
 // ---------------------------------------------------------------------------
 
@@ -1677,10 +1736,11 @@ assert.ok(/\.sam-panel\.is-collapsed\s+\.sam-body,[\s\S]{0,120}?display:\s*none/
   // 2. The generated copy is behaviorally identical to lib/command-contract.js.
   const copy = new Function(
     renderClientContract()
-    + "\nreturn { ACCEPTANCE_COMMAND, END_COMMAND, ACCEPTANCE_VERDICTS, COMMAND_CONTRACT, parseAcceptanceInput, formatAcceptanceInput, validateAcceptancePayload, parseEndInput, formatEndInput, validateEndPayload };",
+    + "\nreturn { ACCEPTANCE_COMMAND, END_COMMAND, REWORK_COMMAND, ACCEPTANCE_VERDICTS, COMMAND_CONTRACT, parseAcceptanceInput, formatAcceptanceInput, validateAcceptancePayload, parseEndInput, formatEndInput, validateEndPayload, parseReworkInput, formatReworkInput, validateReworkPayload };",
   )();
   assert.equal(copy.ACCEPTANCE_COMMAND, ACCEPTANCE_COMMAND);
   assert.equal(copy.END_COMMAND, END_COMMAND);
+  assert.equal(copy.REWORK_COMMAND, REWORK_COMMAND);
   assert.deepEqual(copy.ACCEPTANCE_VERDICTS, ACCEPTANCE_VERDICTS);
   assert.deepEqual(copy.COMMAND_CONTRACT, COMMAND_CONTRACT);
 
@@ -1718,6 +1778,15 @@ assert.ok(/\.sam-panel\.is-collapsed\s+\.sam-body,[\s\S]{0,120}?display:\s*none/
   for (const bad of [{ reason: "x" }, { id: "WI-1", reason: 42 }]) {
     assert.throws(() => copy.validateEndPayload(bad));
     assert.throws(() => validateEndPayload(bad));
+  }
+  for (const request of [{ id: "WI-42" }, { id: " WI-7 " }]) {
+    assert.equal(copy.formatReworkInput(request), formatReworkInput(request));
+    assert.deepEqual(copy.parseReworkInput(copy.formatReworkInput(request)), parseReworkInput(formatReworkInput(request)));
+    assert.deepEqual(copy.validateReworkPayload(request), validateReworkPayload(request));
+  }
+  for (const bad of [null, {}, { id: "" }, { id: 42 }, { id: "WI 1" }]) {
+    assert.throws(() => copy.validateReworkPayload(bad));
+    assert.throws(() => validateReworkPayload(bad));
   }
 
   // 3. The client bridges emit lines byte-identical to the contract format.
@@ -1800,5 +1869,124 @@ console.log("ok: S-33 — every render runs the same hook sequence (order contra
   assert.notDeepEqual(render(true), render(false),
     "S-33 self-check: a conditional hook changes the recorded sequence and would fail the contract");
 }
+
+// ---------------------------------------------------------------------------
+// Rework: rejection only records; an independent button creates the linked
+// item and history links both directions without touching the review record.
+// ---------------------------------------------------------------------------
+
+{
+  const noNote = makeItem({
+    id: "WI-109",
+    title: "没有意见的退回",
+    verification: { state: "rejected" },
+    acceptance: {
+      verdict: "rejected", byType: "user", by: "local-user",
+      basedOnRevision: 3, note: "", at: "2026-12-15T16:06:00.000Z",
+    },
+  });
+  let calls = 0;
+  let runtime = makeHookRenderer({
+    useProjection: () => dockState([noNote]),
+    t,
+    submitRework: async () => { calls += 1; return { ok: true, commandId: "cmd-no", text: "should not run" }; },
+  });
+  let view = openRow(runtime, "WI-109");
+  let button = findAttr(view, "data-sam-rework", "WI-109");
+  assert.ok(button, "a rejected item with no comment still shows the rework control");
+  assert.equal(button.props.disabled, true, "rework without a comment cannot invite the AI");
+  assert.ok(compact(view).includes(zh["rework.needNote"]));
+  assert.ok(compact(view).includes("没有意见的退回"), "the rejected record stays readable above the disabled action");
+  assert.equal(calls, 0);
+
+  runtime = makeHookRenderer({ useProjection: () => dockState([rejected]), t });
+  view = openRow(runtime, "WI-103");
+  button = findAttr(view, "data-sam-rework", "WI-103");
+  assert.ok(button);
+  assert.equal(button.props.disabled, true, "no host rework seam disables the action");
+  assert.ok(compact(view).includes(zh["rework.noHost"]));
+
+  // Rejection's own form is still there; the rework button is a separate control.
+  assert.ok(findAttr(view, "data-sam-decision", "review"));
+  assert.equal(findAttr(view, "data-sam-review-verdict", "rejected") !== undefined, true);
+}
+
+{
+  let state = dockState([rejected]);
+  const calls = [];
+  let resolveSubmit;
+  const runtime = makeHookRenderer({
+    useProjection: () => state,
+    t,
+    submitRework(request) {
+      calls.push(request);
+      return new Promise((resolve) => { resolveSubmit = resolve; });
+    },
+  });
+  let view = openRow(runtime, "WI-103");
+  const button = findAttr(view, "data-sam-rework", "WI-103");
+  assert.ok(button, "the independent rework button appears on a rejected item");
+  assert.equal(button.props.disabled, false);
+  assert.equal(compact(button), zh["rework.button"]);
+  assert.ok(compact(view).includes(zh["rework.help"]));
+  assert.equal(findAttr(view, "data-sam-acceptance-record", "rejected") !== undefined, true);
+
+  const promise = button.props.onClick();
+  view = runtime.render();
+  assert.equal(findAttr(view, "data-sam-rework", "WI-103").props.disabled, true);
+  assert.ok(compact(view).includes(zh["rework.working"]));
+  assert.deepEqual(calls, [{ id: "WI-103" }], "only the id reaches the client bridge; the host reads the recorded note");
+
+  const hostText = "已创建关联返工单 WI-201（原单 WI-103），并把验收意见发给当前会话的 AI。命令 cmd-rw-1。";
+  resolveSubmit({ ok: true, commandId: "cmd-rw-1", text: hostText });
+  await promise;
+  view = runtime.render();
+  assert.ok(compact(findAttr(view, "data-sam-feedback")).includes(hostText));
+  assert.equal(findAttr(view, "data-sam-feedback").props.role, "status");
+  assert.equal(findAttr(view, "data-sam-rework", "WI-103").props.disabled, true,
+    "until the projection catches up the button stays disabled instead of inviting a second request");
+  assert.ok(compact(view).includes(zh["rework.pending"]));
+
+  // The host publishes both items: the source gains reworkIds and the child
+  // carries reworkOf. A late projection replaces the pending button with a link.
+  const child = makeItem({
+    id: "WI-201",
+    title: "返工：退回修改的工单",
+    status: "open",
+    revision: 1,
+    updatedAt: "2026-12-15T16:20:00.000Z",
+    acceptance: null,
+    verification: { state: "unverified" },
+    result: null,
+    progress: [],
+    reworkOf: {
+      id: "WI-103", revision: 3,
+      acceptanceAt: rejected.acceptance.at,
+      note: "引用需要更新",
+    },
+  });
+  state = dockState([{ ...rejected, reworkIds: ["WI-201"] }, child]);
+  view = runtime.render();
+  assert.equal(findAttr(view, "data-sam-rework", "WI-103"), undefined, "the linked item replaces the create button for this rejection");
+  assert.ok(findAttr(view, "data-sam-rework-link", "WI-201"), "the source detail links to its rework item");
+  assert.ok(compact(findAttr(view, "data-sam-rework-relations")).includes("返工 · 1"));
+  assert.ok(compact(findAttr(view, "data-sam-rework-relations")).includes("基于修订 3"));
+  findAttr(view, "data-sam-back").props.onClick();
+  view = runtime.render();
+  assert.ok(compact(findAttr(view, "data-sam-open", "WI-103")).includes("关联返工 1 张"), "the source row mentions its linked rework");
+  view = openRow(runtime, "WI-103");
+
+  findAttr(view, "data-sam-rework-link", "WI-201").props.onClick();
+  view = runtime.render();
+  assert.equal(findAttr(view, "data-sam-panel").props["data-sam-detail"], "WI-201");
+  assert.ok(findAttr(view, "data-sam-rework-source-open", "WI-103"), "the rework detail links back to the source");
+  assert.ok(compact(findAttr(view, "data-sam-rework-relations")).includes("引用需要更新"), "the source review comment remains visible on the rework");
+  assert.ok(compact(findAttr(view, "data-sam-rework-relations")).includes("基于修订 3"));
+  findAttr(view, "data-sam-rework-source-open", "WI-103").props.onClick();
+  view = runtime.render();
+  assert.equal(findAttr(view, "data-sam-panel").props["data-sam-detail"], "WI-103");
+  assert.equal(findAttr(view, "data-sam-acceptance-record", "rejected") !== undefined, true, "the source acceptance remains a rejection");
+}
+console.log("ok: rejection shows an independent rework button; the linked item and history appear only after the projection updates");
 
 console.log("\nclient checks passed");

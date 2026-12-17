@@ -730,6 +730,10 @@ function bootScript(lang, variant, fixture) {
       };
       harness.t = translator;
       harness.submitAcceptance = function (payload) { harness.clicks.push({ type: "submit", payload }); return Promise.resolve({ ok: false, error: "layout harness: submit is disabled" }); };
+      harness.submitRework = function (payload) {
+        harness.clicks.push({ type: "rework", payload: payload || null });
+        return new Promise(function (resolve) { harness.resolveRework = resolve; });
+      };
       harness.openArtifact = function (item, artifact) { harness.clicks.push({ type: "artifact", item: item && item.id, artifact }); harness.lastArtifact = artifact; return Promise.resolve({ ok: true }); };
       const root = ReactDOM.createRoot(document.getElementById("sam-root"));
       if (variant === "host-settling") document.querySelector(".host-app").setAttribute("data-phase", "settling");
@@ -737,6 +741,7 @@ function bootScript(lang, variant, fixture) {
         t: translator,
         useProjection: function () { return state; },
         submitAcceptance: harness.submitAcceptance,
+        submitRework: harness.submitRework,
         openArtifact: harness.openArtifact
       };
       const renderDock = function () {

@@ -37,7 +37,7 @@
 
 - `name:"workitem"` 的 `tool/call` 把 `callId` 放入内部 `pending`。匹配的 `tool/result` 清除它，从消息文本读取第一个完整 JSON，接受单条 item、`items[]` 包装或 `ok`/`item` 封套。只保留 `sessionId` 等于 owner 的条目。其他工具、无关事件、坏 JSON 和旧 revision 都是无操作。
 - 跨会话的成功修改记在 worker 的 tool result 里，owner 看不到；因此工具包装层通过宿主正式 API `appendPluginRecord(session, "plugin:super-mode/sam-workitem", {item})` 把每条改动过的 foreign-owner 工单追加进 owner 会话。它不使用普通 session append，也不读取其他会话日志。发布失败只记录日志，不会把已成功的账本写入改成工具失败。
-- 折叠只接受该插件类型、只接受 owner 的 `sessionId`、只接受不低于当前 revision 的条目（同 revision 是无操作），畸形记录直接跳过。`pending` 永不进入客户端视图，也不会泄漏进面板。
+- 折叠只接受该插件类型、只接受 owner 的 `sessionId`、只接受不低于当前 revision 的条目（同 revision 是无操作），畸形记录直接跳过。`pending` 永不进入客户端视图，也不会泄漏进面板。`reworkOf` 与 `reworkIds` 关联字段在条目白名单中，会随投影带到面板。
 - 投影是当前会话事件日志的重建，不是第二个事实源。没有匹配事件的会话可以不显示工单；刷新后或其他会话里，权威仍是账本，通过 `mode_status` 与 `workitem` 读取。
 
 ### 客户端合同
@@ -50,6 +50,7 @@
 - 证据保留 `done` 时账本记录的宿主观测事实（`exists`、`sha256`、`hashMatches`、`hashError`），不代表工作内容正确。证据徽章始终标明观测状态：有快照时为「证据已核对 N 项」，已提交但宿主未留下快照时为「尚无证据快照」，旧记录为「旧记录不可验收」。只有核对过的快照才渲染「自动取证结果不是验收结论」的注释。没有独立验收记录前，`done` 仍是未验收。
 - done 工单始终显示 verification 状态（`unverified`、`accepted`、`rejected` 或旧格式）。已有验收记录时，页签上方的横幅显示 verdict、备注、作者（`byType` user/host 与名称）、时间与所依据 revision；「记录」页签的审计再给出完整验收信息与宿主 commandId，没有则说明未记录。验收始终独立于自报与证据：没有独立验收的已提交工单仍显示 done 未验收。
 - 对处于待人工验收或已退回、且符合条件的 `done` 工单（revision 为整数、result 为对象、verification 非旧格式且带 evidence 数组），页签下方的固定决定条显示**接受**／**退回修改**、本次裁决将绑定的 revision，以及默认收起（意见为空时）的选填验收意见展开控件。意见留空不会禁用任一按钮，宿主仍会收到合法裁决；命令在途时两个按钮都锁定禁用。命令失败或被拒时会留在详情中，保留草稿并原处显示错误；成功后关闭详情、清空备注、把宿主命令输出显示为反馈并返回列表。接受会把待处理列表滚回顶部并把焦点放到第一行（若已无待处理项则落在页签）；退回恢复列表位置并聚焦被退回的行。被退回的工单可在详情中再次复核；归档验收若没有备注，会显示未填写验收意见。
+- 返工是独立控件，不属于验收表单。已退回且当前验收记录尚无已知返工单的工单，会在页签上方单独区域显示**发起返工**按钮。只有已记录的驳回带非空意见、注入了宿主返工通道且没有其他操作在途时才启用；在途请求、空意见、缺通道，以及刚发起、正在等待投影刷新时都会禁用并说明原因。点击只发送工单 id（`/sam-rework <id>`）。成功后按钮保持禁用并显示等待中，直到投影中出现返工单，随后创建按钮被链接替代；失败则恢复按钮并显示错误。已退回的原单列出关联返工单；返工单详情显示原单 id、依据 revision 与验收意见；两个链接都能打开对方详情。若投影中已有子单、但验收依据对不上，原单历史仍会列出该子单，但不会把它当成当前返工单。
 - 面板宽度与中心跟随相邻的 composer 卡片。列表默认按内容自适应高度。顶部拖拽柄支持指针拖动或键盘（方向键步进、Home/End 跳到上下限、双击恢复自动），带 `role="separator"` 与操作提示。手动高度以 `superagent-mode:sam-panel-height.v1` 写入 `localStorage` 并跨刷新保留；可见高度上限为会话滚动区高度的一半（`Math.floor(clientHeight * 0.5)`），窗口变矮时临时收紧但不抹除首选项。打开详情时隐藏拖拽柄，把高度预算提升到 `min(610px, 70vh)`（700px 及以下为 `min(620px, 76vh)`），不受列表上限约束；返回列表恢复其手动高度。打开详情期间记住列表滚动位置；打开详情或切换页签时详情滚动归零；目标页签内容足以滚动时，把其标题停到顶部。`进行中` 的状态图标以 1.6s 线性无限旋转，`prefers-reduced-motion: reduce` 时静止。
 - 面板跟随宿主主题，不提供独立开关：`.sam-panel` 默认使用亮色 `--sam-*` 调色板，`body[data-ds-dark-theme] .sam-panel` 将其替换为暗色调色板并设 `color-scheme: dark`。调色板覆盖外壳、详情视图、页签、表单控件、反馈条和折叠阴影。审计会读取这些实时渲染表面的计算颜色，并核对两种主题下的 19 组主要文案/控件 token 对比度不低于 4.5:1；浅淡的装饰性 token 不在该对比度保证内。
 - 键盘与播报合同：收件箱页签组与详情页签组使用 `role="tab"` / `role="tabpanel"` 与 roving `tabIndex`；ArrowLeft/ArrowRight 循环移动，Home/End 跳到两端，移动即激活目标页签。行按键 Enter/Space 打开，焦点移到**返回**；Esc 关闭详情，把焦点放回原行并恢复列表滚动位置。选填意见控件带 `aria-expanded` 与 `aria-controls`；反馈在成功时用礼貌 `status`，错误时用坚决 `alert`。布局审计要求每个可见控件在每个方向至少 32px（700px 及以下至少 44px），可见标签至少 12px，主要文案至少 14px。
@@ -59,11 +60,17 @@
 
 `/sam-review <工单 id> <accepted|rejected> <revision> [备注]` 由 `superagent-mode-core` 仅在宿主提供 `commands` 服务时注册。前三个参数必填。备注选填，可以包含多个词；省略或只有空白时记为 `note: ""`。它是宿主斜杠命令，不是 agent 工具，也不是 HTTP 路由。点击面板按钮和直接在输入框键入这条命令走同一个处理器。
 
+命令读取当前工单，要求状态为 `done`、result 为结构化对象，且 revision 与当前值完全一致。它写入 `acceptance`：`verdict`、`byType:"user"`、`by:"local-user"`、`at`、`basedOnRevision`、`note` 与本次调用宿主提供的 `commandId`，然后把更新后的工单发布到 owner 会话供投影刷新。宿主没有提供 `commandId` 时不写验收；非法 verdict、过期 revision、旧格式 result 或只读状态都会拒绝且不改数据。如果验收已存入但投影刷新发布失败，命令会说明已记录但未能刷新。命令报告自己的结果；store 的校验与事务规则仍是权威。持久化记录见下文「写入合同」。
+
 ### 人工结束命令
 
 `/sam-end <工单 id> [原因]` 与 `/sam-review` 一起注册。原因选填，可以包含多个词。它通过 `store.endWorkitem()` 写入终态 `cancelled`，固定记录 `endedBy: "local-user"` 与调用方的宿主 `commandId`；不需要 agent 提供 `expectedRevision`，不生成验收，也不计为完成。已处于终态的工单不会被改动。命令会把更新后的条目发布到 owner 会话，并在这次可选的投影刷新失败时报告出来，而不会撤销已落账的写入。面板把同一通路作为「进行中」或「已阻塞」记录展开后的**手动结束**按钮。缺少宿主 `commandId` 的命令会在写入前被拒绝。
 
-命令读取当前工单，要求状态为 `done`、result 为结构化对象，且 revision 与当前值完全一致。它写入 `acceptance`：`verdict`、`byType:"user"`、`by:"local-user"`、`at`、`basedOnRevision`、`note` 与本次调用宿主提供的 `commandId`，然后把更新后的工单发布到 owner 会话供投影刷新。宿主没有提供 `commandId` 时不写验收；非法 verdict、过期 revision、旧格式 result 或只读状态都会拒绝且不改数据。如果验收已存入但投影刷新发布失败，命令会说明已记录但未能刷新。命令报告自己的结果；store 的校验与事务规则仍是权威。持久化记录见下文「写入合同」。
+### 人工返工命令
+
+`/sam-rework <工单 id>` 与 `/sam-review`、`/sam-end` 一起注册。它需要宿主提供 `commandId`，且当前会话有 agent；客户端只发送 id，不发送意见或 revision。处理时调用 `store.createReworkWorkitem(id, {sessionId, commandId})`，随后用原单、已记录的驳回意见与新工单 id 组装用户消息，通过 `agent.followup` 发给该会话的 agent，再把返工消息标记为已投递并把两张更新后的工单发布到 owner 会话。投递失败会返回错误，已创建的工单保留且不带 `deliveredAt`，重试可以再次投递；发布失败会被报告，但不会撤销账本写入。成功记录投递后再次重试不会重复发送消息。
+
+store 要求原单为 `done`、`acceptance.verdict:"rejected"`、意见非空，且 `acceptance.basedOnRevision` 等于原单当前 revision；也不允许从另一个会话发起返工。新工单以 `kind:"rework"`、`status:"open"`、`revision:1` 追加，标题／请求／详情由原单派生，`authorization` 引用已记录的驳回意见与验收引用，`reworkOf` 写入 `{id, revision, acceptanceAt, note, acceptanceCommandId?}`，并继承原单的 owner／session／cwd。原单的 `reworkIds` 追加新 id 并更新 `updatedAt`；其 `status`、`acceptance`、`result` 都不改。幂等键由原单 id、依据 revision 与验收记录组成（双方都有 `commandId` 时比对它，否则比对验收时间）：对同一驳回重复请求会返回已有工单并带 `created:false`，不会创建第二张。
 
 ## 安装
 
@@ -149,6 +156,7 @@
 - **cwd / assignee**：`assign` 必须带 `assignee`；`done` 必须能从入参或 exec scope 得到 `cwd`。拿不到就用 `attention` 登记 help，不要编造。公开 `workitem` 工具没有 `blocked` action。
 - **fail**：必须带非空 `reason`，写入独立 `reason` 字段，`result` 保持 `null`；不能借 done 的字段写失败。
 - **verification**：新 done 保存 `version:2`、`acceptance:null`、证据核对结果与 `checkedAt`，视图 `verification.state:"unverified"`。旧字符串 result 或缺 version 的 done 只显示 `legacy-unverified`（不补造、不自动 accepted）。
+- **返工是新工单，不是裁决**：`createReworkWorkitem()` 只接受 `done` 且当前验收为 `rejected`、意见非空、revision 一致的原单。它追加 `kind:"rework"` 的工单并写入 `reworkOf`，在原单 `reworkIds` 中加入新 id，不改原单的 verification、acceptance 或 result。同一验收记录重试会返回已有子单。投递记录保存在 `reworkOf.deliveredAt`，与子单是否验收无关；详情里的互相链接不改变任何工单状态。
 - **acceptance 分离**：store 的 `recordAcceptance()` 接受 `{verdict: accepted|rejected, byType: user|host, by, at, basedOnRevision, note}`，按 revision 绑定。`note` 可以省略或为空，统一归为 `""`；传入非字符串会被拒绝。裁决记录后即使工单 revision 变化也保持显示。该 API **未注册为 agent 工具**；产品通路是上文的宿主 `/sam-review` 命令。命令固定写 `byType:"user"`、`by:"local-user"` 与宿主提供的 `commandId`；store API 本身仍不认证调用方，直接调用的代码可以给别的标注。注册它并不会让记录变成密码学签名，也不证明证据为真。
 - **quality**：`listWorkitems()` 返回的数组带 `quality`（cwd / assignee 覆盖率、unverified / legacy / accepted / rejected 计数、未验收 done 数）；`mode_status` 输出一行质量摘要。旧数据不会被补字段。
 

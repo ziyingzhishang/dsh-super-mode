@@ -524,6 +524,187 @@ async function run(page, baseUrl) {
   check("empty.hero.reopen", "expanding after the persisted-collapse restore returns to the automatic full height", heroReopened.panel && Math.abs(heroReopened.panel.height - heroFirst.panel.height) <= 1 && heroReopened.bodyDisplay !== "none" && heroReopened.storage === null && heroReopened.overlap <= 0 && heroReopened.errors.length === 0, { expectedHeight: heroFirst.panel.height, ...heroReopened });
   await page.evaluate("localStorage.removeItem('superagent-mode:sam-panel-collapsed.v1')");
 
+  // 7. Rework: a rejection only records the verdict, the separate rework action
+  // stays disabled for an empty note, sends only the id, and replaces itself
+  // with a two-way link once the host projection contains the child item.
+  await page.goto(url);
+  await page.evaluate("localStorage.clear()");
+  await page.goto(url);
+  await sleep(260);
+  const reworkAt = "2026-12-15T16:06:00.000Z";
+  const reworkBase = {
+    id: "WI-REWORK-1",
+    title: "走查夹具：按意见返工",
+    status: "done",
+    assignee: "lead",
+    revision: 3,
+    updatedAt: "2026-12-15T16:05:00.000Z",
+    cwd: "/work/demo",
+    sessionId: "session-synthetic-a",
+    verification: { state: "rejected", checkedAt: reworkAt },
+    acceptance: {
+      verdict: "rejected",
+      byType: "user",
+      by: "local-user",
+      basedOnRevision: 3,
+      note: "请先补充引用与校验说明。",
+      at: reworkAt,
+      commandId: "cmd-review-rework",
+    },
+    result: {
+      summary: "初版已完成，待按意见补充。",
+      artifacts: [],
+      checks: [],
+      limitations: [],
+      references: [],
+    },
+  };
+  const reworkBlank = {
+    ...reworkBase,
+    acceptance: { ...reworkBase.acceptance, note: "", commandId: "cmd-review-rework-blank" },
+  };
+  await page.evaluate(`window.__samHarness.setItems(${JSON.stringify([reworkBlank])})`);
+  await sleep(220);
+  await page.evaluate(`document.querySelector('[data-sam-open="WI-REWORK-1"]').click()`);
+  await page.waitFor("document.querySelectorAll('[data-sam-rework-action]').length === 1", { label: "rework action for empty-note rejection" });
+  await sleep(220);
+  const reworkEmpty = await page.evaluate(`(() => {
+    const button = document.querySelector('[data-sam-rework="WI-REWORK-1"]');
+    const action = document.querySelector('[data-sam-rework-action]');
+    return {
+      exists: Boolean(button),
+      disabled: button ? button.disabled : null,
+      label: button ? button.textContent.trim() : null,
+      help: action ? action.textContent.replace(/\\s+/g, " ").trim() : null,
+      panelText: (document.querySelector('[data-sam-panel]') || {}).textContent || "",
+    };
+  })()`);
+  record.reworkEmpty = reworkEmpty;
+  check("rework.emptyNote.disabled", "a rejection without a note explains why rework is disabled and keeps the action disabled", reworkEmpty.exists && reworkEmpty.disabled === true && reworkEmpty.label === "让 AI 按意见修改" && reworkEmpty.help.includes("没有填写修改意见") && reworkEmpty.panelText.includes("验收未通过"), reworkEmpty);
+
+  const reworkReady = {
+    ...reworkBase,
+    acceptance: { ...reworkBase.acceptance, commandId: "cmd-review-rework" },
+  };
+  await page.evaluate(`window.__samHarness.setItems(${JSON.stringify([reworkReady])})`);
+  await sleep(220);
+  const reworkLayout = await page.evaluate(`(() => {
+    const button = document.querySelector('[data-sam-rework="WI-REWORK-1"]');
+    const action = document.querySelector('[data-sam-rework-action]');
+    const panel = document.querySelector('[data-sam-panel]');
+    const br = button ? button.getBoundingClientRect() : null;
+    const pr = panel ? panel.getBoundingClientRect() : null;
+    return {
+      exists: Boolean(button),
+      disabled: button ? button.disabled : null,
+      label: button ? button.textContent.trim() : null,
+      help: action ? action.textContent.replace(/\\s+/g, " ").trim() : null,
+      pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
+      panelOverflow: panel ? panel.scrollWidth - panel.clientWidth : null,
+      buttonWidth: br ? br.width : null,
+      buttonHeight: br ? br.height : null,
+      insideHorizontally: Boolean(br && pr && br.left >= pr.left - 0.5 && br.right <= pr.right + 0.5),
+    };
+  })()`);
+  record.reworkLayout = reworkLayout;
+  check("rework.ready.action", "a rejected item with a note shows an enabled, in-panel rework action with a usable hit target", reworkLayout.exists && reworkLayout.disabled === false && reworkLayout.label === "让 AI 按意见修改" && reworkLayout.help.includes("不会改动原验收记录") && reworkLayout.pageOverflow <= 0 && reworkLayout.panelOverflow <= 0 && reworkLayout.insideHorizontally && reworkLayout.buttonWidth >= 120 && reworkLayout.buttonHeight >= 32, reworkLayout);
+
+  await page.evaluate(`window.__samHarness.setItems(${JSON.stringify([reworkReady])})`);
+  await page.evaluate(`document.querySelector('[data-sam-rework="WI-REWORK-1"]').click()`);
+  await sleep(160);
+  const reworkBusy = await page.evaluate(`(() => {
+    const button = document.querySelector('[data-sam-rework="WI-REWORK-1"]');
+    const calls = window.__samHarness.clicks.filter((entry) => entry.type === "rework");
+    return {
+      label: button ? button.textContent.trim() : null,
+      disabled: button ? button.disabled : null,
+      calls: calls.map((entry) => ({ type: entry.type, payload: entry.payload })),
+    };
+  })()`);
+  record.reworkBusy = reworkBusy;
+  check("rework.request.busy", "clicking rework sends only the item id and shows a disabled busy state while waiting", reworkBusy.calls.length === 1 && JSON.stringify(reworkBusy.calls[0].payload) === JSON.stringify({ id: "WI-REWORK-1" }) && reworkBusy.label === "正在创建返工单…" && reworkBusy.disabled === true, reworkBusy);
+
+  await page.evaluate(`window.__samHarness.resolveRework(${JSON.stringify({ ok: true, commandId: "cmd-ui-rework", text: "已创建关联返工单 WI-REWORK-2（原单 WI-REWORK-1）。命令 cmd-ui-rework。" })})`);
+  await sleep(220);
+  const reworkSubmitted = await page.evaluate(`(() => {
+    const button = document.querySelector('[data-sam-rework="WI-REWORK-1"]');
+    const feedback = document.querySelector('[data-sam-feedback]');
+    return {
+      label: button ? button.textContent.trim() : null,
+      disabled: button ? button.disabled : null,
+      feedback: feedback ? feedback.textContent.replace(/\\s+/g, " ").trim() : null,
+      actionStillVisible: Boolean(document.querySelector('[data-sam-rework-action]')),
+    };
+  })()`);
+  record.reworkSubmitted = reworkSubmitted;
+  check("rework.request.submitted", "after the command succeeds the button waits for the linked item projection and shows the host receipt", reworkSubmitted.label === "已提交，等待关联单…" && reworkSubmitted.disabled === true && Boolean(reworkSubmitted.feedback && reworkSubmitted.feedback.includes("已创建关联返工单 WI-REWORK-2")) && reworkSubmitted.actionStillVisible === true, reworkSubmitted);
+
+  const reworkChild = {
+    id: "WI-REWORK-2",
+    title: "返工：按意见返工",
+    request: "返工自 WI-REWORK-1。验收不通过意见：请先补充引用与校验说明。",
+    kind: "rework",
+    sessionId: "session-synthetic-a",
+    source: "user",
+    status: "open",
+    assignee: "lead",
+    progress: [{ at: reworkAt, note: "由人工验收不通过发起返工" }],
+    result: null,
+    createdAt: reworkAt,
+    updatedAt: reworkAt,
+    revision: 1,
+    reworkOf: {
+      id: "WI-REWORK-1",
+      revision: 3,
+      acceptanceAt: reworkAt,
+      acceptanceCommandId: "cmd-review-rework",
+      note: "请先补充引用与校验说明。",
+    },
+  };
+  const reworkLinked = { ...reworkReady, reworkIds: ["WI-REWORK-2"], updatedAt: reworkAt };
+  await page.evaluate(`window.__samHarness.setItems(${JSON.stringify([reworkLinked, reworkChild])})`);
+  await sleep(260);
+  const reworkSource = await page.evaluate(`(() => {
+    const link = document.querySelector('[data-sam-rework-link="WI-REWORK-2"]');
+    const relation = document.querySelector('[data-sam-rework-relations]');
+    return {
+      linkExists: Boolean(link),
+      linkText: link ? link.textContent.replace(/\\s+/g, " ").trim() : null,
+      relationText: relation ? relation.textContent.replace(/\\s+/g, " ").trim() : null,
+      actionStillVisible: Boolean(document.querySelector('[data-sam-rework-action]')),
+      text: (document.querySelector('[data-sam-panel]') || {}).textContent || "",
+    };
+  })()`);
+  record.reworkSource = reworkSource;
+  check("rework.source.linked", "receiving the child projection replaces the action with a linked-rework history pointing at the new item", reworkSource.linkExists && reworkSource.linkText.includes("查看返工单 WI-REWORK-2") && reworkSource.relationText.includes("关联返工 · 1") && reworkSource.actionStillVisible === false && reworkSource.text.includes("请先补充引用与校验说明") && reworkSource.text.includes("验收未通过"), reworkSource);
+
+  await page.evaluate(`document.querySelector('[data-sam-rework-link="WI-REWORK-2"]').click()`);
+  await sleep(260);
+  const reworkChildView = await page.evaluate(`(() => {
+    const sourceLink = document.querySelector('[data-sam-rework-source-open="WI-REWORK-1"]');
+    const relation = document.querySelector('[data-sam-rework-relations]');
+    const panel = document.querySelector('[data-sam-panel]');
+    return {
+      sourceLinkExists: Boolean(sourceLink),
+      sourceLinkText: sourceLink ? sourceLink.textContent.replace(/\\s+/g, " ").trim() : null,
+      relationText: relation ? relation.textContent.replace(/\\s+/g, " ").trim() : null,
+      actionVisible: Boolean(document.querySelector('[data-sam-rework-action]')),
+      panelText: panel ? panel.textContent : "",
+      pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
+    };
+  })()`);
+  record.reworkChildView = reworkChildView;
+  check("rework.child.backlink", "the rework item links back to its source and quotes the recorded rejection note without offering another rework action", reworkChildView.sourceLinkExists && reworkChildView.sourceLinkText.includes("查看原单 WI-REWORK-1") && reworkChildView.relationText.includes("原单") && reworkChildView.relationText.includes("请先补充引用与校验说明") && reworkChildView.actionVisible === false && reworkChildView.panelText.includes("返工：按意见返工") && reworkChildView.pageOverflow <= 0, reworkChildView);
+
+  await page.evaluate(`document.querySelector('[data-sam-rework-source-open="WI-REWORK-1"]').click()`);
+  await sleep(240);
+  const reworkReturn = await page.evaluate(`(() => ({
+    backToSource: Boolean(document.querySelector('[data-sam-rework-link="WI-REWORK-2"]')),
+    actionVisible: Boolean(document.querySelector('[data-sam-rework-action]')),
+  }))()`);
+  record.reworkReturn = reworkReturn;
+  check("rework.source.return", "opening the source link from the rework item returns to the source with the existing rework link intact", reworkReturn.backToSource === true && reworkReturn.actionVisible === false, reworkReturn);
+
   const final = await measure(page);
   check("errors.final", "no console or harness error after all interactions", final.errors.length === 0 && page.errors.length === 0, { harness: final.errors, page: page.errors.slice(0, 5) });
 

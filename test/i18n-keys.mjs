@@ -166,10 +166,10 @@ assertKeyParity(zhTable, enTable);
 
 const zhKeys = Object.keys(zhTable).sort();
 const snapshot = JSON.parse(readFileSync(new URL("../docs/i18n-keys.snapshot.json", import.meta.url), "utf8"));
-assert.equal(snapshot.count, 178, "the merged dictionary has the committed 178 keys");
+assert.equal(snapshot.count, 198, "the merged dictionary has the committed 198 keys");
 assert.deepEqual(snapshot.keys, zhKeys,
   "the merged key inventory matches docs/i18n-keys.snapshot.json");
-assert.equal(zhKeys.length, 178, "the merged dictionary exposes exactly 178 keys");
+assert.equal(zhKeys.length, 198, "the merged dictionary exposes exactly 198 keys");
 
 // ---------------------------------------------------------------------------
 // 5. Self-check: the parity assertion must actually catch a dropped key.

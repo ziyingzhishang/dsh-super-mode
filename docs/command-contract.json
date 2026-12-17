@@ -32,6 +32,16 @@
         "id"
       ],
       "trailingField": "reason"
+    },
+    "sam-rework": {
+      "name": "sam-rework",
+      "grammar": "<workitem id>",
+      "fields": [
+        "id"
+      ],
+      "required": [
+        "id"
+      ]
     }
   }
 }

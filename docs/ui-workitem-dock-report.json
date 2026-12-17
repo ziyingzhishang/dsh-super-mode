@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-17T02:54:24.238Z",
+  "generatedAt": "2026-12-17T03:32:52.122Z",
   "harness": "chrome-headless-shell over CDP with real pointer events and dynamic DOM measurement (no screenshot-coordinate assertions)",
   "source": "client.js (served unchanged; synthetic host harness with composer-card and conversation-scroll geometry)",
   "storageKey": "superagent-mode:sam-panel-height.v1",
   "collapsedStorageKey": "superagent-mode:sam-panel-collapsed.v1",
   "passed": true,
   "summary": {
-    "checks": 57,
+    "checks": 64,
     "failures": 0
   },
   "checks": [
@@ -1001,6 +1001,96 @@
         "headKids": 3,
         "storage": null,
         "errors": []
+      }
+    },
+    {
+      "id": "rework.emptyNote.disabled",
+      "label": "a rejection without a note explains why rework is disabled and keeps the action disabled",
+      "ok": true,
+      "evidence": {
+        "exists": true,
+        "disabled": true,
+        "label": "让 AI 按意见修改",
+        "help": "返工按验收意见修改这次验收没有填写修改意见，无法按意见返工。请先重新验收并写明意见。让 AI 按意见修改",
+        "panelText": "返回列表第 1 项 · 共 1 项已退回WI-REWORK-1·更新于 2026/12/16 00:05走查夹具：按意见返工修改后可重新验收；下一次结论会绑定当前修订。↩验收未通过未填写验收意见。用户 local-user · 2026/12/16 00:06 · 基于修订 3关联返工 · 0返工按验收意见修改这次验收没有填写修改意见，无法按意见返工。请先重新验收并写明意见。让 AI 按意见修改摘要证据记录01执行者自报 · 未独立验证初版已完成，待按意见补充。人工验收添加意见（选填）退回修改接受本次验收将绑定当前修订 3。验收意见选填。提交只记录验收结论，不会自动通知 AI；不通过后需点「让 AI 按意见修改」才会创建返工单并唤醒当前会话。"
+      }
+    },
+    {
+      "id": "rework.ready.action",
+      "label": "a rejected item with a note shows an enabled, in-panel rework action with a usable hit target",
+      "ok": true,
+      "evidence": {
+        "exists": true,
+        "disabled": false,
+        "label": "让 AI 按意见修改",
+        "help": "返工按验收意见修改将新建一张关联返工单，并把上面的验收意见发给当前会话的 AI；不会改动原验收记录。让 AI 按意见修改",
+        "pageOverflow": 0,
+        "panelOverflow": 0,
+        "buttonWidth": 122.171875,
+        "buttonHeight": 32,
+        "insideHorizontally": true
+      }
+    },
+    {
+      "id": "rework.request.busy",
+      "label": "clicking rework sends only the item id and shows a disabled busy state while waiting",
+      "ok": true,
+      "evidence": {
+        "label": "正在创建返工单…",
+        "disabled": true,
+        "calls": [
+          {
+            "type": "rework",
+            "payload": {
+              "id": "WI-REWORK-1"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "rework.request.submitted",
+      "label": "after the command succeeds the button waits for the linked item projection and shows the host receipt",
+      "ok": true,
+      "evidence": {
+        "label": "已提交，等待关联单…",
+        "disabled": true,
+        "feedback": "已创建关联返工单 WI-REWORK-2（原单 WI-REWORK-1）。命令 cmd-ui-rework。",
+        "actionStillVisible": true
+      }
+    },
+    {
+      "id": "rework.source.linked",
+      "label": "receiving the child projection replaces the action with a linked-rework history pointing at the new item",
+      "ok": true,
+      "evidence": {
+        "linkExists": true,
+        "linkText": "查看返工单 WI-REWORK-2进行中",
+        "relationText": "关联返工 · 1查看返工单 WI-REWORK-2进行中基于修订 3 · 发起于 2026/12/16 00:06",
+        "actionStillVisible": false,
+        "text": "已创建关联返工单 WI-REWORK-2（原单 WI-REWORK-1）。命令 cmd-ui-rework。返回列表第 1 项 · 共 2 项已退回WI-REWORK-1·更新于 2026/12/16 00:06走查夹具：按意见返工修改后可重新验收；下一次结论会绑定当前修订。↩验收未通过备注：请先补充引用与校验说明。用户 local-user · 2026/12/16 00:06 · 基于修订 3关联返工 · 1查看返工单 WI-REWORK-2进行中基于修订 3 · 发起于 2026/12/16 00:06摘要证据记录01执行者自报 · 未独立验证初版已完成，待按意见补充。人工验收添加意见（选填）退回修改接受本次验收将绑定当前修订 3。验收意见选填。提交只记录验收结论，不会自动通知 AI；不通过后需点「让 AI 按意见修改」才会创建返工单并唤醒当前会话。"
+      }
+    },
+    {
+      "id": "rework.child.backlink",
+      "label": "the rework item links back to its source and quotes the recorded rejection note without offering another rework action",
+      "ok": true,
+      "evidence": {
+        "sourceLinkExists": true,
+        "sourceLinkText": "查看原单 WI-REWORK-1",
+        "relationText": "原单查看原单 WI-REWORK-1基于修订 3 · 走查夹具：按意见返工验收意见：请先补充引用与校验说明。",
+        "actionVisible": false,
+        "panelText": "返回列表第 2 项 · 共 2 项进行中WI-REWORK-2·更新于 2026/12/16 00:06返工：按意见返工只有已完成的工单才能进行人工验收。原单查看原单 WI-REWORK-1基于修订 3 · 走查夹具：按意见返工验收意见：请先补充引用与校验说明。摘要证据记录01执行者自报 · 未独立验证没有结果摘要。人工操作结束这项任务直接写入 cancelled，不会记为完成，也不会生成验收。当前宿主没有提供手动结束能力。手动结束",
+        "pageOverflow": 0
+      }
+    },
+    {
+      "id": "rework.source.return",
+      "label": "opening the source link from the rework item returns to the source with the existing rework link intact",
+      "ok": true,
+      "evidence": {
+        "backToSource": true,
+        "actionVisible": false
       }
     },
     {
@@ -3381,6 +3471,61 @@
         "storage": null,
         "errors": []
       }
+    },
+    "reworkEmpty": {
+      "exists": true,
+      "disabled": true,
+      "label": "让 AI 按意见修改",
+      "help": "返工按验收意见修改这次验收没有填写修改意见，无法按意见返工。请先重新验收并写明意见。让 AI 按意见修改",
+      "panelText": "返回列表第 1 项 · 共 1 项已退回WI-REWORK-1·更新于 2026/12/16 00:05走查夹具：按意见返工修改后可重新验收；下一次结论会绑定当前修订。↩验收未通过未填写验收意见。用户 local-user · 2026/12/16 00:06 · 基于修订 3关联返工 · 0返工按验收意见修改这次验收没有填写修改意见，无法按意见返工。请先重新验收并写明意见。让 AI 按意见修改摘要证据记录01执行者自报 · 未独立验证初版已完成，待按意见补充。人工验收添加意见（选填）退回修改接受本次验收将绑定当前修订 3。验收意见选填。提交只记录验收结论，不会自动通知 AI；不通过后需点「让 AI 按意见修改」才会创建返工单并唤醒当前会话。"
+    },
+    "reworkLayout": {
+      "exists": true,
+      "disabled": false,
+      "label": "让 AI 按意见修改",
+      "help": "返工按验收意见修改将新建一张关联返工单，并把上面的验收意见发给当前会话的 AI；不会改动原验收记录。让 AI 按意见修改",
+      "pageOverflow": 0,
+      "panelOverflow": 0,
+      "buttonWidth": 122.171875,
+      "buttonHeight": 32,
+      "insideHorizontally": true
+    },
+    "reworkBusy": {
+      "label": "正在创建返工单…",
+      "disabled": true,
+      "calls": [
+        {
+          "type": "rework",
+          "payload": {
+            "id": "WI-REWORK-1"
+          }
+        }
+      ]
+    },
+    "reworkSubmitted": {
+      "label": "已提交，等待关联单…",
+      "disabled": true,
+      "feedback": "已创建关联返工单 WI-REWORK-2（原单 WI-REWORK-1）。命令 cmd-ui-rework。",
+      "actionStillVisible": true
+    },
+    "reworkSource": {
+      "linkExists": true,
+      "linkText": "查看返工单 WI-REWORK-2进行中",
+      "relationText": "关联返工 · 1查看返工单 WI-REWORK-2进行中基于修订 3 · 发起于 2026/12/16 00:06",
+      "actionStillVisible": false,
+      "text": "已创建关联返工单 WI-REWORK-2（原单 WI-REWORK-1）。命令 cmd-ui-rework。返回列表第 1 项 · 共 2 项已退回WI-REWORK-1·更新于 2026/12/16 00:06走查夹具：按意见返工修改后可重新验收；下一次结论会绑定当前修订。↩验收未通过备注：请先补充引用与校验说明。用户 local-user · 2026/12/16 00:06 · 基于修订 3关联返工 · 1查看返工单 WI-REWORK-2进行中基于修订 3 · 发起于 2026/12/16 00:06摘要证据记录01执行者自报 · 未独立验证初版已完成，待按意见补充。人工验收添加意见（选填）退回修改接受本次验收将绑定当前修订 3。验收意见选填。提交只记录验收结论，不会自动通知 AI；不通过后需点「让 AI 按意见修改」才会创建返工单并唤醒当前会话。"
+    },
+    "reworkChildView": {
+      "sourceLinkExists": true,
+      "sourceLinkText": "查看原单 WI-REWORK-1",
+      "relationText": "原单查看原单 WI-REWORK-1基于修订 3 · 走查夹具：按意见返工验收意见：请先补充引用与校验说明。",
+      "actionVisible": false,
+      "panelText": "返回列表第 2 项 · 共 2 项进行中WI-REWORK-2·更新于 2026/12/16 00:06返工：按意见返工只有已完成的工单才能进行人工验收。原单查看原单 WI-REWORK-1基于修订 3 · 走查夹具：按意见返工验收意见：请先补充引用与校验说明。摘要证据记录01执行者自报 · 未独立验证没有结果摘要。人工操作结束这项任务直接写入 cancelled，不会记为完成，也不会生成验收。当前宿主没有提供手动结束能力。手动结束",
+      "pageOverflow": 0
+    },
+    "reworkReturn": {
+      "backToSource": true,
+      "actionVisible": false
     }
   }
 }

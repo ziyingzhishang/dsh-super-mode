@@ -6,7 +6,7 @@
 
 **架构决策记录（ADR）**：新增 `docs/adr/` 四篇——0001 HostGeometryAdapter 收敛几何组件对宿主内部 DOM 的强耦合（S-02/S-09）、0002 锁租约与 fail-closed 语义（S-14/S-32）、0003 projection 只读快照边界（S-20）、0004 client.js 单体拆分构建方案（S-03）；配套零依赖装配原型 `tools/build-client.mjs`。
 
-**client.js 单体拆分落地（S-03/S-07）**：按 ADR-0004 把 `client.js` 拆为 `client/src/{i18n,styles,geometry,components,entry}.js` 五个 CommonJS 模块体，`tools/build-client.mjs` 升级为真实装配器（`--mode single` 拼接 + `--check` 契约锁 + 逐模块导出契约硬门禁），`client.js` 由 `--mode single` 重新生成（禁手改产物）；模块体逐字节包裹、不重缩进，保证 `INBOX_STYLE` 多行模板字面量样式字节不变。`test/build-client.mjs` 增强为真实 `client/src` 构建 + 目录契约 + 与已提交 `client.js` 的样式字节等价断言。验证全绿：`node test/build-client.mjs`、`--check`、`npm test`、`npm run verify:ui`（57/57）、`npm pack --dry-run`（130 文件）。
+**client.js 单体拆分落地（S-03/S-07）**：按 ADR-0004 把 `client.js` 拆为 `client/src/{i18n,styles,geometry,components,entry}.js` 五个 CommonJS 模块体，`tools/build-client.mjs` 升级为真实装配器（`--mode single` 拼接 + `--check` 契约锁 + 逐模块导出契约硬门禁），`client.js` 由 `--mode single` 重新生成（禁手改产物）；模块体逐字节包裹、不重缩进，保证 `INBOX_STYLE` 多行模板字面量样式字节不变。`test/build-client.mjs` 增强为真实 `client/src` 构建 + 目录契约 + 与已提交 `client.js` 的样式字节等价断言。验证全绿：`node test/build-client.mjs`、`--check`、`npm test`、`npm run verify:ui`（64/64）、`npm pack --dry-run`（136 文件）。
 
 **UI 无障碍与渲染卫生（W1 · 8 项）**：`client.js` 清理死代码与冗余样式、修正无障碍属性与渲染卫生（S-01/04/08/15/16/21/22/23），`test/client.mjs` 扩展回归断言，`npm test` 全绿。
 
@@ -20,7 +20,7 @@
 
 **Hook 顺序契约（S-33）**：`test/client.mjs` 增加 hook 调用顺序契约；随后修复 null 首帧条件 hook 早退，并新增 `test/hook-first-null.mjs` 证明 null→对象两帧 hook 序列一致（修前红：首帧 15 / 次帧 19；修后绿：两帧各 19），已挂入 `npm test`。
 
-**几何适配与边界（S-02/S-09/S-20）**：`client.js` 引入 HostGeometryAdapter 注入（S-02）、单一 geometry 状态快照与 `syncPanel` 单向派生（S-09，收口完成）与 projection 只读边界守卫（S-20）；新增 `test/geometry-adapter.mjs`、`test/projection-boundary.mjs`、`test/state-source.mjs`。
+**几何适配与边界（S-02/S-09/S-20）**：`client.js` 引入 HostGeometryAdapter 注入（S-02）、geometry 快照与 `syncPanel` 单向派生（S-09 **部分完成**：宽/高/手动高度由快照派生，折叠态仍由 React state + localStorage 独立维护，尚未并入同一快照；`test/state-source.mjs` 覆盖派生与存储往返，未覆盖计划要求的加载/拖拽/折叠/重置/缩放边界全状态转换表）与 projection 只读边界守卫（S-20）；新增 `test/geometry-adapter.mjs`、`test/projection-boundary.mjs`、`test/state-source.mjs`。
 
 **Store 域拆分（S-13）**：`lib/store.js` 从单一 god-object 拆为 `lib/store/{core,state,view,workitems,evidence,attention,rules,paths,util,constants}.js` 十个域模块，facade 保持原 API 与调用方零改动；smoke/acceptance/auto-accept 全绿，提交 `d71711b`。
 
@@ -30,7 +30,7 @@
 
 **性能（S-27/S-28/S-10/S-11）**：
 - S-28 事件追加由全量重验链 O(N²) 改为可信链尾增量校验 O(N)：5000 条 67 s → 250 ms（约 268×），`test/eventlog-incremental.mjs`。
-- S-27 证据 sha256 移出同步锁为有界异步预哈希：锁内 done 12.39 ms → 5.14 ms（↓58%），最坏事件循环阻塞 13.72 ms → 6.18 ms（↓55%），`test/evidence-hash.mjs`（69 checks）。
+- S-27 证据 sha256 移出同步锁为有界异步预哈希：锁内 done 12.39 ms → 5.14 ms（↓58%），最坏事件循环阻塞 13.72 ms → 6.18 ms（↓55%），`test/evidence-hash.mjs`（69 checks）。**未满足计划原始验收**：p99 1.263 ms → 2.267 ms（未降反升），`fullFlowTotalMs` 14.21/14.19/14.73 ms 为基线 12.39 ms 的 115–119%（超过「不得慢 >10%」）；仅锁内 done 与 max 事件循环阻塞两项改善达标，属**部分达标**。
 - S-10/S-11 建立 CDP 热路径基线：拖拽每步 3 次 `getBoundingClientRect` 回读（`gbcrDuringMoves=180`）、无关 mutation 每次 1 回调 + 3 回读（`gbcrReads=300`）；`tools/bench-ui-hotpaths.mjs` + `docs/benchmarks/s10-s11-ui-hotpaths.run{1,2,3}.json`。
 - **W3a 修复后（最终 `f99780b`，三次实测）**：S-10 拖拽 `gbcrDuringMoves` 180→60、`avgGbcrPerMove` 3→1（命中 `≤60`/`≤1`）；`LayoutCount` 130→69/69/68（↓47%）、`LayoutDuration` 均值 0.0077→0.0047 s（↓39%）——两项降幅未达计划里 ≥50% 的强化目标，已如实写进基准文档；`RecalcStyleCount` 186→124（↓33%）。S-11 `gbcrReads` 300→0、`perMutation=0`，相关 `data-phase` 正向检查仍 fired。跟手、上钳、下钳三项几何断言全 `true`。实现含 S-10 rAF 合并、S-11 窄化 mutation 过滤与 `is-resizing` 单类过滤（保留 `is-collapsed` 触发，折叠 aria 同步不回归）。
 
@@ -40,14 +40,17 @@
 
 基准数字出处：`docs/benchmarks/README.md`（D0 基线 `791109c`，S-27/S-28 修复后测于 `8ccf4af`/`a8de17a`，S-10/S-11 最终测于 `f99780b`）。
 
+**交付说明 · 部分达标与未验范围（如实记录）**：S-10 测量窗口 `gbcrDuringMoves=60`（每步 1 次无障碍同步回读，直接 pointermove 处理器内 0 次）命中 `≤60`/`≤1`，但 `LayoutCount` ↓47%、`LayoutDuration` ↓39% 未达计划 ≥50%，按部分达标交付；S-27 见上条；S-09 折叠态未入快照、状态转换表不完整；W1 的测试缺口：S-15 仅字符串断言而无 forced-colors 模拟、S-22 无 Firefox/浏览器级滚动条实测、S-08 仅测 760px 单点而未覆盖 700px 边界两侧、S-16 排序仅 3 条未测 10k 条、S-01 键盘只断言 ArrowUp/End 未覆盖向下/Home/焦点与 aria 同步、S-06 缺修复前后渲染计数对比、S-03 的行为等价仅由导出/样式/构建契约与交互审计间接证明。上述均为非阻断已知缺口；全量 `npm test`、`npm run verify:ui`（125/125 + 64/64）在最终工作树全绿。
+
 ### Phase16 — SAM 工作项面板 A 方向：三态收件箱、阅读式详情与固定决定条
 - 列表由“逐项折叠的长页”改为三页签收件箱：**待处理**（含验收过期）/ **已验收** / **旧记录**，页签各自计数；待处理按等待人工处理优先排序（待验收、已退回、进行中、受阻、失败、已取消），同状态内按更新时间倒序。旧记录保持只读，不再占据活动列表。
 - 单条打开后进入独立的详情视图：标题区保留状态、ID、更新时间与情境说明，下面用 **摘要** / **证据** / **记录** 三个页签承载模型自报、宿主观测证据和进度/审计信息；同一时间只渲染一个详情。验收记录横幅显示裁决、意见、作者、时间与所依据 revision；审计仍保留完整字段与宿主 commandId。证据、自报、验收三层的语义边界不变。
 - 待验收与已退回的详情在页签下方固定**接受/退回**决定条；选填验收意见默认收起，意见为空不禁用裁决。命令在途时双按钮锁定；成功关闭详情并给出宿主反馈，失败留在详情保留草稿并就地报错。接受回列表顶部聚焦首行，退回恢复原列表滚动位置并聚焦该行；被退回项可再次复核，验收过期项留在待处理且不计入已验收。
 - 列表默认内容自适应高度，顶部拖拽柄仍支持指针、方向键、Home/End 与双击复位，手动高度与 50% 上限持久化逻辑保留。打开详情时隐藏拖拽柄，并把高度预算提升到 `min(610px, 70vh)`（≤700px 为 `min(620px, 76vh)`），不受列表上限约束；返回列表恢复手动高度。两个页签组都采用 `role=tab`、roving `tabIndex`、方向键/Home/End 激活；Enter/Space 打开行，Esc 返回并还原焦点，选填意见控件带 `aria-expanded`/`aria-controls`，反馈使用 live region。
-- 新增 `tools/verify-ui-layout.mjs`：在真实 `client.js` + 真实样式下用 CDP 动态测量 5 个视口（1440×900、1024×768、760×900、375×812、320×720），每个 25 项检查，共 125 项，覆盖样式挂载与 console 清洁度、无横向溢出、控件/字号下限、列表与详情几何、详情高度预算、滚动到底后决定条不位移、页签切换、选填意见、Esc 返回、折叠/展开箭头方向与产物行内「已打开」徽章。`tools/verify-workitem-dock.mjs` 保留并结合既有交互能力扩到 57 项，覆盖 composer 对齐、审批接管/冷启动 settling、拖拽与持久化、详情高度约束、六档宽度折叠底边几何、主题对比度与空态首次出现。两份报告分别写入 `docs/ui-layout-report.json` 与 `docs/ui-workitem-dock-report.json`，当前均为 0 失败。
+- 新增 `tools/verify-ui-layout.mjs`：在真实 `client.js` + 真实样式下用 CDP 动态测量 5 个视口（1440×900、1024×768、760×900、375×812、320×720），每个 25 项检查，共 125 项，覆盖样式挂载与 console 清洁度、无横向溢出、控件/字号下限、列表与详情几何、详情高度预算、滚动到底后决定条不位移、页签切换、选填意见、Esc 返回、折叠/展开箭头方向与产物行内「已打开」徽章。`tools/verify-workitem-dock.mjs` 保留并结合既有交互能力扩到 64 项，覆盖 composer 对齐、审批接管/冷启动 settling、拖拽与持久化、详情高度约束、六档宽度折叠底边几何、主题对比度、空态首次出现，以及返工区的空意见禁用、只发送工单 id、成功回执、投影后关联与双向回链。两份报告分别写入 `docs/ui-layout-report.json` 与 `docs/ui-workitem-dock-report.json`，当前均为 0 失败。
 - 重出四张合成数据效果图：新增 `docs/effect-workitem-list.{en,zh-CN}.png`（收件箱列表），`docs/effect-workitem-dock.{en,zh-CN}.png` 改为详情页签与固定决定条；README 双语、`docs/reference.md` 与 `docs/reference.zh-CN.md` 同步新交互、键盘/无障碍合同、折叠计数断点（500px）与审计数字，并删除旧的六视口号与 `details` 结构描述。
 - **UI 反馈细节修正**：折叠态的展开按钮改为朝上箭头，展开态的折叠按钮改为朝下箭头；打开产物后的状态改在对应产物行内展示——成功在行内增加「已打开」徽章，失败在行下显示错误信息，不再占用面板顶部的 feedback tip 条。`test/client.mjs` 增补箭头方向、行级状态隔离与顶部 tip 缺席断言。
+- **返工闭环（验收不通过与返工分离）**：`/sam-review` 的退回修改只记录 `acceptance`，不改状态、不自动创建工单。新增宿主命令 `/sam-rework <id>`（`core/rework-command.js`，与原生命令契约、客户端 bridge 及 schema 快照同步）：`store.createReworkWorkitem()` 校验当前有效 `rejected` 验收、非空意见与 revision，幂等创建 `kind:"rework"` 的新工单，`reworkOf` 绑定原单 id／revision／验收时间与意见，原单 `reworkIds` 建立反向关联，原单的 status、acceptance、result 均不改写；命令经 `agent.followup` 把验收意见投递给当前会话 AI，未投递成功的失败保留可重试状态，已投递则避免重复通知。面板在已退回详情中新增独立的「发起返工」区：空意见、缺宿主通道、在途与等待投影时禁用并解释；成功收到投影后按钮替换为关联单链接，原单可列出多张返工历史，返工单详情回链原单并展示原验收意见；新增 `test/rework.mjs` 与 `test/client.mjs` 的 bridge／按钮／关联回归，并在 `verify:ui` 中加入返工区空意见禁用、只发 id、创建中／等待投影、成功回执、关联链接与回链检查（交互审计 64/64）。README 双语、技术参考与 CHANGELOG 同步。
 
 ## 1.1.0 — 2026-12-16
 

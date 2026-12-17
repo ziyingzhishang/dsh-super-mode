@@ -202,6 +202,7 @@ export function extractItems(payload) {
 const DISPLAY_ITEM_FIELDS = [
   "id", "title", "status", "revision", "updatedAt", "cwd", "sessionId",
   "blockedReason", "reason", "verification", "acceptance", "result", "progress",
+  "reworkOf", "reworkIds",
 ];
 
 function displaySlice(item) {
