@@ -7,7 +7,7 @@
  * with corner-shape: round; the 2px tab indicator and the 0-radius row seam
  * keep their existing geometry.
  *
- * All 42 radius-bearing rules are locked by selector + declaration below, so a
+ * All 46 radius-bearing rules are locked by selector + declaration below, so a
  * new hardcoded radius cannot slip in. The host defaults are fallback values in
  * the alias declarations; live --dsw-radius-* values always win.
  */
@@ -178,6 +178,7 @@ const BLOCK = [
   ".sam-panel .samx-row.is-leaving",
   ".sam-panel .samx-record",
   ".sam-panel .samx-rework",
+  ".sam-panel .samx-receipt",
 ];
 const ACTION = [
   ".sam-panel .btn-accept, .sam-panel .btn-reject, .sam-panel .btn-ghost",
@@ -194,6 +195,8 @@ const CONTROL = [
   ".sam-panel .samx-back",
   ".sam-panel .samx-note-toggle",
   ".sam-panel .artifact-feedback",
+  ".sam-panel .samx-receipt-confirm",
+  ".sam-panel .samx-receipt-raw",
 ];
 const CHIP = [".sam-panel .evidence-kind", ".sam-panel .samx-related-link"];
 const FULL_ROUND = {
@@ -207,6 +210,7 @@ const FULL_ROUND = {
   ".sam-panel .samx-pill, .sam-panel .samx-badge": "999px",
   ".sam-panel .samx-empty-icon": "50%",
   ".sam-panel .artifact-badge": "999px",
+  ".sam-panel .samx-receipt-chip": "999px",
 };
 const INDICATORS = [
   '.sam-panel .samx-tab[aria-selected="true"]::after',
@@ -253,14 +257,14 @@ for (const selector of [...INDICATORS, ...SCROLLBARS]) {
 }
 
 const actualRadiusRules = rules.filter((rule) => rule.declarations.some(isRadius));
-assert.equal(actualRadiusRules.length, 42, "42 rules carry border-radius declarations");
+assert.equal(actualRadiusRules.length, 46, "46 rules carry border-radius declarations");
 assert.equal(
   actualRadiusRules.reduce(
     (count, rule) => count + rule.declarations.filter(isRadius).length,
     0,
   ),
-  43,
-  "41 shorthand radii plus the two zero longhands on the adjacent-row seam",
+  47,
+  "45 shorthand radii plus the two zero longhands on the adjacent-row seam",
 );
 assert.deepEqual(
   actualRadiusRules.map((rule) => rule.selector).sort(),
@@ -299,5 +303,5 @@ assert.ok(
 );
 
 console.log(
-  `radius-token checks passed: 5 aliases, 42 radius rules / 43 declarations, ${Object.keys(FULL_ROUND).length} full-round exceptions, no collapsed override`,
+  `radius-token checks passed: 5 aliases, 46 radius rules / 47 declarations, ${Object.keys(FULL_ROUND).length} full-round exceptions, no collapsed override`,
 );

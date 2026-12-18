@@ -2,6 +2,12 @@
 
 ## 1.2.0 — 2026-12-17
 
+### 验收回执（R1 · 2026-12-18）
+
+- **可追溯的验收回执快照**：人工验收时记录 `acceptance.receipt`（version 1），只对 `cwd` 内普通文件计算 SHA-256 与字节数；目录、符号链接、越界路径、缺失/超大文件、命令与声明型证据逐项标明不可核对或未纳入的原因，检查不重跑，且上述限制不阻断人工验收。旧验收不补写、不迁移：仍显示原先的已验收，但没有快照时明确说明不能复核。
+- **显式复核与作废**：新增只接收工单 id 的 `/sam-recheck` 与 `/sam-void` 命令及共享解析/注册，保持原有人工命令响应格式。复核只重算当次快照绑定的本地文件并记录 `receipt.lastCheck`，不改原验收裁决；作废写入 `acceptance.voided`，保留原裁决与回执供审计，工单仍为 `done` 并回到待验收，后续返工校验作废状态。
+- **回执 UI**：已验收详情显示快照范围/摘要、最近复核结果与按需展开的原始 JSON；旧验收无快照时隐藏复核。复核与作废只发送 id；作废需二次确认，确认展开期间禁用复核，取消不发命令。提交后不乐观改写验收或回执，按钮显示禁用的「复核中…」/「作废中…」，直到宿主投影里的 `lastCheck.commandId` 或 `voided.commandId` 与本次命令匹配；四秒无投影则停止等待并提示超时。新增 `test/receipt.mjs`、客户端回归及 `tools/verify-receipt-ui.mjs`（CDP 14 项，1440px/390px、有快照/旧验收、原始 JSON、取消与确认、等待投影），并将回执单测与 CDP 审计接入 `npm test`、`test:ui` / `verify:ui` 与文档。验证：`npm test` exit 0；`npm run verify:ui` exit 0（布局 8 视口 ×25、交互 64/64、a11y 43/43、滚动条 65/65、状态表 82/82、离场 16/16、回执 14/14、圆角 25/25）。
+
 ### 圆角令牌（2026-12-17）
 
 - **SAM 面板圆角改由宿主 `--dsw-radius-*` 令牌派生**：将写死的 15px/14px 圆角收敛为 5 个 `--sam-r-*` 语义别名（dock → `--dsw-radius-lg`，block/action → md，control → sm，chip → xs），并保留 16/12/8/4px 回退值；dock 不接受 `--dsw-radius-panel`，展开与折叠共用同一组四角。pill、圆点等 10 处显式 `corner-shape: round` 保持全圆，2px 页签指示条、相邻行 0px 接缝及其余元素的宿主 `superellipse(1.5)` 保持原设计；语义 token 覆盖 list / detail / evidence 的 42 条圆角规则 / 43 条声明。新增 `test/radius-tokens.mjs` 锁定别名、全量规则分类与无折叠态覆盖；新增 `tools/verify-radius-tokens.mjs`（CDP 25 项：三档 host token × list/detail/evidence × 展开/折叠，含无 token fallback、无 reload/remount 与 6 张临时截图），两者接入 `npm test` 与 `test:ui` / `verify:ui`。验证：`npm test` exit 0；`npm run verify:ui` exit 0（布局 200/200、交互 64/64、a11y 43/43、滚动条 65/65、状态表 82/82、离场 16/16、圆角 25/25）。

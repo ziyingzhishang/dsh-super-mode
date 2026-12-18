@@ -289,7 +289,21 @@ var writePanelCollapsedPreference = geometry.writePanelCollapsedPreference;
       return items.map((item) => {
         let next = item;
         const decision = hasDecisions && item && item.id !== undefined ? localDecisions[item.id] : null;
-        if (decision && decision.revision === item.revision) {
+        // The local acceptance is only an optimistic placeholder until the
+        // host publishes the same command. Once that projection carries the
+        // same commandId it is authoritative: it has the receipt and any later
+        // recheck/void state that the local copy can never invent.
+        const localAcceptance = decision && decision.acceptance;
+        const submittedCommandId = localAcceptance && localAcceptance.commandId
+          ? String(localAcceptance.commandId)
+          : "";
+        const projectedAcceptance = item && item.acceptance && typeof item.acceptance === "object"
+          ? item.acceptance
+          : null;
+        const hostCaughtUp = Boolean(submittedCommandId)
+          && Boolean(projectedAcceptance)
+          && String(projectedAcceptance.commandId || "") === submittedCommandId;
+        if (decision && decision.revision === item.revision && !hostCaughtUp) {
           const verification = item.verification && typeof item.verification === "object"
             ? item.verification
             : {};
@@ -637,6 +651,76 @@ var writePanelCollapsedPreference = geometry.writePanelCollapsedPreference;
       };
     }
 
+    // R1 receipt actions are id-only host commands. The client never
+    // fabricates a receipt or toggles acceptance locally: it submits the
+    // shared-grammar line and waits for the host projection to describe the
+    // authoritative recheck/void result.
+    function createReceiptCommandSubmitter(execute, sessionId, kind) {
+      if (typeof execute !== "function") throw new TypeError("createReceiptCommandSubmitter requires execute(sessionId, line, attachments)");
+      if (typeof sessionId !== "string" || sessionId === "") throw new TypeError("createReceiptCommandSubmitter requires a session id");
+      if (kind !== "recheck" && kind !== "void") throw new TypeError("createReceiptCommandSubmitter requires recheck or void");
+      const command = kind === "recheck" ? RECHECK_COMMAND : VOID_COMMAND;
+      const validate = kind === "recheck" ? validateRecheckPayload : validateVoidPayload;
+      const format = kind === "recheck" ? formatRecheckInput : formatVoidInput;
+      const rejected = kind === "recheck" ? "The host rejected the recheck." : "The host rejected the void.";
+
+      const failureText = (failure) => {
+        if (typeof failure === "string" && failure) return failure;
+        if (failure && typeof failure === "object") {
+          if (typeof failure.message === "string" && failure.message) return failure.message;
+          if (typeof failure.code === "string" && failure.code) return failure.code;
+        }
+        return "";
+      };
+
+      return async function submitReceipt(request) {
+        let line;
+        try {
+          validate(request);
+          line = "/" + command + " " + format(request);
+        } catch (error) {
+          return { ok: false, error: error && error.message ? String(error.message) : String(error) };
+        }
+        let response;
+        try {
+          response = await execute(sessionId, line, []);
+        } catch (error) {
+          return { ok: false, error: error && error.message ? String(error.message) : String(error) };
+        }
+        if (!response || typeof response !== "object") {
+          return { ok: false, error: "The host returned no command response." };
+        }
+        if (response.ok !== true) {
+          return { ok: false, error: failureText(response.error) || "The host command failed." };
+        }
+        const envelope = response.value;
+        if (!envelope || typeof envelope !== "object" || !envelope.result || typeof envelope.result !== "object") {
+          return { ok: false, error: "The host returned no command result." };
+        }
+        const text = typeof envelope.result.text === "string" ? envelope.result.text : "";
+        if (envelope.result.kind !== "success") return { ok: false, error: text || rejected };
+        const commandId = typeof envelope.commandId === "string" ? envelope.commandId : "";
+        if (!commandId) return { ok: false, error: "The host returned no commandId." };
+        const sourceEventSeq = envelope.result.sourceEventSeq;
+        return {
+          ok: true,
+          commandId,
+          text,
+          ...(typeof sourceEventSeq === "number" && Number.isFinite(sourceEventSeq)
+            ? { sourceEventSeq }
+            : {}),
+        };
+      };
+    }
+
+    function createRecheckSubmitter(execute, sessionId) {
+      return createReceiptCommandSubmitter(execute, sessionId, "recheck");
+    }
+
+    function createVoidSubmitter(execute, sessionId) {
+      return createReceiptCommandSubmitter(execute, sessionId, "void");
+    }
+
     // -----------------------------------------------------------------------
     // Rendering helpers.
     // -----------------------------------------------------------------------
@@ -925,6 +1009,18 @@ var writePanelCollapsedPreference = geometry.writePanelCollapsedPreference;
           ? t("accept.verdict.rejected")
           : String(acceptance.verdict || "—");
       const pieces = [verdict];
+      if (acceptance.voided && typeof acceptance.voided === "object") {
+        const voided = acceptance.voided;
+        pieces.unshift(t("receipt.voided"));
+        const rawType = voided.byType === "user" || voided.byType === "host"
+          ? t("accept.byType." + voided.byType)
+          : String(voided.byType || "—");
+        pieces.push(t("receipt.voidedBy", {
+          byType: rawType,
+          by: voided.by ? String(voided.by) : "—",
+          time: timeText(voided.at),
+        }));
+      }
       if (Number.isInteger(acceptance.basedOnRevision)) {
         pieces.push(t("accept.basedOn", { revision: String(acceptance.basedOnRevision) }));
       }
@@ -974,9 +1070,14 @@ var writePanelCollapsedPreference = geometry.writePanelCollapsedPreference;
 
     function renderDecisionResult(acceptance, t) {
       const accepted = acceptance && acceptance.verdict === "accepted";
-      const verdict = accepted ? t("accept.verdict.accepted") : t("accept.verdict.rejected");
+      const voided = acceptance && acceptance.voided && typeof acceptance.voided === "object"
+        ? acceptance.voided
+        : null;
+      const originalVerdict = accepted ? t("accept.verdict.accepted") : t("accept.verdict.rejected");
+      const verdict = voided ? t("receipt.voided") : originalVerdict;
       const note = acceptance && acceptance.note ? t("accept.note", { note: String(acceptance.note) }) : t("accept.noteEmpty");
       const pieces = [];
+      if (voided) pieces.push(t("receipt.voidedOriginal", { verdict: originalVerdict }));
       if (acceptance && (acceptance.byType || acceptance.by)) {
         const rawType = acceptance.byType === "user" || acceptance.byType === "host"
           ? t("accept.byType." + acceptance.byType)
@@ -990,8 +1091,8 @@ var writePanelCollapsedPreference = geometry.writePanelCollapsedPreference;
       if (acceptance && Number.isInteger(acceptance.basedOnRevision)) {
         pieces.push(t("accept.basedOn", { revision: String(acceptance.basedOnRevision) }));
       }
-      return h("div", { className: "decision-result " + (accepted ? "accepted" : "rejected") },
-        h("span", { className: "result-mark", "aria-hidden": "true" }, accepted ? "✓" : "↩"),
+      return h("div", { className: "decision-result " + (voided ? "voided" : accepted ? "accepted" : "rejected") },
+        h("span", { className: "result-mark", "aria-hidden": "true" }, voided ? "∅" : accepted ? "✓" : "↩"),
         h("div", null,
           h("strong", null, verdict),
           h("p", null, note),
@@ -1175,6 +1276,8 @@ var writePanelCollapsedPreference = geometry.writePanelCollapsedPreference;
       const submitAcceptance = input.submitAcceptance;
       const submitEnd = input.submitEnd;
       const submitRework = input.submitRework;
+      const submitRecheck = input.submitRecheck;
+      const submitVoid = input.submitVoid;
       const openArtifact = input.openArtifact;
 
       const [filter, setFilter] = React.useState("active");
@@ -1186,6 +1289,11 @@ var writePanelCollapsedPreference = geometry.writePanelCollapsedPreference;
       const [busyId, setBusyId] = React.useState(null);
       const [reworkIssuedFor, setReworkIssuedFor] = React.useState(null);
       const [feedback, setFeedback] = React.useState(null);
+      const [voidConfirmId, setVoidConfirmId] = React.useState(null);
+      // A receipt action stays busy until the host projection carries the
+      // commandId that the command response named. Nothing here mutates the
+      // receipt, acceptance or void state locally.
+      const [receiptPending, setReceiptPending] = React.useState(null);
       const [leaving, setLeaving] = React.useState([]);
       // Artifact open feedback lives next to the clicked artifact row: the
       // panel-level feedback strip is reserved for acceptance/end actions.
@@ -1261,6 +1369,33 @@ var writePanelCollapsedPreference = geometry.writePanelCollapsedPreference;
         () => (openItem ? (buckets[inboxBucketKey(detailBucket)] || []).findIndex((item) => item.id === openItem.id) : -1),
         [openItem, buckets, detailBucket],
       );
+      React.useEffect(() => {
+        if (!receiptPending) return undefined;
+        const pending = receiptPending;
+        if (!pending.commandId) return undefined;
+        const projected = displayItems.find((candidate) => candidate && candidate.id === pending.id);
+        const acceptance = projected && projected.acceptance && typeof projected.acceptance === "object"
+          ? projected.acceptance
+          : null;
+        const receipt = acceptance && acceptance.receipt && typeof acceptance.receipt === "object"
+          ? acceptance.receipt
+          : null;
+        const observed = pending.kind === "recheck"
+          ? Boolean(receipt && receipt.lastCheck && String(receipt.lastCheck.commandId || "") === pending.commandId)
+          : Boolean(acceptance && acceptance.voided && String(acceptance.voided.commandId || "") === pending.commandId);
+        if (observed) {
+          setFeedback({ ok: true, text: pending.text || t(pending.kind === "recheck" ? "receipt.recheckRecorded" : "receipt.voidRecorded") });
+          setReceiptPending(null);
+          setBusyId((current) => (current === pending.id ? null : current));
+          return undefined;
+        }
+        const timer = setTimeout(() => {
+          setFeedback({ ok: false, text: t("receipt.projectionTimeout") });
+          setReceiptPending(null);
+          setBusyId((current) => (current === pending.id ? null : current));
+        }, 4000);
+        return () => clearTimeout(timer);
+      }, [receiptPending, displayItems]);
       // In-place departure: only verified acceptances enter `leaving`. Each
       // timer is derived from the entry's absolute deadline segments, so a
       // hover/focus pause does not consume time and resuming neither resets
@@ -1301,6 +1436,8 @@ var writePanelCollapsedPreference = geometry.writePanelCollapsedPreference;
       const canSubmit = typeof submitAcceptance === "function";
       const canEnd = typeof submitEnd === "function";
       const canRework = typeof submitRework === "function";
+      const canRecheck = typeof submitRecheck === "function";
+      const canVoid = typeof submitVoid === "function";
       const canOpenArtifacts = typeof openArtifact === "function";
       const tabKeys = ["active", "accepted", "legacy"];
       const detailKeys = ["summary", "evidence", "records"];
@@ -1722,6 +1859,67 @@ var writePanelCollapsedPreference = geometry.writePanelCollapsedPreference;
         return result;
       }
 
+      async function receiptWorkitem(item, kind) {
+        const submitter = kind === "recheck" ? submitRecheck : submitVoid;
+        const noHostKey = kind === "recheck" ? "receipt.recheckNoHost" : "receipt.voidNoHost";
+        if (typeof submitter !== "function") {
+          setFeedback({ ok: false, text: t(noHostKey) });
+          return { ok: false, error: "No host receipt seam is available." };
+        }
+        if (kind === "recheck" && !(item && item.acceptance && item.acceptance.receipt)) {
+          setFeedback({ ok: false, text: t("receipt.recheckHasNoReceipt") });
+          return { ok: false, error: "No receipt is available to recheck." };
+        }
+        setVoidConfirmId(null);
+        setReceiptPending({ id: item.id, kind, commandId: "", text: "" });
+        setBusyId(item.id);
+        setFeedback(null);
+        let result;
+        try {
+          result = await submitter({ id: item.id });
+        } catch (error) {
+          result = { ok: false, error: error && error.message ? String(error.message) : String(error) };
+        }
+        if (result && result.ok === true) {
+          const text = typeof result.text === "string" && result.text
+            ? result.text
+            : t(kind === "recheck" ? "receipt.recheckRecorded" : "receipt.voidRecorded");
+          // With a host projection refresh, keep the busy state until the
+          // authoritative item actually contains this commandId. Without one
+          // the command succeeded but no projection is coming: say so now.
+          if (typeof result.sourceEventSeq === "number" && Number.isFinite(result.sourceEventSeq) && result.commandId) {
+            setReceiptPending({
+              id: item.id,
+              kind,
+              commandId: String(result.commandId),
+              text,
+            });
+            return result;
+          }
+          setReceiptPending(null);
+          setFeedback({ ok: true, text });
+        } else {
+          setReceiptPending(null);
+          let message = t("accept.unknownError");
+          if (result && typeof result.error === "string" && result.error) message = result.error;
+          else if (result && result.errorKey) message = t(result.errorKey);
+          setFeedback({
+            ok: false,
+            text: t(kind === "recheck" ? "receipt.recheckFailed" : "receipt.voidFailed", { error: message }),
+          });
+        }
+        setBusyId(null);
+        return result;
+      }
+
+      function recheckWorkitem(item) {
+        return receiptWorkitem(item, "recheck");
+      }
+
+      function voidWorkitem(item) {
+        return receiptWorkitem(item, "void");
+      }
+
       function handleKeyDown(event) {
         if (!event || event.key !== "Escape") return;
         if (viewMode !== "detail" || collapsed) return;
@@ -1933,8 +2131,8 @@ var writePanelCollapsedPreference = geometry.writePanelCollapsedPreference;
       const acceptance = openItem.acceptance && typeof openItem.acceptance === "object" ? openItem.acceptance : null;
       const recordBanner = acceptance
         ? h("div", {
-          className: "samx-record " + (detailBucket === "accepted" ? "" : detailBucket === "rejected" ? "danger" : "muted"),
-          "data-sam-acceptance-record": detailBucket === "accepted" ? "accepted" : String(acceptance.verdict || ""),
+          className: "samx-record " + (acceptance.voided ? "muted" : detailBucket === "accepted" ? "" : detailBucket === "rejected" ? "danger" : "muted"),
+          "data-sam-acceptance-record": acceptance.voided ? "voided" : detailBucket === "accepted" ? "accepted" : String(acceptance.verdict || ""),
         }, renderDecisionResult(acceptance, t))
         : null;
       const reworkOf = openItem.reworkOf && typeof openItem.reworkOf === "object" ? openItem.reworkOf : null;
@@ -2016,6 +2214,7 @@ var writePanelCollapsedPreference = geometry.writePanelCollapsedPreference;
             h("h2", { className: "samx-detail-title", id: "sam-inbox-detail-title" }, openItem.title ? String(openItem.title) : String(openItem.id)),
             h("p", { className: "samx-detail-meta" }, inboxDetailHelp(openItem, detailBucket, t))),
           recordBanner,
+          renderReceiptSection(),
           renderReworkSection(),
           detailTabs,
           h("div", {
@@ -2116,6 +2315,179 @@ var writePanelCollapsedPreference = geometry.writePanelCollapsedPreference;
         }, relation, action);
       }
 
+      // R1 receipt: the summary is always available without opening the
+      // raw JSON. Recheck is reproducible only when a snapshot exists; void
+      // is a two-step action for every active acceptance (legacy included).
+      function renderReceiptSection() {
+        if (!acceptance) return null;
+        const receipt = acceptance.receipt && typeof acceptance.receipt === "object"
+          ? acceptance.receipt
+          : null;
+        const snapshot = receipt && receipt.snapshot && typeof receipt.snapshot === "object"
+          ? receipt.snapshot
+          : null;
+        const lastCheck = receipt && receipt.lastCheck && typeof receipt.lastCheck === "object"
+          ? receipt.lastCheck
+          : null;
+        const voided = acceptance.voided && typeof acceptance.voided === "object"
+          ? acceptance.voided
+          : null;
+        const pending = receiptPending && String(receiptPending.id) === String(openItem.id)
+          ? receiptPending
+          : null;
+        const actionBusy = Boolean(busyId) || Boolean(receiptPending);
+        const coverage = snapshot && ["full", "partial", "none"].indexOf(snapshot.coverage) !== -1
+          ? snapshot.coverage
+          : "none";
+        const outcome = lastCheck && ["clean", "partial", "changed", "unavailable"].indexOf(lastCheck.outcome) !== -1
+          ? lastCheck.outcome
+          : "unavailable";
+        const receiptState = voided ? "voided" : !snapshot ? "legacy" : lastCheck ? outcome : "captured";
+        const chip = voided
+          ? t("receipt.voided")
+          : !snapshot
+            ? t("receipt.fileStatus.unverifiable")
+            : lastCheck
+              ? t("receipt.outcome." + outcome)
+              : t("receipt.coverage." + coverage);
+        const count = (value) => (typeof value === "number" && Number.isFinite(value) ? String(value) : "0");
+        const snapshotCounts = snapshot && snapshot.counts && typeof snapshot.counts === "object" ? snapshot.counts : {};
+        const labelForByType = (value) => (value === "user" || value === "host"
+          ? t("accept.byType." + value)
+          : String(value || "—"));
+
+        const body = [];
+        body.push(h("div", { className: "samx-receipt-head" },
+          h("p", { className: "samx-eyebrow" }, t("receipt.label")),
+          h("span", {
+            className: "samx-receipt-chip is-" + receiptState,
+            "data-sam-receipt-chip": receiptState,
+          }, chip)));
+
+        if (snapshot) {
+          body.push(h("p", { className: "samx-receipt-summary", "data-sam-receipt-summary": "" },
+            t("receipt.snapshotSummary", {
+              bound: count(snapshotCounts.bound),
+              unverifiable: count(snapshotCounts.unverifiable),
+              skipped: count(snapshotCounts.skipped),
+              total: count(Array.isArray(snapshot.items) ? snapshot.items.length : 0),
+            })));
+          body.push(h("p", { className: "samx-receipt-meta" },
+            t("receipt.captured", { time: timeText(snapshot.capturedAt) }),
+            receipt && receipt.id ? " · " + t("receipt.id", { id: String(receipt.id) }) : ""));
+          if (lastCheck) {
+            const c = lastCheck.counts && typeof lastCheck.counts === "object" ? lastCheck.counts : {};
+            body.push(h("p", {
+              className: "samx-receipt-last",
+              "data-sam-receipt-last-check": outcome,
+            }, t("receipt.lastCheck", {
+              time: timeText(lastCheck.at),
+              outcome: t("receipt.outcome." + outcome),
+              same: count(c.same),
+              tracked: count(c.tracked),
+              changed: count(c.changed),
+              missing: count(c.missing),
+              unstable: count(c.unstable),
+              unavailable: count(c.unavailable),
+            })));
+            if (count(c.tracked) === "0") {
+              body.push(h("p", { className: "samx-receipt-note" }, t("receipt.trackedNone")));
+            }
+          } else {
+            body.push(h("p", { className: "samx-receipt-note", "data-sam-receipt-no-check": "" }, t("receipt.noCheck")));
+          }
+        } else {
+          body.push(h("p", {
+            className: "samx-receipt-note",
+            "data-sam-receipt-legacy": "",
+          }, t("receipt.old")));
+        }
+
+        if (voided) {
+          body.push(h("div", { className: "samx-receipt-voided", "data-sam-receipt-voided": "" },
+            h("p", null,
+              h("strong", null, t("receipt.voided")),
+              " · ",
+              t("receipt.voidedBy", {
+                byType: labelForByType(voided.byType),
+                by: voided.by ? String(voided.by) : "—",
+                time: timeText(voided.at),
+              })),
+            voided.note ? h("p", null, t("receipt.voidNote", { note: String(voided.note) })) : null,
+            h("p", { className: "samx-receipt-note" }, t("receipt.voidedHint"))));
+        } else {
+          const confirmingVoid = voidConfirmId === openItem.id;
+          if (snapshot) {
+            const recheckBusy = Boolean(pending && pending.kind === "recheck");
+            body.push(h("button", {
+              type: "button",
+              className: "samx-btn",
+              "data-sam-receipt-recheck": openItem.id,
+              "aria-busy": recheckBusy ? "true" : undefined,
+              disabled: !canRecheck || actionBusy || confirmingVoid,
+              onClick: () => recheckWorkitem(openItem),
+            }, recheckBusy ? t("receipt.recheckWorking") : t("receipt.recheck")));
+            if (!canRecheck) {
+              body.push(h("p", { className: "samx-receipt-note" }, t("receipt.recheckNoHost")));
+            }
+          }
+          const voidBusy = Boolean(pending && pending.kind === "void");
+          if (!canVoid) {
+            body.push(h("p", { className: "samx-receipt-note" }, t("receipt.voidNoHost")));
+          } else if (confirmingVoid) {
+            body.push(h("div", {
+              className: "samx-receipt-confirm",
+              "data-sam-receipt-void-confirm-box": "",
+              role: "group",
+            },
+              h("p", null, t("receipt.voidConfirm")),
+              h("div", { className: "samx-receipt-actions" },
+                h("button", {
+                  type: "button",
+                  className: "samx-btn samx-btn-danger",
+                  "data-sam-receipt-void-confirm": openItem.id,
+                  "aria-busy": voidBusy ? "true" : undefined,
+                  disabled: actionBusy,
+                  onClick: () => voidWorkitem(openItem),
+                }, voidBusy ? t("receipt.voidWorking") : t("receipt.voidConfirmButton")),
+                h("button", {
+                  type: "button",
+                  className: "samx-btn",
+                  "data-sam-receipt-void-cancel": openItem.id,
+                  disabled: actionBusy,
+                  onClick: () => setVoidConfirmId(null),
+                }, t("receipt.voidCancel")))));
+          } else {
+            body.push(h("button", {
+              type: "button",
+              className: "samx-btn samx-btn-danger",
+              "data-sam-receipt-void": openItem.id,
+              "aria-busy": voidBusy ? "true" : undefined,
+              disabled: actionBusy,
+              onClick: () => setVoidConfirmId(openItem.id),
+            }, voidBusy ? t("receipt.voidWorking") : t("receipt.void")));
+          }
+        }
+
+        if (receipt) {
+          body.push(h("details", {
+            className: "samx-receipt-details",
+            "data-sam-receipt-details": "",
+          },
+            h("summary", null, t("receipt.details")),
+            h("pre", { className: "samx-receipt-raw", "data-sam-receipt-raw": "" }, JSON.stringify(receipt, null, 2))));
+        }
+
+        return h("section", {
+          className: "samx-receipt",
+          "data-sam-receipt": "",
+          "data-sam-receipt-id": receipt && receipt.id ? String(receipt.id) : "",
+          "data-sam-receipt-state": receiptState,
+          "data-sam-receipt-busy": pending ? pending.kind : "false",
+          "aria-label": t("receipt.label"),
+        }, ...body);
+      }
+
       function renderReviewBar() {
         if (detailBucket !== "review" && detailBucket !== "rejected") return null;
         return h("footer", { className: "samx-foot samx-foot-review", "data-sam-decision": "review" },
@@ -2175,6 +2547,8 @@ module.exports = {
   createAcceptanceSubmitter,
   createEndSubmitter,
   createReworkSubmitter,
+  createRecheckSubmitter,
+  createVoidSubmitter,
   createArtifactOpener,
   artifactTarget,
   fileAddressFor,

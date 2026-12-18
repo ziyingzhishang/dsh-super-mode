@@ -1,0 +1,1511 @@
+{
+  "generatedAt": "2026-12-18T08:23:09.788Z",
+  "harness": "chrome-headless-shell over CDP with real pointer events, live DOM measurements and deferred host-command promises",
+  "source": "client.js (served unchanged; synthetic host harness with recheck and void projections)",
+  "passed": true,
+  "summary": {
+    "checks": 14,
+    "failures": 0
+  },
+  "checks": [
+    {
+      "id": "setup.acceptedDetail",
+      "label": "the accepted-tab row opens a detail with a receipt section",
+      "ok": true,
+      "evidence": {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "view": "detail",
+        "pageOverflow": 0,
+        "detailOverflow": 0,
+        "feedback": null,
+        "reviewForm": false,
+        "opened": [],
+        "acceptanceRecord": "accepted",
+        "receipt": {
+          "id": "RCPT-CDP-1",
+          "state": "captured",
+          "busy": "false",
+          "chip": "部分覆盖",
+          "text": "验收回执\n\n部分覆盖\n\n绑定 1 个本地文件 · 另有 1 项仅登记、1 项未纳入 · 共 3 项证据\n\n快照采集于 2026/12/16 00:00 · 回执 RCPT-CDP-1\n\n尚未复核。文件可能在验收后发生变化；复核只重算已绑定文件，不重跑声明检查。\n\n复核本地文件\n作废验收\n查看回执原文",
+          "rect": {
+            "left": 491.5,
+            "right": 1161.5,
+            "top": 432.21875,
+            "bottom": 649.984375,
+            "width": 670,
+            "height": 217.765625
+          },
+          "summary": "绑定 1 个本地文件 · 另有 1 项仅登记、1 项未纳入 · 共 3 项证据",
+          "lastCheck": null,
+          "noCheck": true,
+          "detailsOpen": false,
+          "rawText": "{\n  \"version\": 1,\n  \"id\": \"RCPT-CDP-1\",\n  \"snapshot\": {\n    \"version\": 1,\n    \"capturedAt\": \"2026-12-15T16:00:00.000Z\",\n    \"root\": \"/work/demo\",\n    \"resultDigest\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\n    \"checksDigest\": \"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\n    \"evidenceDigest\": \"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\n    \"coverage\": \"partial\",\n    \"items\": [\n      {\n        \"index\": 0,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"bound\",\n        \"absPath\": \"/work/demo/docs/guide.md\",\n        \"bytes\": 128,\n        \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n      },\n      {\n        \"index\": 1,\n        \"source\": \"check\",\n        \"kind\": \"command\",\n        \"ref\": \"npm test\",\n        \"status\": \"unverifiable\",\n        \"reason\": \"checks_not_rerun\"\n      },\n      {\n        \"index\": 2,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"https://example.test/report\",\n        \"status\": \"skipped\",\n        \"reason\": \"not_local_file\"\n      }\n    ],\n    \"counts\": {\n      \"artifacts\": 2,\n      \"checks\": 1,\n      \"references\": 0,\n      \"bound\": 1,\n      \"unverifiable\": 1,\n      \"skipped\": 1\n    }\n  },\n  \"lastCheck\": null\n}",
+          "rawRect": {
+            "left": 503.5,
+            "right": 1149.5,
+            "top": 645.984375,
+            "bottom": 865.984375,
+            "width": 646,
+            "height": 220
+          },
+          "rawOverflow": 0
+        },
+        "panelRect": {
+          "left": 466.5,
+          "right": 1186.5,
+          "top": 186,
+          "bottom": 796,
+          "width": 720,
+          "height": 610
+        },
+        "recheck": {
+          "label": "复核本地文件",
+          "disabled": false,
+          "ariaBusy": null,
+          "rect": {
+            "left": 503.5,
+            "right": 606.5,
+            "top": 541.3125,
+            "bottom": 575.3125,
+            "width": 103,
+            "height": 34
+          }
+        },
+        "voidButton": {
+          "label": "作废验收",
+          "disabled": false,
+          "ariaBusy": null,
+          "rect": {
+            "left": 503.5,
+            "right": 581.5,
+            "top": 581.3125,
+            "bottom": 615.3125,
+            "width": 78,
+            "height": 34
+          }
+        },
+        "confirmBox": null,
+        "confirmButton": null,
+        "cancelButton": null,
+        "calls": []
+      }
+    },
+    {
+      "id": "receipt.captured",
+      "label": "the captured receipt renders its summary, scope chip, id and explicit no-recheck-yet note",
+      "ok": true,
+      "evidence": {
+        "text": "验收回执 部分覆盖 绑定 1 个本地文件 · 另有 1 项仅登记、1 项未纳入 · 共 3 项证据 快照采集于 2026/12/16 00:00 · 回执 RCPT-CDP-1 尚未复核。文件可能在验收后发生变化；复核只重算已绑定文件，不重跑声明检查。 复核本地文件 作废验收 查看回执原文",
+        "chip": "部分覆盖"
+      }
+    },
+    {
+      "id": "receipt.layout.desktop",
+      "label": "receipt content and both actions stay inside the panel at 1440px and both actions are enabled",
+      "ok": true,
+      "evidence": {
+        "panel": {
+          "left": 466.5,
+          "right": 1186.5,
+          "top": 186,
+          "bottom": 796,
+          "width": 720,
+          "height": 610
+        },
+        "receipt": {
+          "left": 491.5,
+          "right": 1161.5,
+          "top": 432.21875,
+          "bottom": 649.984375,
+          "width": 670,
+          "height": 217.765625
+        },
+        "recheck": {
+          "label": "复核本地文件",
+          "disabled": false,
+          "ariaBusy": null,
+          "rect": {
+            "left": 503.5,
+            "right": 606.5,
+            "top": 541.3125,
+            "bottom": 575.3125,
+            "width": 103,
+            "height": 34
+          }
+        },
+        "void": {
+          "label": "作废验收",
+          "disabled": false,
+          "ariaBusy": null,
+          "rect": {
+            "left": 503.5,
+            "right": 581.5,
+            "top": 581.3125,
+            "bottom": 615.3125,
+            "width": 78,
+            "height": 34
+          }
+        },
+        "pageOverflow": 0
+      }
+    },
+    {
+      "id": "receipt.details.raw",
+      "label": "the raw receipt disclosure opens with the full snapshot JSON and does not widen the panel",
+      "ok": true,
+      "evidence": {
+        "rawRight": 1149.5,
+        "receiptRight": 1161.5,
+        "rawOverflow": 0
+      }
+    },
+    {
+      "id": "receipt.layout.mobile",
+      "label": "the receipt, disclosure and both action buttons stay inside the panel at 390px without horizontal overflow",
+      "ok": true,
+      "evidence": {
+        "panel": {
+          "left": 28,
+          "right": 347,
+          "top": 120,
+          "bottom": 740,
+          "width": 319,
+          "height": 620
+        },
+        "receipt": {
+          "left": 41,
+          "right": 334,
+          "top": 258.328125,
+          "bottom": 739.09375,
+          "width": 293,
+          "height": 480.765625
+        },
+        "recheck": {
+          "label": "复核本地文件",
+          "disabled": false,
+          "ariaBusy": null,
+          "rect": {
+            "left": 53,
+            "right": 156,
+            "top": 403.421875,
+            "bottom": 437.421875,
+            "width": 103,
+            "height": 34
+          }
+        },
+        "void": {
+          "label": "作废验收",
+          "disabled": false,
+          "ariaBusy": null,
+          "rect": {
+            "left": 53,
+            "right": 131,
+            "top": 443.421875,
+            "bottom": 477.421875,
+            "width": 78,
+            "height": 34
+          }
+        },
+        "pageOverflow": 0
+      }
+    },
+    {
+      "id": "receipt.recheck.request",
+      "label": "clicking recheck sends only its id and immediately shows a disabled busy state without changing the snapshot",
+      "ok": true,
+      "evidence": {
+        "calls": [
+          {
+            "type": "recheck",
+            "id": "WI-R1-1"
+          }
+        ],
+        "recheck": {
+          "label": "复核中…",
+          "disabled": true,
+          "ariaBusy": "true",
+          "rect": {
+            "left": 503.5,
+            "right": 579.96875,
+            "top": 498.3125,
+            "bottom": 532.3125,
+            "width": 76.46875,
+            "height": 34
+          }
+        },
+        "void": {
+          "label": "作废验收",
+          "disabled": true,
+          "ariaBusy": null,
+          "rect": {
+            "left": 503.5,
+            "right": 581.5,
+            "top": 538.3125,
+            "bottom": 572.3125,
+            "width": 78,
+            "height": 34
+          }
+        }
+      }
+    },
+    {
+      "id": "receipt.recheck.awaitsProjection",
+      "label": "an acknowledged recheck stays busy until a projection with that command id actually arrives",
+      "ok": true,
+      "evidence": {
+        "busy": "recheck",
+        "recheck": {
+          "label": "复核中…",
+          "disabled": true,
+          "ariaBusy": "true",
+          "rect": {
+            "left": 503.5,
+            "right": 579.96875,
+            "top": 498.3125,
+            "bottom": 532.3125,
+            "width": 76.46875,
+            "height": 34
+          }
+        },
+        "lastCheck": null
+      }
+    },
+    {
+      "id": "receipt.recheck.projection",
+      "label": "the matching projection replaces busy with the new changed outcome and re-enables both actions",
+      "ok": true,
+      "evidence": {
+        "state": "changed",
+        "busy": "false",
+        "lastCheck": {
+          "outcome": "changed",
+          "text": "最近复核 2026/12/16 00:30 · 发现变更或缺失 · 一致 0/1 · 变更 1 · 缺失 0 · 未稳定读取 0 · 无法核对 0"
+        },
+        "feedback": "已提交复核。"
+      }
+    },
+    {
+      "id": "receipt.void.confirm",
+      "label": "the first void click only opens an inline confirmation; it sends no command and the cancel route is available",
+      "ok": true,
+      "evidence": {
+        "calls": [
+          {
+            "type": "recheck",
+            "id": "WI-R1-1"
+          }
+        ],
+        "confirm": {
+          "text": "作废后当前验收回到未验证（工单仍为 done）；原裁决与回执保留供审计。确认作废？\n\n确认作废\n取消",
+          "rect": {
+            "left": 503.5,
+            "right": 1149.5,
+            "top": 521.453125,
+            "bottom": 598.453125,
+            "width": 646,
+            "height": 77
+          }
+        },
+        "confirmButton": {
+          "label": "确认作废",
+          "disabled": false,
+          "ariaBusy": null,
+          "rect": {
+            "left": 513.5,
+            "right": 591.5,
+            "top": 555.453125,
+            "bottom": 589.453125,
+            "width": 78,
+            "height": 34
+          }
+        },
+        "cancel": {
+          "label": "取消",
+          "disabled": false,
+          "ariaBusy": null,
+          "rect": {
+            "left": 598.5,
+            "right": 651.5,
+            "top": 555.453125,
+            "bottom": 589.453125,
+            "width": 53,
+            "height": 34
+          }
+        },
+        "recheck": {
+          "label": "复核本地文件",
+          "disabled": true,
+          "ariaBusy": null,
+          "rect": {
+            "left": 503.5,
+            "right": 606.5,
+            "top": 479.453125,
+            "bottom": 513.453125,
+            "width": 103,
+            "height": 34
+          }
+        }
+      }
+    },
+    {
+      "id": "receipt.void.cancel",
+      "label": "cancelling the confirmation restores the normal actions and sends nothing",
+      "ok": true,
+      "evidence": {
+        "calls": [
+          {
+            "type": "recheck",
+            "id": "WI-R1-1"
+          }
+        ],
+        "void": {
+          "label": "作废验收",
+          "disabled": false,
+          "ariaBusy": null,
+          "rect": {
+            "left": 503.5,
+            "right": 581.5,
+            "top": 483.453125,
+            "bottom": 517.453125,
+            "width": 78,
+            "height": 34
+          }
+        },
+        "state": "changed"
+      }
+    },
+    {
+      "id": "receipt.void.request",
+      "label": "confirming void sends only its id, keeps the accepted record, and shows a visible disabled working label",
+      "ok": true,
+      "evidence": {
+        "calls": [
+          {
+            "type": "recheck",
+            "id": "WI-R1-1"
+          },
+          {
+            "type": "void",
+            "id": "WI-R1-1"
+          }
+        ],
+        "void": {
+          "label": "作废中…",
+          "disabled": true,
+          "ariaBusy": "true",
+          "rect": {
+            "left": 503.5,
+            "right": 579.96875,
+            "top": 440.046875,
+            "bottom": 474.046875,
+            "width": 76.46875,
+            "height": 34
+          }
+        },
+        "state": "changed",
+        "record": "accepted"
+      }
+    },
+    {
+      "id": "receipt.void.awaitsProjection",
+      "label": "an acknowledged void keeps the accepted record and working label until the void projection arrives",
+      "ok": true,
+      "evidence": {
+        "busy": "void",
+        "state": "changed",
+        "record": "accepted",
+        "void": {
+          "label": "作废中…",
+          "disabled": true,
+          "ariaBusy": "true",
+          "rect": {
+            "left": 503.5,
+            "right": 579.96875,
+            "top": 440.046875,
+            "bottom": 474.046875,
+            "width": 76.46875,
+            "height": 34
+          }
+        }
+      }
+    },
+    {
+      "id": "receipt.void.projection",
+      "label": "the void projection shows the audit note and returns the item to the review form without either receipt action",
+      "ok": true,
+      "evidence": {
+        "state": "voided",
+        "busy": "false",
+        "reviewForm": true,
+        "recheck": null,
+        "void": null
+      }
+    },
+    {
+      "id": "receipt.legacy",
+      "label": "a legacy acceptance explains the missing snapshot, hides recheck and raw JSON, but keeps void available",
+      "ok": true,
+      "evidence": {
+        "state": "legacy",
+        "text": "验收回执 无法核对 旧验收没有回执快照，无法复核；仍可作废后重新验收。 作废验收",
+        "recheck": null,
+        "void": {
+          "label": "作废验收",
+          "disabled": false,
+          "ariaBusy": null,
+          "rect": {
+            "left": 503.5,
+            "right": 581.5,
+            "top": 494.0625,
+            "bottom": 528.0625,
+            "width": 78,
+            "height": 34
+          }
+        }
+      }
+    }
+  ],
+  "record": {
+    "initial": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "view": "detail",
+      "pageOverflow": 0,
+      "detailOverflow": 0,
+      "feedback": null,
+      "reviewForm": false,
+      "opened": [],
+      "acceptanceRecord": "accepted",
+      "receipt": {
+        "id": "RCPT-CDP-1",
+        "state": "captured",
+        "busy": "false",
+        "chip": "部分覆盖",
+        "text": "验收回执\n\n部分覆盖\n\n绑定 1 个本地文件 · 另有 1 项仅登记、1 项未纳入 · 共 3 项证据\n\n快照采集于 2026/12/16 00:00 · 回执 RCPT-CDP-1\n\n尚未复核。文件可能在验收后发生变化；复核只重算已绑定文件，不重跑声明检查。\n\n复核本地文件\n作废验收\n查看回执原文",
+        "rect": {
+          "left": 491.5,
+          "right": 1161.5,
+          "top": 432.21875,
+          "bottom": 649.984375,
+          "width": 670,
+          "height": 217.765625
+        },
+        "summary": "绑定 1 个本地文件 · 另有 1 项仅登记、1 项未纳入 · 共 3 项证据",
+        "lastCheck": null,
+        "noCheck": true,
+        "detailsOpen": false,
+        "rawText": "{\n  \"version\": 1,\n  \"id\": \"RCPT-CDP-1\",\n  \"snapshot\": {\n    \"version\": 1,\n    \"capturedAt\": \"2026-12-15T16:00:00.000Z\",\n    \"root\": \"/work/demo\",\n    \"resultDigest\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\n    \"checksDigest\": \"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\n    \"evidenceDigest\": \"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\n    \"coverage\": \"partial\",\n    \"items\": [\n      {\n        \"index\": 0,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"bound\",\n        \"absPath\": \"/work/demo/docs/guide.md\",\n        \"bytes\": 128,\n        \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n      },\n      {\n        \"index\": 1,\n        \"source\": \"check\",\n        \"kind\": \"command\",\n        \"ref\": \"npm test\",\n        \"status\": \"unverifiable\",\n        \"reason\": \"checks_not_rerun\"\n      },\n      {\n        \"index\": 2,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"https://example.test/report\",\n        \"status\": \"skipped\",\n        \"reason\": \"not_local_file\"\n      }\n    ],\n    \"counts\": {\n      \"artifacts\": 2,\n      \"checks\": 1,\n      \"references\": 0,\n      \"bound\": 1,\n      \"unverifiable\": 1,\n      \"skipped\": 1\n    }\n  },\n  \"lastCheck\": null\n}",
+        "rawRect": {
+          "left": 503.5,
+          "right": 1149.5,
+          "top": 645.984375,
+          "bottom": 865.984375,
+          "width": 646,
+          "height": 220
+        },
+        "rawOverflow": 0
+      },
+      "panelRect": {
+        "left": 466.5,
+        "right": 1186.5,
+        "top": 186,
+        "bottom": 796,
+        "width": 720,
+        "height": 610
+      },
+      "recheck": {
+        "label": "复核本地文件",
+        "disabled": false,
+        "ariaBusy": null,
+        "rect": {
+          "left": 503.5,
+          "right": 606.5,
+          "top": 541.3125,
+          "bottom": 575.3125,
+          "width": 103,
+          "height": 34
+        }
+      },
+      "voidButton": {
+        "label": "作废验收",
+        "disabled": false,
+        "ariaBusy": null,
+        "rect": {
+          "left": 503.5,
+          "right": 581.5,
+          "top": 581.3125,
+          "bottom": 615.3125,
+          "width": 78,
+          "height": 34
+        }
+      },
+      "confirmBox": null,
+      "confirmButton": null,
+      "cancelButton": null,
+      "calls": []
+    },
+    "copy": {
+      "summary": "绑定 1 个本地文件 · 另有 1 项仅登记、1 项未纳入 · 共 3 项证据",
+      "noCheck": "尚未复核。文件可能在验收后发生变化；复核只重算已绑定文件，不重跑声明检查。",
+      "recheck": "复核本地文件",
+      "recheckWorking": "复核中…",
+      "void": "作废验收",
+      "voidWorking": "作废中…",
+      "voidConfirm": "作废后当前验收回到未验证（工单仍为 done）；原裁决与回执保留供审计。确认作废？",
+      "voidConfirmButton": "确认作废",
+      "voidCancel": "取消",
+      "voided": "验收已作废",
+      "changed": "发现变更或缺失",
+      "coveragePartial": "部分覆盖",
+      "fileStatusUnverifiable": "无法核对",
+      "legacyNote": "旧验收没有回执快照，无法复核；仍可作废后重新验收。",
+      "recorded": {
+        "recheck": "已提交复核。",
+        "void": "已提交作废。"
+      }
+    },
+    "details": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "view": "detail",
+      "pageOverflow": 0,
+      "detailOverflow": 0,
+      "feedback": null,
+      "reviewForm": false,
+      "opened": [],
+      "acceptanceRecord": "accepted",
+      "receipt": {
+        "id": "RCPT-CDP-1",
+        "state": "captured",
+        "busy": "false",
+        "chip": "部分覆盖",
+        "text": "验收回执\n\n部分覆盖\n\n绑定 1 个本地文件 · 另有 1 项仅登记、1 项未纳入 · 共 3 项证据\n\n快照采集于 2026/12/16 00:00 · 回执 RCPT-CDP-1\n\n尚未复核。文件可能在验收后发生变化；复核只重算已绑定文件，不重跑声明检查。\n\n复核本地文件\n作废验收\n查看回执原文\n{\n  \"version\": 1,\n  \"id\": \"RCPT-CDP-1\",\n  \"snapshot\": {\n    \"version\": 1,\n    \"capturedAt\": \"2026-12-15T16:00:00.000Z\",\n    \"root\": \"/work/demo\",\n    \"resultDigest\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\n    \"checksDigest\": \"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\n    \"evidenceDigest\": \"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\n    \"coverage\": \"partial\",\n    \"items\": [\n      {\n        \"index\": 0,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"bound\",\n        \"absPath\": \"/work/demo/docs/guide.md\",\n        \"bytes\": 128,\n        \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n      },\n      {\n        \"index\": 1,\n        \"source\": \"check\",\n        \"kind\": \"command\",\n        \"ref\": \"npm test\",\n        \"status\": \"unverifiable\",\n        \"reason\": \"checks_not_rerun\"\n      },\n      {\n        \"index\": 2,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"https://example.test/report\",\n        \"status\": \"skipped\",\n        \"reason\": \"not_local_file\"\n      }\n    ],\n    \"counts\": {\n      \"artifacts\": 2,\n      \"checks\": 1,\n      \"references\": 0,\n      \"bound\": 1,\n      \"unverifiable\": 1,\n      \"skipped\": 1\n    }\n  },\n  \"lastCheck\": null\n}",
+        "rect": {
+          "left": 491.5,
+          "right": 1161.5,
+          "top": 316.21875,
+          "bottom": 760.984375,
+          "width": 670,
+          "height": 444.765625
+        },
+        "summary": "绑定 1 个本地文件 · 另有 1 项仅登记、1 项未纳入 · 共 3 项证据",
+        "lastCheck": null,
+        "noCheck": true,
+        "detailsOpen": true,
+        "rawText": "{\n  \"version\": 1,\n  \"id\": \"RCPT-CDP-1\",\n  \"snapshot\": {\n    \"version\": 1,\n    \"capturedAt\": \"2026-12-15T16:00:00.000Z\",\n    \"root\": \"/work/demo\",\n    \"resultDigest\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\n    \"checksDigest\": \"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\n    \"evidenceDigest\": \"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\n    \"coverage\": \"partial\",\n    \"items\": [\n      {\n        \"index\": 0,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"bound\",\n        \"absPath\": \"/work/demo/docs/guide.md\",\n        \"bytes\": 128,\n        \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n      },\n      {\n        \"index\": 1,\n        \"source\": \"check\",\n        \"kind\": \"command\",\n        \"ref\": \"npm test\",\n        \"status\": \"unverifiable\",\n        \"reason\": \"checks_not_rerun\"\n      },\n      {\n        \"index\": 2,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"https://example.test/report\",\n        \"status\": \"skipped\",\n        \"reason\": \"not_local_file\"\n      }\n    ],\n    \"counts\": {\n      \"artifacts\": 2,\n      \"checks\": 1,\n      \"references\": 0,\n      \"bound\": 1,\n      \"unverifiable\": 1,\n      \"skipped\": 1\n    }\n  },\n  \"lastCheck\": null\n}",
+        "rawRect": {
+          "left": 503.5,
+          "right": 1149.5,
+          "top": 529.984375,
+          "bottom": 749.984375,
+          "width": 646,
+          "height": 220
+        },
+        "rawOverflow": 0
+      },
+      "panelRect": {
+        "left": 466.5,
+        "right": 1186.5,
+        "top": 186,
+        "bottom": 796,
+        "width": 720,
+        "height": 610
+      },
+      "recheck": {
+        "label": "复核本地文件",
+        "disabled": false,
+        "ariaBusy": null,
+        "rect": {
+          "left": 503.5,
+          "right": 606.5,
+          "top": 425.3125,
+          "bottom": 459.3125,
+          "width": 103,
+          "height": 34
+        }
+      },
+      "voidButton": {
+        "label": "作废验收",
+        "disabled": false,
+        "ariaBusy": null,
+        "rect": {
+          "left": 503.5,
+          "right": 581.5,
+          "top": 465.3125,
+          "bottom": 499.3125,
+          "width": 78,
+          "height": 34
+        }
+      },
+      "confirmBox": null,
+      "confirmButton": null,
+      "cancelButton": null,
+      "calls": []
+    },
+    "narrow": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "view": "detail",
+      "pageOverflow": 0,
+      "detailOverflow": 0,
+      "feedback": null,
+      "reviewForm": false,
+      "opened": [],
+      "acceptanceRecord": "accepted",
+      "receipt": {
+        "id": "RCPT-CDP-1",
+        "state": "captured",
+        "busy": "false",
+        "chip": "部分覆盖",
+        "text": "验收回执\n\n部分覆盖\n\n绑定 1 个本地文件 · 另有 1 项仅登记、1 项未纳入 · 共 3 项证据\n\n快照采集于 2026/12/16 00:00 · 回执 RCPT-CDP-1\n\n尚未复核。文件可能在验收后发生变化；复核只重算已绑定文件，不重跑声明检查。\n\n复核本地文件\n作废验收\n查看回执原文\n{\n  \"version\": 1,\n  \"id\": \"RCPT-CDP-1\",\n  \"snapshot\": {\n    \"version\": 1,\n    \"capturedAt\": \"2026-12-15T16:00:00.000Z\",\n    \"root\": \"/work/demo\",\n    \"resultDigest\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\n    \"checksDigest\": \"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\n    \"evidenceDigest\": \"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\n    \"coverage\": \"partial\",\n    \"items\": [\n      {\n        \"index\": 0,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"bound\",\n        \"absPath\": \"/work/demo/docs/guide.md\",\n        \"bytes\": 128,\n        \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n      },\n      {\n        \"index\": 1,\n        \"source\": \"check\",\n        \"kind\": \"command\",\n        \"ref\": \"npm test\",\n        \"status\": \"unverifiable\",\n        \"reason\": \"checks_not_rerun\"\n      },\n      {\n        \"index\": 2,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"https://example.test/report\",\n        \"status\": \"skipped\",\n        \"reason\": \"not_local_file\"\n      }\n    ],\n    \"counts\": {\n      \"artifacts\": 2,\n      \"checks\": 1,\n      \"references\": 0,\n      \"bound\": 1,\n      \"unverifiable\": 1,\n      \"skipped\": 1\n    }\n  },\n  \"lastCheck\": null\n}",
+        "rect": {
+          "left": 41,
+          "right": 334,
+          "top": 258.328125,
+          "bottom": 739.09375,
+          "width": 293,
+          "height": 480.765625
+        },
+        "summary": "绑定 1 个本地文件 · 另有 1 项仅登记、1 项未纳入 · 共 3 项证据",
+        "lastCheck": null,
+        "noCheck": true,
+        "detailsOpen": true,
+        "rawText": "{\n  \"version\": 1,\n  \"id\": \"RCPT-CDP-1\",\n  \"snapshot\": {\n    \"version\": 1,\n    \"capturedAt\": \"2026-12-15T16:00:00.000Z\",\n    \"root\": \"/work/demo\",\n    \"resultDigest\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\n    \"checksDigest\": \"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\n    \"evidenceDigest\": \"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\n    \"coverage\": \"partial\",\n    \"items\": [\n      {\n        \"index\": 0,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"bound\",\n        \"absPath\": \"/work/demo/docs/guide.md\",\n        \"bytes\": 128,\n        \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n      },\n      {\n        \"index\": 1,\n        \"source\": \"check\",\n        \"kind\": \"command\",\n        \"ref\": \"npm test\",\n        \"status\": \"unverifiable\",\n        \"reason\": \"checks_not_rerun\"\n      },\n      {\n        \"index\": 2,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"https://example.test/report\",\n        \"status\": \"skipped\",\n        \"reason\": \"not_local_file\"\n      }\n    ],\n    \"counts\": {\n      \"artifacts\": 2,\n      \"checks\": 1,\n      \"references\": 0,\n      \"bound\": 1,\n      \"unverifiable\": 1,\n      \"skipped\": 1\n    }\n  },\n  \"lastCheck\": null\n}",
+        "rawRect": {
+          "left": 53,
+          "right": 322,
+          "top": 508.09375,
+          "bottom": 728.09375,
+          "width": 269,
+          "height": 220
+        },
+        "rawOverflow": 0
+      },
+      "panelRect": {
+        "left": 28,
+        "right": 347,
+        "top": 120,
+        "bottom": 740,
+        "width": 319,
+        "height": 620
+      },
+      "recheck": {
+        "label": "复核本地文件",
+        "disabled": false,
+        "ariaBusy": null,
+        "rect": {
+          "left": 53,
+          "right": 156,
+          "top": 403.421875,
+          "bottom": 437.421875,
+          "width": 103,
+          "height": 34
+        }
+      },
+      "voidButton": {
+        "label": "作废验收",
+        "disabled": false,
+        "ariaBusy": null,
+        "rect": {
+          "left": 53,
+          "right": 131,
+          "top": 443.421875,
+          "bottom": 477.421875,
+          "width": 78,
+          "height": 34
+        }
+      },
+      "confirmBox": null,
+      "confirmButton": null,
+      "cancelButton": null,
+      "calls": []
+    },
+    "pendingRecheck": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "view": "detail",
+      "pageOverflow": 0,
+      "detailOverflow": 0,
+      "feedback": null,
+      "reviewForm": false,
+      "opened": [],
+      "acceptanceRecord": "accepted",
+      "receipt": {
+        "id": "RCPT-CDP-1",
+        "state": "captured",
+        "busy": "recheck",
+        "chip": "部分覆盖",
+        "text": "验收回执\n\n部分覆盖\n\n绑定 1 个本地文件 · 另有 1 项仅登记、1 项未纳入 · 共 3 项证据\n\n快照采集于 2026/12/16 00:00 · 回执 RCPT-CDP-1\n\n尚未复核。文件可能在验收后发生变化；复核只重算已绑定文件，不重跑声明检查。\n\n复核中…\n作废验收\n查看回执原文\n{\n  \"version\": 1,\n  \"id\": \"RCPT-CDP-1\",\n  \"snapshot\": {\n    \"version\": 1,\n    \"capturedAt\": \"2026-12-15T16:00:00.000Z\",\n    \"root\": \"/work/demo\",\n    \"resultDigest\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\n    \"checksDigest\": \"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\n    \"evidenceDigest\": \"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\n    \"coverage\": \"partial\",\n    \"items\": [\n      {\n        \"index\": 0,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"bound\",\n        \"absPath\": \"/work/demo/docs/guide.md\",\n        \"bytes\": 128,\n        \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n      },\n      {\n        \"index\": 1,\n        \"source\": \"check\",\n        \"kind\": \"command\",\n        \"ref\": \"npm test\",\n        \"status\": \"unverifiable\",\n        \"reason\": \"checks_not_rerun\"\n      },\n      {\n        \"index\": 2,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"https://example.test/report\",\n        \"status\": \"skipped\",\n        \"reason\": \"not_local_file\"\n      }\n    ],\n    \"counts\": {\n      \"artifacts\": 2,\n      \"checks\": 1,\n      \"references\": 0,\n      \"bound\": 1,\n      \"unverifiable\": 1,\n      \"skipped\": 1\n    }\n  },\n  \"lastCheck\": null\n}",
+        "rect": {
+          "left": 491.5,
+          "right": 1161.5,
+          "top": 389.21875,
+          "bottom": 833.984375,
+          "width": 670,
+          "height": 444.765625
+        },
+        "summary": "绑定 1 个本地文件 · 另有 1 项仅登记、1 项未纳入 · 共 3 项证据",
+        "lastCheck": null,
+        "noCheck": true,
+        "detailsOpen": true,
+        "rawText": "{\n  \"version\": 1,\n  \"id\": \"RCPT-CDP-1\",\n  \"snapshot\": {\n    \"version\": 1,\n    \"capturedAt\": \"2026-12-15T16:00:00.000Z\",\n    \"root\": \"/work/demo\",\n    \"resultDigest\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\n    \"checksDigest\": \"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\n    \"evidenceDigest\": \"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\n    \"coverage\": \"partial\",\n    \"items\": [\n      {\n        \"index\": 0,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"bound\",\n        \"absPath\": \"/work/demo/docs/guide.md\",\n        \"bytes\": 128,\n        \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n      },\n      {\n        \"index\": 1,\n        \"source\": \"check\",\n        \"kind\": \"command\",\n        \"ref\": \"npm test\",\n        \"status\": \"unverifiable\",\n        \"reason\": \"checks_not_rerun\"\n      },\n      {\n        \"index\": 2,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"https://example.test/report\",\n        \"status\": \"skipped\",\n        \"reason\": \"not_local_file\"\n      }\n    ],\n    \"counts\": {\n      \"artifacts\": 2,\n      \"checks\": 1,\n      \"references\": 0,\n      \"bound\": 1,\n      \"unverifiable\": 1,\n      \"skipped\": 1\n    }\n  },\n  \"lastCheck\": null\n}",
+        "rawRect": {
+          "left": 503.5,
+          "right": 1149.5,
+          "top": 602.984375,
+          "bottom": 822.984375,
+          "width": 646,
+          "height": 220
+        },
+        "rawOverflow": 0
+      },
+      "panelRect": {
+        "left": 466.5,
+        "right": 1186.5,
+        "top": 186,
+        "bottom": 796,
+        "width": 720,
+        "height": 610
+      },
+      "recheck": {
+        "label": "复核中…",
+        "disabled": true,
+        "ariaBusy": "true",
+        "rect": {
+          "left": 503.5,
+          "right": 579.96875,
+          "top": 498.3125,
+          "bottom": 532.3125,
+          "width": 76.46875,
+          "height": 34
+        }
+      },
+      "voidButton": {
+        "label": "作废验收",
+        "disabled": true,
+        "ariaBusy": null,
+        "rect": {
+          "left": 503.5,
+          "right": 581.5,
+          "top": 538.3125,
+          "bottom": 572.3125,
+          "width": 78,
+          "height": 34
+        }
+      },
+      "confirmBox": null,
+      "confirmButton": null,
+      "cancelButton": null,
+      "calls": [
+        {
+          "type": "recheck",
+          "id": "WI-R1-1"
+        }
+      ]
+    },
+    "acknowledgedRecheck": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "view": "detail",
+      "pageOverflow": 0,
+      "detailOverflow": 0,
+      "feedback": null,
+      "reviewForm": false,
+      "opened": [],
+      "acceptanceRecord": "accepted",
+      "receipt": {
+        "id": "RCPT-CDP-1",
+        "state": "captured",
+        "busy": "recheck",
+        "chip": "部分覆盖",
+        "text": "验收回执\n\n部分覆盖\n\n绑定 1 个本地文件 · 另有 1 项仅登记、1 项未纳入 · 共 3 项证据\n\n快照采集于 2026/12/16 00:00 · 回执 RCPT-CDP-1\n\n尚未复核。文件可能在验收后发生变化；复核只重算已绑定文件，不重跑声明检查。\n\n复核中…\n作废验收\n查看回执原文\n{\n  \"version\": 1,\n  \"id\": \"RCPT-CDP-1\",\n  \"snapshot\": {\n    \"version\": 1,\n    \"capturedAt\": \"2026-12-15T16:00:00.000Z\",\n    \"root\": \"/work/demo\",\n    \"resultDigest\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\n    \"checksDigest\": \"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\n    \"evidenceDigest\": \"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\n    \"coverage\": \"partial\",\n    \"items\": [\n      {\n        \"index\": 0,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"bound\",\n        \"absPath\": \"/work/demo/docs/guide.md\",\n        \"bytes\": 128,\n        \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n      },\n      {\n        \"index\": 1,\n        \"source\": \"check\",\n        \"kind\": \"command\",\n        \"ref\": \"npm test\",\n        \"status\": \"unverifiable\",\n        \"reason\": \"checks_not_rerun\"\n      },\n      {\n        \"index\": 2,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"https://example.test/report\",\n        \"status\": \"skipped\",\n        \"reason\": \"not_local_file\"\n      }\n    ],\n    \"counts\": {\n      \"artifacts\": 2,\n      \"checks\": 1,\n      \"references\": 0,\n      \"bound\": 1,\n      \"unverifiable\": 1,\n      \"skipped\": 1\n    }\n  },\n  \"lastCheck\": null\n}",
+        "rect": {
+          "left": 491.5,
+          "right": 1161.5,
+          "top": 389.21875,
+          "bottom": 833.984375,
+          "width": 670,
+          "height": 444.765625
+        },
+        "summary": "绑定 1 个本地文件 · 另有 1 项仅登记、1 项未纳入 · 共 3 项证据",
+        "lastCheck": null,
+        "noCheck": true,
+        "detailsOpen": true,
+        "rawText": "{\n  \"version\": 1,\n  \"id\": \"RCPT-CDP-1\",\n  \"snapshot\": {\n    \"version\": 1,\n    \"capturedAt\": \"2026-12-15T16:00:00.000Z\",\n    \"root\": \"/work/demo\",\n    \"resultDigest\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\n    \"checksDigest\": \"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\n    \"evidenceDigest\": \"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\n    \"coverage\": \"partial\",\n    \"items\": [\n      {\n        \"index\": 0,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"bound\",\n        \"absPath\": \"/work/demo/docs/guide.md\",\n        \"bytes\": 128,\n        \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n      },\n      {\n        \"index\": 1,\n        \"source\": \"check\",\n        \"kind\": \"command\",\n        \"ref\": \"npm test\",\n        \"status\": \"unverifiable\",\n        \"reason\": \"checks_not_rerun\"\n      },\n      {\n        \"index\": 2,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"https://example.test/report\",\n        \"status\": \"skipped\",\n        \"reason\": \"not_local_file\"\n      }\n    ],\n    \"counts\": {\n      \"artifacts\": 2,\n      \"checks\": 1,\n      \"references\": 0,\n      \"bound\": 1,\n      \"unverifiable\": 1,\n      \"skipped\": 1\n    }\n  },\n  \"lastCheck\": null\n}",
+        "rawRect": {
+          "left": 503.5,
+          "right": 1149.5,
+          "top": 602.984375,
+          "bottom": 822.984375,
+          "width": 646,
+          "height": 220
+        },
+        "rawOverflow": 0
+      },
+      "panelRect": {
+        "left": 466.5,
+        "right": 1186.5,
+        "top": 186,
+        "bottom": 796,
+        "width": 720,
+        "height": 610
+      },
+      "recheck": {
+        "label": "复核中…",
+        "disabled": true,
+        "ariaBusy": "true",
+        "rect": {
+          "left": 503.5,
+          "right": 579.96875,
+          "top": 498.3125,
+          "bottom": 532.3125,
+          "width": 76.46875,
+          "height": 34
+        }
+      },
+      "voidButton": {
+        "label": "作废验收",
+        "disabled": true,
+        "ariaBusy": null,
+        "rect": {
+          "left": 503.5,
+          "right": 581.5,
+          "top": 538.3125,
+          "bottom": 572.3125,
+          "width": 78,
+          "height": 34
+        }
+      },
+      "confirmBox": null,
+      "confirmButton": null,
+      "cancelButton": null,
+      "calls": [
+        {
+          "type": "recheck",
+          "id": "WI-R1-1"
+        }
+      ]
+    },
+    "checked": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "view": "detail",
+      "pageOverflow": 0,
+      "detailOverflow": 0,
+      "feedback": "已提交复核。",
+      "reviewForm": false,
+      "opened": [],
+      "acceptanceRecord": "accepted",
+      "receipt": {
+        "id": "RCPT-CDP-1",
+        "state": "changed",
+        "busy": "false",
+        "chip": "发现变更或缺失",
+        "text": "验收回执\n\n发现变更或缺失\n\n绑定 1 个本地文件 · 另有 1 项仅登记、1 项未纳入 · 共 3 项证据\n\n快照采集于 2026/12/16 00:00 · 回执 RCPT-CDP-1\n\n最近复核 2026/12/16 00:30 · 发现变更或缺失 · 一致 0/1 · 变更 1 · 缺失 0 · 未稳定读取 0 · 无法核对 0\n\n复核本地文件\n作废验收\n查看回执原文\n{\n  \"version\": 1,\n  \"id\": \"RCPT-CDP-1\",\n  \"snapshot\": {\n    \"version\": 1,\n    \"capturedAt\": \"2026-12-15T16:00:00.000Z\",\n    \"root\": \"/work/demo\",\n    \"resultDigest\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\n    \"checksDigest\": \"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\n    \"evidenceDigest\": \"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\n    \"coverage\": \"partial\",\n    \"items\": [\n      {\n        \"index\": 0,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"bound\",\n        \"absPath\": \"/work/demo/docs/guide.md\",\n        \"bytes\": 128,\n        \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n      },\n      {\n        \"index\": 1,\n        \"source\": \"check\",\n        \"kind\": \"command\",\n        \"ref\": \"npm test\",\n        \"status\": \"unverifiable\",\n        \"reason\": \"checks_not_rerun\"\n      },\n      {\n        \"index\": 2,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"https://example.test/report\",\n        \"status\": \"skipped\",\n        \"reason\": \"not_local_file\"\n      }\n    ],\n    \"counts\": {\n      \"artifacts\": 2,\n      \"checks\": 1,\n      \"references\": 0,\n      \"bound\": 1,\n      \"unverifiable\": 1,\n      \"skipped\": 1\n    }\n  },\n  \"lastCheck\": {\n    \"commandId\": \"cmd-cdp-recheck-1\",\n    \"at\": \"2026-12-15T16:30:00.000Z\",\n    \"byType\": \"user\",\n    \"by\": \"local-user\",\n    \"outcome\": \"changed\",\n    \"counts\": {\n      \"tracked\": 1,\n      \"same\": 0,\n      \"changed\": 1,\n      \"missing\": 0,\n      \"unstable\": 0,\n      \"unavailable\": 0\n    },\n    \"files\": [\n      {\n        \"index\": 0,\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"changed\",\n        \"expectedSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n        \"sha256\": \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\n        \"bytes\": 129\n      }\n    ]\n  }\n}",
+        "rect": {
+          "left": 491.5,
+          "right": 1161.5,
+          "top": 432.609375,
+          "bottom": 878.125,
+          "width": 670,
+          "height": 445.515625
+        },
+        "summary": "绑定 1 个本地文件 · 另有 1 项仅登记、1 项未纳入 · 共 3 项证据",
+        "lastCheck": {
+          "outcome": "changed",
+          "text": "最近复核 2026/12/16 00:30 · 发现变更或缺失 · 一致 0/1 · 变更 1 · 缺失 0 · 未稳定读取 0 · 无法核对 0"
+        },
+        "noCheck": false,
+        "detailsOpen": true,
+        "rawText": "{\n  \"version\": 1,\n  \"id\": \"RCPT-CDP-1\",\n  \"snapshot\": {\n    \"version\": 1,\n    \"capturedAt\": \"2026-12-15T16:00:00.000Z\",\n    \"root\": \"/work/demo\",\n    \"resultDigest\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\n    \"checksDigest\": \"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\n    \"evidenceDigest\": \"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\n    \"coverage\": \"partial\",\n    \"items\": [\n      {\n        \"index\": 0,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"bound\",\n        \"absPath\": \"/work/demo/docs/guide.md\",\n        \"bytes\": 128,\n        \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n      },\n      {\n        \"index\": 1,\n        \"source\": \"check\",\n        \"kind\": \"command\",\n        \"ref\": \"npm test\",\n        \"status\": \"unverifiable\",\n        \"reason\": \"checks_not_rerun\"\n      },\n      {\n        \"index\": 2,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"https://example.test/report\",\n        \"status\": \"skipped\",\n        \"reason\": \"not_local_file\"\n      }\n    ],\n    \"counts\": {\n      \"artifacts\": 2,\n      \"checks\": 1,\n      \"references\": 0,\n      \"bound\": 1,\n      \"unverifiable\": 1,\n      \"skipped\": 1\n    }\n  },\n  \"lastCheck\": {\n    \"commandId\": \"cmd-cdp-recheck-1\",\n    \"at\": \"2026-12-15T16:30:00.000Z\",\n    \"byType\": \"user\",\n    \"by\": \"local-user\",\n    \"outcome\": \"changed\",\n    \"counts\": {\n      \"tracked\": 1,\n      \"same\": 0,\n      \"changed\": 1,\n      \"missing\": 0,\n      \"unstable\": 0,\n      \"unavailable\": 0\n    },\n    \"files\": [\n      {\n        \"index\": 0,\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"changed\",\n        \"expectedSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n        \"sha256\": \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\n        \"bytes\": 129\n      }\n    ]\n  }\n}",
+        "rawRect": {
+          "left": 503.5,
+          "right": 1149.5,
+          "top": 647.125,
+          "bottom": 867.125,
+          "width": 646,
+          "height": 220
+        },
+        "rawOverflow": 0
+      },
+      "panelRect": {
+        "left": 466.5,
+        "right": 1186.5,
+        "top": 186,
+        "bottom": 796,
+        "width": 720,
+        "height": 610
+      },
+      "recheck": {
+        "label": "复核本地文件",
+        "disabled": false,
+        "ariaBusy": null,
+        "rect": {
+          "left": 503.5,
+          "right": 606.5,
+          "top": 542.453125,
+          "bottom": 576.453125,
+          "width": 103,
+          "height": 34
+        }
+      },
+      "voidButton": {
+        "label": "作废验收",
+        "disabled": false,
+        "ariaBusy": null,
+        "rect": {
+          "left": 503.5,
+          "right": 581.5,
+          "top": 582.453125,
+          "bottom": 616.453125,
+          "width": 78,
+          "height": 34
+        }
+      },
+      "confirmBox": null,
+      "confirmButton": null,
+      "cancelButton": null,
+      "calls": [
+        {
+          "type": "recheck",
+          "id": "WI-R1-1"
+        }
+      ]
+    },
+    "confirming": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "view": "detail",
+      "pageOverflow": 0,
+      "detailOverflow": 0,
+      "feedback": "已提交复核。",
+      "reviewForm": false,
+      "opened": [],
+      "acceptanceRecord": "accepted",
+      "receipt": {
+        "id": "RCPT-CDP-1",
+        "state": "changed",
+        "busy": "false",
+        "chip": "发现变更或缺失",
+        "text": "验收回执\n\n发现变更或缺失\n\n绑定 1 个本地文件 · 另有 1 项仅登记、1 项未纳入 · 共 3 项证据\n\n快照采集于 2026/12/16 00:00 · 回执 RCPT-CDP-1\n\n最近复核 2026/12/16 00:30 · 发现变更或缺失 · 一致 0/1 · 变更 1 · 缺失 0 · 未稳定读取 0 · 无法核对 0\n\n复核本地文件\n\n作废后当前验收回到未验证（工单仍为 done）；原裁决与回执保留供审计。确认作废？\n\n确认作废\n取消\n查看回执原文\n{\n  \"version\": 1,\n  \"id\": \"RCPT-CDP-1\",\n  \"snapshot\": {\n    \"version\": 1,\n    \"capturedAt\": \"2026-12-15T16:00:00.000Z\",\n    \"root\": \"/work/demo\",\n    \"resultDigest\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\n    \"checksDigest\": \"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\n    \"evidenceDigest\": \"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\n    \"coverage\": \"partial\",\n    \"items\": [\n      {\n        \"index\": 0,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"bound\",\n        \"absPath\": \"/work/demo/docs/guide.md\",\n        \"bytes\": 128,\n        \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n      },\n      {\n        \"index\": 1,\n        \"source\": \"check\",\n        \"kind\": \"command\",\n        \"ref\": \"npm test\",\n        \"status\": \"unverifiable\",\n        \"reason\": \"checks_not_rerun\"\n      },\n      {\n        \"index\": 2,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"https://example.test/report\",\n        \"status\": \"skipped\",\n        \"reason\": \"not_local_file\"\n      }\n    ],\n    \"counts\": {\n      \"artifacts\": 2,\n      \"checks\": 1,\n      \"references\": 0,\n      \"bound\": 1,\n      \"unverifiable\": 1,\n      \"skipped\": 1\n    }\n  },\n  \"lastCheck\": {\n    \"commandId\": \"cmd-cdp-recheck-1\",\n    \"at\": \"2026-12-15T16:30:00.000Z\",\n    \"byType\": \"user\",\n    \"by\": \"local-user\",\n    \"outcome\": \"changed\",\n    \"counts\": {\n      \"tracked\": 1,\n      \"same\": 0,\n      \"changed\": 1,\n      \"missing\": 0,\n      \"unstable\": 0,\n      \"unavailable\": 0\n    },\n    \"files\": [\n      {\n        \"index\": 0,\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"changed\",\n        \"expectedSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n        \"sha256\": \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\n        \"bytes\": 129\n      }\n    ]\n  }\n}",
+        "rect": {
+          "left": 491.5,
+          "right": 1161.5,
+          "top": 369.609375,
+          "bottom": 860.125,
+          "width": 670,
+          "height": 490.515625
+        },
+        "summary": "绑定 1 个本地文件 · 另有 1 项仅登记、1 项未纳入 · 共 3 项证据",
+        "lastCheck": {
+          "outcome": "changed",
+          "text": "最近复核 2026/12/16 00:30 · 发现变更或缺失 · 一致 0/1 · 变更 1 · 缺失 0 · 未稳定读取 0 · 无法核对 0"
+        },
+        "noCheck": false,
+        "detailsOpen": true,
+        "rawText": "{\n  \"version\": 1,\n  \"id\": \"RCPT-CDP-1\",\n  \"snapshot\": {\n    \"version\": 1,\n    \"capturedAt\": \"2026-12-15T16:00:00.000Z\",\n    \"root\": \"/work/demo\",\n    \"resultDigest\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\n    \"checksDigest\": \"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\n    \"evidenceDigest\": \"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\n    \"coverage\": \"partial\",\n    \"items\": [\n      {\n        \"index\": 0,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"bound\",\n        \"absPath\": \"/work/demo/docs/guide.md\",\n        \"bytes\": 128,\n        \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n      },\n      {\n        \"index\": 1,\n        \"source\": \"check\",\n        \"kind\": \"command\",\n        \"ref\": \"npm test\",\n        \"status\": \"unverifiable\",\n        \"reason\": \"checks_not_rerun\"\n      },\n      {\n        \"index\": 2,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"https://example.test/report\",\n        \"status\": \"skipped\",\n        \"reason\": \"not_local_file\"\n      }\n    ],\n    \"counts\": {\n      \"artifacts\": 2,\n      \"checks\": 1,\n      \"references\": 0,\n      \"bound\": 1,\n      \"unverifiable\": 1,\n      \"skipped\": 1\n    }\n  },\n  \"lastCheck\": {\n    \"commandId\": \"cmd-cdp-recheck-1\",\n    \"at\": \"2026-12-15T16:30:00.000Z\",\n    \"byType\": \"user\",\n    \"by\": \"local-user\",\n    \"outcome\": \"changed\",\n    \"counts\": {\n      \"tracked\": 1,\n      \"same\": 0,\n      \"changed\": 1,\n      \"missing\": 0,\n      \"unstable\": 0,\n      \"unavailable\": 0\n    },\n    \"files\": [\n      {\n        \"index\": 0,\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"changed\",\n        \"expectedSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n        \"sha256\": \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\n        \"bytes\": 129\n      }\n    ]\n  }\n}",
+        "rawRect": {
+          "left": 503.5,
+          "right": 1149.5,
+          "top": 629.125,
+          "bottom": 849.125,
+          "width": 646,
+          "height": 220
+        },
+        "rawOverflow": 0
+      },
+      "panelRect": {
+        "left": 466.5,
+        "right": 1186.5,
+        "top": 186,
+        "bottom": 796,
+        "width": 720,
+        "height": 610
+      },
+      "recheck": {
+        "label": "复核本地文件",
+        "disabled": true,
+        "ariaBusy": null,
+        "rect": {
+          "left": 503.5,
+          "right": 606.5,
+          "top": 479.453125,
+          "bottom": 513.453125,
+          "width": 103,
+          "height": 34
+        }
+      },
+      "voidButton": null,
+      "confirmBox": {
+        "text": "作废后当前验收回到未验证（工单仍为 done）；原裁决与回执保留供审计。确认作废？\n\n确认作废\n取消",
+        "rect": {
+          "left": 503.5,
+          "right": 1149.5,
+          "top": 521.453125,
+          "bottom": 598.453125,
+          "width": 646,
+          "height": 77
+        }
+      },
+      "confirmButton": {
+        "label": "确认作废",
+        "disabled": false,
+        "ariaBusy": null,
+        "rect": {
+          "left": 513.5,
+          "right": 591.5,
+          "top": 555.453125,
+          "bottom": 589.453125,
+          "width": 78,
+          "height": 34
+        }
+      },
+      "cancelButton": {
+        "label": "取消",
+        "disabled": false,
+        "ariaBusy": null,
+        "rect": {
+          "left": 598.5,
+          "right": 651.5,
+          "top": 555.453125,
+          "bottom": 589.453125,
+          "width": 53,
+          "height": 34
+        }
+      },
+      "calls": [
+        {
+          "type": "recheck",
+          "id": "WI-R1-1"
+        }
+      ]
+    },
+    "cancelled": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "view": "detail",
+      "pageOverflow": 0,
+      "detailOverflow": 0,
+      "feedback": "已提交复核。",
+      "reviewForm": false,
+      "opened": [],
+      "acceptanceRecord": "accepted",
+      "receipt": {
+        "id": "RCPT-CDP-1",
+        "state": "changed",
+        "busy": "false",
+        "chip": "发现变更或缺失",
+        "text": "验收回执\n\n发现变更或缺失\n\n绑定 1 个本地文件 · 另有 1 项仅登记、1 项未纳入 · 共 3 项证据\n\n快照采集于 2026/12/16 00:00 · 回执 RCPT-CDP-1\n\n最近复核 2026/12/16 00:30 · 发现变更或缺失 · 一致 0/1 · 变更 1 · 缺失 0 · 未稳定读取 0 · 无法核对 0\n\n复核本地文件\n作废验收\n查看回执原文\n{\n  \"version\": 1,\n  \"id\": \"RCPT-CDP-1\",\n  \"snapshot\": {\n    \"version\": 1,\n    \"capturedAt\": \"2026-12-15T16:00:00.000Z\",\n    \"root\": \"/work/demo\",\n    \"resultDigest\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\n    \"checksDigest\": \"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\n    \"evidenceDigest\": \"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\n    \"coverage\": \"partial\",\n    \"items\": [\n      {\n        \"index\": 0,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"bound\",\n        \"absPath\": \"/work/demo/docs/guide.md\",\n        \"bytes\": 128,\n        \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n      },\n      {\n        \"index\": 1,\n        \"source\": \"check\",\n        \"kind\": \"command\",\n        \"ref\": \"npm test\",\n        \"status\": \"unverifiable\",\n        \"reason\": \"checks_not_rerun\"\n      },\n      {\n        \"index\": 2,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"https://example.test/report\",\n        \"status\": \"skipped\",\n        \"reason\": \"not_local_file\"\n      }\n    ],\n    \"counts\": {\n      \"artifacts\": 2,\n      \"checks\": 1,\n      \"references\": 0,\n      \"bound\": 1,\n      \"unverifiable\": 1,\n      \"skipped\": 1\n    }\n  },\n  \"lastCheck\": {\n    \"commandId\": \"cmd-cdp-recheck-1\",\n    \"at\": \"2026-12-15T16:30:00.000Z\",\n    \"byType\": \"user\",\n    \"by\": \"local-user\",\n    \"outcome\": \"changed\",\n    \"counts\": {\n      \"tracked\": 1,\n      \"same\": 0,\n      \"changed\": 1,\n      \"missing\": 0,\n      \"unstable\": 0,\n      \"unavailable\": 0\n    },\n    \"files\": [\n      {\n        \"index\": 0,\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"changed\",\n        \"expectedSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n        \"sha256\": \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\n        \"bytes\": 129\n      }\n    ]\n  }\n}",
+        "rect": {
+          "left": 491.5,
+          "right": 1161.5,
+          "top": 333.609375,
+          "bottom": 779.125,
+          "width": 670,
+          "height": 445.515625
+        },
+        "summary": "绑定 1 个本地文件 · 另有 1 项仅登记、1 项未纳入 · 共 3 项证据",
+        "lastCheck": {
+          "outcome": "changed",
+          "text": "最近复核 2026/12/16 00:30 · 发现变更或缺失 · 一致 0/1 · 变更 1 · 缺失 0 · 未稳定读取 0 · 无法核对 0"
+        },
+        "noCheck": false,
+        "detailsOpen": true,
+        "rawText": "{\n  \"version\": 1,\n  \"id\": \"RCPT-CDP-1\",\n  \"snapshot\": {\n    \"version\": 1,\n    \"capturedAt\": \"2026-12-15T16:00:00.000Z\",\n    \"root\": \"/work/demo\",\n    \"resultDigest\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\n    \"checksDigest\": \"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\n    \"evidenceDigest\": \"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\n    \"coverage\": \"partial\",\n    \"items\": [\n      {\n        \"index\": 0,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"bound\",\n        \"absPath\": \"/work/demo/docs/guide.md\",\n        \"bytes\": 128,\n        \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n      },\n      {\n        \"index\": 1,\n        \"source\": \"check\",\n        \"kind\": \"command\",\n        \"ref\": \"npm test\",\n        \"status\": \"unverifiable\",\n        \"reason\": \"checks_not_rerun\"\n      },\n      {\n        \"index\": 2,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"https://example.test/report\",\n        \"status\": \"skipped\",\n        \"reason\": \"not_local_file\"\n      }\n    ],\n    \"counts\": {\n      \"artifacts\": 2,\n      \"checks\": 1,\n      \"references\": 0,\n      \"bound\": 1,\n      \"unverifiable\": 1,\n      \"skipped\": 1\n    }\n  },\n  \"lastCheck\": {\n    \"commandId\": \"cmd-cdp-recheck-1\",\n    \"at\": \"2026-12-15T16:30:00.000Z\",\n    \"byType\": \"user\",\n    \"by\": \"local-user\",\n    \"outcome\": \"changed\",\n    \"counts\": {\n      \"tracked\": 1,\n      \"same\": 0,\n      \"changed\": 1,\n      \"missing\": 0,\n      \"unstable\": 0,\n      \"unavailable\": 0\n    },\n    \"files\": [\n      {\n        \"index\": 0,\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"changed\",\n        \"expectedSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n        \"sha256\": \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\n        \"bytes\": 129\n      }\n    ]\n  }\n}",
+        "rawRect": {
+          "left": 503.5,
+          "right": 1149.5,
+          "top": 548.125,
+          "bottom": 768.125,
+          "width": 646,
+          "height": 220
+        },
+        "rawOverflow": 0
+      },
+      "panelRect": {
+        "left": 466.5,
+        "right": 1186.5,
+        "top": 186,
+        "bottom": 796,
+        "width": 720,
+        "height": 610
+      },
+      "recheck": {
+        "label": "复核本地文件",
+        "disabled": false,
+        "ariaBusy": null,
+        "rect": {
+          "left": 503.5,
+          "right": 606.5,
+          "top": 443.453125,
+          "bottom": 477.453125,
+          "width": 103,
+          "height": 34
+        }
+      },
+      "voidButton": {
+        "label": "作废验收",
+        "disabled": false,
+        "ariaBusy": null,
+        "rect": {
+          "left": 503.5,
+          "right": 581.5,
+          "top": 483.453125,
+          "bottom": 517.453125,
+          "width": 78,
+          "height": 34
+        }
+      },
+      "confirmBox": null,
+      "confirmButton": null,
+      "cancelButton": null,
+      "calls": [
+        {
+          "type": "recheck",
+          "id": "WI-R1-1"
+        }
+      ]
+    },
+    "pendingVoid": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "view": "detail",
+      "pageOverflow": 0,
+      "detailOverflow": 0,
+      "feedback": null,
+      "reviewForm": false,
+      "opened": [],
+      "acceptanceRecord": "accepted",
+      "receipt": {
+        "id": "RCPT-CDP-1",
+        "state": "changed",
+        "busy": "void",
+        "chip": "发现变更或缺失",
+        "text": "验收回执\n\n发现变更或缺失\n\n绑定 1 个本地文件 · 另有 1 项仅登记、1 项未纳入 · 共 3 项证据\n\n快照采集于 2026/12/16 00:00 · 回执 RCPT-CDP-1\n\n最近复核 2026/12/16 00:30 · 发现变更或缺失 · 一致 0/1 · 变更 1 · 缺失 0 · 未稳定读取 0 · 无法核对 0\n\n复核本地文件\n作废中…\n查看回执原文\n{\n  \"version\": 1,\n  \"id\": \"RCPT-CDP-1\",\n  \"snapshot\": {\n    \"version\": 1,\n    \"capturedAt\": \"2026-12-15T16:00:00.000Z\",\n    \"root\": \"/work/demo\",\n    \"resultDigest\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\n    \"checksDigest\": \"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\n    \"evidenceDigest\": \"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\n    \"coverage\": \"partial\",\n    \"items\": [\n      {\n        \"index\": 0,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"bound\",\n        \"absPath\": \"/work/demo/docs/guide.md\",\n        \"bytes\": 128,\n        \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n      },\n      {\n        \"index\": 1,\n        \"source\": \"check\",\n        \"kind\": \"command\",\n        \"ref\": \"npm test\",\n        \"status\": \"unverifiable\",\n        \"reason\": \"checks_not_rerun\"\n      },\n      {\n        \"index\": 2,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"https://example.test/report\",\n        \"status\": \"skipped\",\n        \"reason\": \"not_local_file\"\n      }\n    ],\n    \"counts\": {\n      \"artifacts\": 2,\n      \"checks\": 1,\n      \"references\": 0,\n      \"bound\": 1,\n      \"unverifiable\": 1,\n      \"skipped\": 1\n    }\n  },\n  \"lastCheck\": {\n    \"commandId\": \"cmd-cdp-recheck-1\",\n    \"at\": \"2026-12-15T16:30:00.000Z\",\n    \"byType\": \"user\",\n    \"by\": \"local-user\",\n    \"outcome\": \"changed\",\n    \"counts\": {\n      \"tracked\": 1,\n      \"same\": 0,\n      \"changed\": 1,\n      \"missing\": 0,\n      \"unstable\": 0,\n      \"unavailable\": 0\n    },\n    \"files\": [\n      {\n        \"index\": 0,\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"changed\",\n        \"expectedSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n        \"sha256\": \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\n        \"bytes\": 129\n      }\n    ]\n  }\n}",
+        "rect": {
+          "left": 491.5,
+          "right": 1161.5,
+          "top": 290.203125,
+          "bottom": 735.71875,
+          "width": 670,
+          "height": 445.515625
+        },
+        "summary": "绑定 1 个本地文件 · 另有 1 项仅登记、1 项未纳入 · 共 3 项证据",
+        "lastCheck": {
+          "outcome": "changed",
+          "text": "最近复核 2026/12/16 00:30 · 发现变更或缺失 · 一致 0/1 · 变更 1 · 缺失 0 · 未稳定读取 0 · 无法核对 0"
+        },
+        "noCheck": false,
+        "detailsOpen": true,
+        "rawText": "{\n  \"version\": 1,\n  \"id\": \"RCPT-CDP-1\",\n  \"snapshot\": {\n    \"version\": 1,\n    \"capturedAt\": \"2026-12-15T16:00:00.000Z\",\n    \"root\": \"/work/demo\",\n    \"resultDigest\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\n    \"checksDigest\": \"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\n    \"evidenceDigest\": \"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\n    \"coverage\": \"partial\",\n    \"items\": [\n      {\n        \"index\": 0,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"bound\",\n        \"absPath\": \"/work/demo/docs/guide.md\",\n        \"bytes\": 128,\n        \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n      },\n      {\n        \"index\": 1,\n        \"source\": \"check\",\n        \"kind\": \"command\",\n        \"ref\": \"npm test\",\n        \"status\": \"unverifiable\",\n        \"reason\": \"checks_not_rerun\"\n      },\n      {\n        \"index\": 2,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"https://example.test/report\",\n        \"status\": \"skipped\",\n        \"reason\": \"not_local_file\"\n      }\n    ],\n    \"counts\": {\n      \"artifacts\": 2,\n      \"checks\": 1,\n      \"references\": 0,\n      \"bound\": 1,\n      \"unverifiable\": 1,\n      \"skipped\": 1\n    }\n  },\n  \"lastCheck\": {\n    \"commandId\": \"cmd-cdp-recheck-1\",\n    \"at\": \"2026-12-15T16:30:00.000Z\",\n    \"byType\": \"user\",\n    \"by\": \"local-user\",\n    \"outcome\": \"changed\",\n    \"counts\": {\n      \"tracked\": 1,\n      \"same\": 0,\n      \"changed\": 1,\n      \"missing\": 0,\n      \"unstable\": 0,\n      \"unavailable\": 0\n    },\n    \"files\": [\n      {\n        \"index\": 0,\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"changed\",\n        \"expectedSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n        \"sha256\": \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\n        \"bytes\": 129\n      }\n    ]\n  }\n}",
+        "rawRect": {
+          "left": 503.5,
+          "right": 1149.5,
+          "top": 504.71875,
+          "bottom": 724.71875,
+          "width": 646,
+          "height": 220
+        },
+        "rawOverflow": 0
+      },
+      "panelRect": {
+        "left": 466.5,
+        "right": 1186.5,
+        "top": 185.984375,
+        "bottom": 795.984375,
+        "width": 720,
+        "height": 610
+      },
+      "recheck": {
+        "label": "复核本地文件",
+        "disabled": true,
+        "ariaBusy": null,
+        "rect": {
+          "left": 503.5,
+          "right": 606.5,
+          "top": 400.046875,
+          "bottom": 434.046875,
+          "width": 103,
+          "height": 34
+        }
+      },
+      "voidButton": {
+        "label": "作废中…",
+        "disabled": true,
+        "ariaBusy": "true",
+        "rect": {
+          "left": 503.5,
+          "right": 579.96875,
+          "top": 440.046875,
+          "bottom": 474.046875,
+          "width": 76.46875,
+          "height": 34
+        }
+      },
+      "confirmBox": null,
+      "confirmButton": null,
+      "cancelButton": null,
+      "calls": [
+        {
+          "type": "recheck",
+          "id": "WI-R1-1"
+        },
+        {
+          "type": "void",
+          "id": "WI-R1-1"
+        }
+      ]
+    },
+    "acknowledgedVoid": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "view": "detail",
+      "pageOverflow": 0,
+      "detailOverflow": 0,
+      "feedback": null,
+      "reviewForm": false,
+      "opened": [],
+      "acceptanceRecord": "accepted",
+      "receipt": {
+        "id": "RCPT-CDP-1",
+        "state": "changed",
+        "busy": "void",
+        "chip": "发现变更或缺失",
+        "text": "验收回执\n\n发现变更或缺失\n\n绑定 1 个本地文件 · 另有 1 项仅登记、1 项未纳入 · 共 3 项证据\n\n快照采集于 2026/12/16 00:00 · 回执 RCPT-CDP-1\n\n最近复核 2026/12/16 00:30 · 发现变更或缺失 · 一致 0/1 · 变更 1 · 缺失 0 · 未稳定读取 0 · 无法核对 0\n\n复核本地文件\n作废中…\n查看回执原文\n{\n  \"version\": 1,\n  \"id\": \"RCPT-CDP-1\",\n  \"snapshot\": {\n    \"version\": 1,\n    \"capturedAt\": \"2026-12-15T16:00:00.000Z\",\n    \"root\": \"/work/demo\",\n    \"resultDigest\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\n    \"checksDigest\": \"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\n    \"evidenceDigest\": \"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\n    \"coverage\": \"partial\",\n    \"items\": [\n      {\n        \"index\": 0,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"bound\",\n        \"absPath\": \"/work/demo/docs/guide.md\",\n        \"bytes\": 128,\n        \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n      },\n      {\n        \"index\": 1,\n        \"source\": \"check\",\n        \"kind\": \"command\",\n        \"ref\": \"npm test\",\n        \"status\": \"unverifiable\",\n        \"reason\": \"checks_not_rerun\"\n      },\n      {\n        \"index\": 2,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"https://example.test/report\",\n        \"status\": \"skipped\",\n        \"reason\": \"not_local_file\"\n      }\n    ],\n    \"counts\": {\n      \"artifacts\": 2,\n      \"checks\": 1,\n      \"references\": 0,\n      \"bound\": 1,\n      \"unverifiable\": 1,\n      \"skipped\": 1\n    }\n  },\n  \"lastCheck\": {\n    \"commandId\": \"cmd-cdp-recheck-1\",\n    \"at\": \"2026-12-15T16:30:00.000Z\",\n    \"byType\": \"user\",\n    \"by\": \"local-user\",\n    \"outcome\": \"changed\",\n    \"counts\": {\n      \"tracked\": 1,\n      \"same\": 0,\n      \"changed\": 1,\n      \"missing\": 0,\n      \"unstable\": 0,\n      \"unavailable\": 0\n    },\n    \"files\": [\n      {\n        \"index\": 0,\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"changed\",\n        \"expectedSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n        \"sha256\": \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\n        \"bytes\": 129\n      }\n    ]\n  }\n}",
+        "rect": {
+          "left": 491.5,
+          "right": 1161.5,
+          "top": 290.203125,
+          "bottom": 735.71875,
+          "width": 670,
+          "height": 445.515625
+        },
+        "summary": "绑定 1 个本地文件 · 另有 1 项仅登记、1 项未纳入 · 共 3 项证据",
+        "lastCheck": {
+          "outcome": "changed",
+          "text": "最近复核 2026/12/16 00:30 · 发现变更或缺失 · 一致 0/1 · 变更 1 · 缺失 0 · 未稳定读取 0 · 无法核对 0"
+        },
+        "noCheck": false,
+        "detailsOpen": true,
+        "rawText": "{\n  \"version\": 1,\n  \"id\": \"RCPT-CDP-1\",\n  \"snapshot\": {\n    \"version\": 1,\n    \"capturedAt\": \"2026-12-15T16:00:00.000Z\",\n    \"root\": \"/work/demo\",\n    \"resultDigest\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\n    \"checksDigest\": \"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\n    \"evidenceDigest\": \"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\n    \"coverage\": \"partial\",\n    \"items\": [\n      {\n        \"index\": 0,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"bound\",\n        \"absPath\": \"/work/demo/docs/guide.md\",\n        \"bytes\": 128,\n        \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n      },\n      {\n        \"index\": 1,\n        \"source\": \"check\",\n        \"kind\": \"command\",\n        \"ref\": \"npm test\",\n        \"status\": \"unverifiable\",\n        \"reason\": \"checks_not_rerun\"\n      },\n      {\n        \"index\": 2,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"https://example.test/report\",\n        \"status\": \"skipped\",\n        \"reason\": \"not_local_file\"\n      }\n    ],\n    \"counts\": {\n      \"artifacts\": 2,\n      \"checks\": 1,\n      \"references\": 0,\n      \"bound\": 1,\n      \"unverifiable\": 1,\n      \"skipped\": 1\n    }\n  },\n  \"lastCheck\": {\n    \"commandId\": \"cmd-cdp-recheck-1\",\n    \"at\": \"2026-12-15T16:30:00.000Z\",\n    \"byType\": \"user\",\n    \"by\": \"local-user\",\n    \"outcome\": \"changed\",\n    \"counts\": {\n      \"tracked\": 1,\n      \"same\": 0,\n      \"changed\": 1,\n      \"missing\": 0,\n      \"unstable\": 0,\n      \"unavailable\": 0\n    },\n    \"files\": [\n      {\n        \"index\": 0,\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"changed\",\n        \"expectedSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n        \"sha256\": \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\n        \"bytes\": 129\n      }\n    ]\n  }\n}",
+        "rawRect": {
+          "left": 503.5,
+          "right": 1149.5,
+          "top": 504.71875,
+          "bottom": 724.71875,
+          "width": 646,
+          "height": 220
+        },
+        "rawOverflow": 0
+      },
+      "panelRect": {
+        "left": 466.5,
+        "right": 1186.5,
+        "top": 185.984375,
+        "bottom": 795.984375,
+        "width": 720,
+        "height": 610
+      },
+      "recheck": {
+        "label": "复核本地文件",
+        "disabled": true,
+        "ariaBusy": null,
+        "rect": {
+          "left": 503.5,
+          "right": 606.5,
+          "top": 400.046875,
+          "bottom": 434.046875,
+          "width": 103,
+          "height": 34
+        }
+      },
+      "voidButton": {
+        "label": "作废中…",
+        "disabled": true,
+        "ariaBusy": "true",
+        "rect": {
+          "left": 503.5,
+          "right": 579.96875,
+          "top": 440.046875,
+          "bottom": 474.046875,
+          "width": 76.46875,
+          "height": 34
+        }
+      },
+      "confirmBox": null,
+      "confirmButton": null,
+      "cancelButton": null,
+      "calls": [
+        {
+          "type": "recheck",
+          "id": "WI-R1-1"
+        },
+        {
+          "type": "void",
+          "id": "WI-R1-1"
+        }
+      ]
+    },
+    "voided": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "view": "detail",
+      "pageOverflow": 0,
+      "detailOverflow": 0,
+      "feedback": "已作废验收。",
+      "reviewForm": true,
+      "opened": [],
+      "acceptanceRecord": "voided",
+      "receipt": {
+        "id": "RCPT-CDP-1",
+        "state": "voided",
+        "busy": "false",
+        "chip": "验收已作废",
+        "text": "验收回执\n\n验收已作废\n\n绑定 1 个本地文件 · 另有 1 项仅登记、1 项未纳入 · 共 3 项证据\n\n快照采集于 2026/12/16 00:00 · 回执 RCPT-CDP-1\n\n最近复核 2026/12/16 00:30 · 发现变更或缺失 · 一致 0/1 · 变更 1 · 缺失 0 · 未稳定读取 0 · 无法核对 0\n\n验收已作废 · 用户 local-user · 2026/12/16 00:40\n\n作废原因：需要重新取证\n\n已作废，当前状态回到未验证；可以重新验收这个修订。\n\n查看回执原文",
+        "rect": {
+          "left": 491.5,
+          "right": 1161.5,
+          "top": 333.59375,
+          "bottom": 537.359375,
+          "width": 670,
+          "height": 203.765625
+        },
+        "summary": "绑定 1 个本地文件 · 另有 1 项仅登记、1 项未纳入 · 共 3 项证据",
+        "lastCheck": {
+          "outcome": "changed",
+          "text": "最近复核 2026/12/16 00:30 · 发现变更或缺失 · 一致 0/1 · 变更 1 · 缺失 0 · 未稳定读取 0 · 无法核对 0"
+        },
+        "noCheck": false,
+        "detailsOpen": false,
+        "rawText": "{\n  \"version\": 1,\n  \"id\": \"RCPT-CDP-1\",\n  \"snapshot\": {\n    \"version\": 1,\n    \"capturedAt\": \"2026-12-15T16:00:00.000Z\",\n    \"root\": \"/work/demo\",\n    \"resultDigest\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\n    \"checksDigest\": \"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\n    \"evidenceDigest\": \"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\n    \"coverage\": \"partial\",\n    \"items\": [\n      {\n        \"index\": 0,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"bound\",\n        \"absPath\": \"/work/demo/docs/guide.md\",\n        \"bytes\": 128,\n        \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n      },\n      {\n        \"index\": 1,\n        \"source\": \"check\",\n        \"kind\": \"command\",\n        \"ref\": \"npm test\",\n        \"status\": \"unverifiable\",\n        \"reason\": \"checks_not_rerun\"\n      },\n      {\n        \"index\": 2,\n        \"source\": \"artifact\",\n        \"kind\": \"file\",\n        \"ref\": \"https://example.test/report\",\n        \"status\": \"skipped\",\n        \"reason\": \"not_local_file\"\n      }\n    ],\n    \"counts\": {\n      \"artifacts\": 2,\n      \"checks\": 1,\n      \"references\": 0,\n      \"bound\": 1,\n      \"unverifiable\": 1,\n      \"skipped\": 1\n    }\n  },\n  \"lastCheck\": {\n    \"commandId\": \"cmd-cdp-recheck-1\",\n    \"at\": \"2026-12-15T16:30:00.000Z\",\n    \"byType\": \"user\",\n    \"by\": \"local-user\",\n    \"outcome\": \"changed\",\n    \"counts\": {\n      \"tracked\": 1,\n      \"same\": 0,\n      \"changed\": 1,\n      \"missing\": 0,\n      \"unstable\": 0,\n      \"unavailable\": 0\n    },\n    \"files\": [\n      {\n        \"index\": 0,\n        \"ref\": \"docs/guide.md\",\n        \"status\": \"changed\",\n        \"expectedSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n        \"sha256\": \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\n        \"bytes\": 129\n      }\n    ]\n  }\n}",
+        "rawRect": {
+          "left": 503.5,
+          "right": 1149.5,
+          "top": 533.359375,
+          "bottom": 753.359375,
+          "width": 646,
+          "height": 220
+        },
+        "rawOverflow": 0
+      },
+      "panelRect": {
+        "left": 466.5,
+        "right": 1186.5,
+        "top": 185.984375,
+        "bottom": 795.984375,
+        "width": 720,
+        "height": 610
+      },
+      "recheck": null,
+      "voidButton": null,
+      "confirmBox": null,
+      "confirmButton": null,
+      "cancelButton": null,
+      "calls": [
+        {
+          "type": "recheck",
+          "id": "WI-R1-1"
+        },
+        {
+          "type": "void",
+          "id": "WI-R1-1"
+        }
+      ]
+    },
+    "legacy": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "view": "detail",
+      "pageOverflow": 0,
+      "detailOverflow": 0,
+      "feedback": null,
+      "reviewForm": false,
+      "opened": [],
+      "acceptanceRecord": "accepted",
+      "receipt": {
+        "id": "",
+        "state": "legacy",
+        "busy": "false",
+        "chip": "无法核对",
+        "text": "验收回执\n\n无法核对\n\n旧验收没有回执快照，无法复核；仍可作废后重新验收。\n\n作废验收",
+        "rect": {
+          "left": 491.5,
+          "right": 1161.5,
+          "top": 432.21875,
+          "bottom": 539.0625,
+          "width": 670,
+          "height": 106.84375
+        },
+        "summary": null,
+        "lastCheck": null,
+        "noCheck": false,
+        "detailsOpen": null,
+        "rawText": null,
+        "rawRect": null,
+        "rawOverflow": null
+      },
+      "panelRect": {
+        "left": 466.5,
+        "right": 1186.5,
+        "top": 186,
+        "bottom": 796,
+        "width": 720,
+        "height": 610
+      },
+      "recheck": null,
+      "voidButton": {
+        "label": "作废验收",
+        "disabled": false,
+        "ariaBusy": null,
+        "rect": {
+          "left": 503.5,
+          "right": 581.5,
+          "top": 494.0625,
+          "bottom": 528.0625,
+          "width": 78,
+          "height": 34
+        }
+      },
+      "confirmBox": null,
+      "confirmButton": null,
+      "cancelButton": null,
+      "calls": [
+        {
+          "type": "recheck",
+          "id": "WI-R1-1"
+        },
+        {
+          "type": "void",
+          "id": "WI-R1-1"
+        }
+      ]
+    }
+  }
+}

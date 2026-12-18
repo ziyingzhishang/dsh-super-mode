@@ -743,6 +743,14 @@ function bootScript(lang, variant, fixture) {
         harness.clicks.push({ type: "rework", payload: payload || null });
         return new Promise(function (resolve) { harness.resolveRework = resolve; });
       };
+      harness.submitRecheck = function (payload) {
+        harness.clicks.push({ type: "recheck", payload: payload || null });
+        return new Promise(function (resolve) { harness.resolveRecheck = resolve; });
+      };
+      harness.submitVoid = function (payload) {
+        harness.clicks.push({ type: "void", payload: payload || null });
+        return new Promise(function (resolve) { harness.resolveVoid = resolve; });
+      };
       harness.openArtifact = function (item, artifact) { harness.clicks.push({ type: "artifact", item: item && item.id, artifact }); harness.lastArtifact = artifact; return Promise.resolve({ ok: true }); };
       const root = ReactDOM.createRoot(document.getElementById("sam-root"));
       if (variant === "host-settling") document.querySelector(".host-app").setAttribute("data-phase", "settling");
@@ -751,6 +759,8 @@ function bootScript(lang, variant, fixture) {
         useProjection: function () { return state; },
         submitAcceptance: harness.submitAcceptance,
         submitRework: harness.submitRework,
+        submitRecheck: harness.submitRecheck,
+        submitVoid: harness.submitVoid,
         openArtifact: harness.openArtifact
       };
       const renderDock = function () {

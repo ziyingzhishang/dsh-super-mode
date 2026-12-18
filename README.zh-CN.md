@@ -7,7 +7,7 @@
 ## 先读三句话
 
 - **是建议，不是门禁。** `rules_check` 只给准入建议，从不拦截宿主写入。`requested`、`authorization` 与 `verified` 都是 agent 自报；只有宿主才能在工具调用前真正拒绝权限。
-- **是回执，不是验收。** `workitem done` 提交结构化主张与证据，直到有人记录裁决前都停在 `unverified`。面板通过宿主 `/sam-review` 命令发送 **接受**／**退回修改**，验收意见选填，并绑定当前 revision。它记录的是本地用户的裁决，不是密码学签名，也不证明证据内容为真。**退回修改只记录该裁决，不会自动发起返工。** 带非空意见的退回项另外提供独立 **发起返工** 按钮，经 `/sam-rework <id>` 创建一张关联的 `kind:"rework"` 工单，并把已记录的验收意见发给当前会话的 AI；它不篡改原退回单，也不把返工当成验收。
+- **是回执，不是验收。** `workitem done` 提交结构化主张与证据，直到有人记录裁决前都停在 `unverified`。面板通过宿主 `/sam-review` 命令发送 **接受**／**退回修改**，验收意见选填，并绑定当前 revision。它记录的是本地用户的裁决，不是密码学签名，也不证明证据内容为真。**退回修改只记录该裁决，不会自动发起返工。** 带非空意见的退回项另外提供独立 **发起返工** 按钮，经 `/sam-rework <id>` 创建一张关联的 `kind:"rework"` 工单，并把已记录的验收意见发给当前会话的 AI；它不篡改原退回单，也不把返工当成验收。验收时宿主还会捕获一份有界回执快照（本地文件哈希及不可核对原因），面板详情可查看快照与显式复核结果，也可作废当前验收；复核不改裁决，作废保留审计记录并回到待验收，`done` 状态机不变。
 - **单用户本地工具。** 不是多租户授权，不是合规审计，也不防篡改。会话面板只通过这个宿主命令写入人工裁决；本包不注册 HTTP 路由。
 
 ## 一眼看懂
@@ -20,7 +20,7 @@
 | `workitem` | 公开 action：`open`、`assign`、`progress`、`done`、`fail`、`list`。存储状态机是 `open → assigned → working → blocked → done \| failed`，但公开工具不能把工单设为 `blocked`，只有存量记录或旧兼容记录会携带它。`assign` / `progress` / `done` / `fail` 必须带 `expectedRevision`；`open` 要结构化 `authorization` 并返回首个 revision；`done` 要结构化证据，`fail` 要 `reason`。 |
 | `attention` | 待人关注项：登记、带必填回执销账、列表。会去重、会老化，但不会自动归档。 |
 | `mode_status` | 一屏健康度摘要：工单计数与焦点、质量缺口、关注项计数与老化、规则库状态、事件链与状态摘要对账、schema 版本、状态目录、paused 与路径警告。 |
-| SAM 工作项面板 | 位于 `conversation.input.dock` 的折叠面板，读取 `samWorkitems` 会话投影；分开显示宿主观测证据、模型自报与独立验收。符合条件的 `done` 工单提供验收意见（选填）与 **接受**／**退回修改**，经宿主命令服务提交 `/sam-review`。带有验收意见的退回项还会显示独立的 **发起返工** 按钮，经 `/sam-rework` 创建关联返工单，并在原单与返工单的详情里互相链接。 |
+| SAM 工作项面板 | 位于 `conversation.input.dock` 的折叠面板，读取 `samWorkitems` 会话投影；分开显示宿主观测证据、模型自报与独立验收。符合条件的 `done` 工单提供验收意见（选填）与 **接受**／**退回修改**，经宿主命令服务提交 `/sam-review`。带有验收意见的退回项还会显示独立的 **发起返工** 按钮，经 `/sam-rework` 创建关联返工单，并在原单与返工单的详情里互相链接。已验收工单的详情显示 R1 回执快照、最近显式复核与 **复核**／**作废** 入口（后者二次确认）；旧验收没有快照，只能作废后重新验收。 |
 
 ## 架构
 
@@ -80,7 +80,7 @@ Phase 1 只做影子观察：在 root 会话 `workitem open` 显式绑定 `autoA
 
 面板圆角直接读取实时宿主 `--dsw-radius-*` 令牌并映射为五个语义别名：外层 dock 用 `--dsw-radius-lg`（不读取 `--dsw-radius-panel`），块与操作用 `--dsw-radius-md`，控件用 `--dsw-radius-sm`，标签用 `--dsw-radius-xs`；宿主没有圆角令牌时回退到 16/12/8/4px。展开态与折叠态共用同一组 `lg` 四角。胶囊与圆点保留 `corner-shape: round`，其余表面继承宿主的 `superellipse(1.5)`；2px 页签指示条与相邻行接缝保持原有几何。
 
-合成数据 CDP 审计现已覆盖七套。布局审计在八个视口（1440×900、1024×768、760×900、699×900、700×900、701×900、375×812、320×720）各做 25 项检查，覆盖真实样式挂载、无横向溢出、主控件尺寸与字号、列表与详情几何、详情高度预算、详情滚到底时固定决定条仍在原位、证据与记录页签切换、选填意见、Esc 返回、折叠/展开两种箭头方向，以及产物行内「已打开」徽章且不出现面板顶部 tip。交互审计另做 64 项检查，覆盖与 composer 对齐、审批接管与冷启动 settling、拖拽/键盘/重置调高与高度持久化、详情解除列表高度上限并在返回后恢复、六档宽度的折叠底边几何、两套主题调色板与对比度、首条工单出现时的过渡、返工区的空意见禁用／只发送工单 id／成功回执与投影后的双向关联，以及 console 清洁度。无障碍审计 43 项，覆盖键盘/ARIA 与 forced-colors/prefers-contrast；滚动条审计 65 项；面板状态转换表 15 步、82 项断言；验收离场审计用真实计时做 16 项检查：原地已验收样式、指针与键盘暂停、续跑剩余时间、焦点恢复和 polite 读屏区域；圆角令牌审计 25 项，覆盖三档实时宿主 token（标准 / 硬朗 / 柔和）下列表、详情、证据与折叠态、无宿主 token 回退以及同页同节点的稳定性。见 [ui-testing.md](docs/ui-testing.md)、[ui-layout-report.json](docs/ui-layout-report.json)、[ui-workitem-dock-report.json](docs/ui-workitem-dock-report.json)、[ui-a11y-report.json](docs/ui-a11y-report.json) 与 [ui-acceptance-departure-report.json](docs/ui-acceptance-departure-report.json)。
+合成数据 CDP 审计现已覆盖八套。布局审计在八个视口（1440×900、1024×768、760×900、699×900、700×900、701×900、375×812、320×720）各做 25 项检查，覆盖真实样式挂载、无横向溢出、主控件尺寸与字号、列表与详情几何、详情高度预算、详情滚到底时固定决定条仍在原位、证据与记录页签切换、选填意见、Esc 返回、折叠/展开两种箭头方向，以及产物行内「已打开」徽章且不出现面板顶部 tip。交互审计另做 64 项检查，覆盖与 composer 对齐、审批接管与冷启动 settling、拖拽/键盘/重置调高与高度持久化、详情解除列表高度上限并在返回后恢复、六档宽度的折叠底边几何、两套主题调色板与对比度、首条工单出现时的过渡、返工区的空意见禁用／只发送工单 id／成功回执与投影后的双向关联，以及 console 清洁度。无障碍审计 43 项，覆盖键盘/ARIA 与 forced-colors/prefers-contrast；滚动条审计 65 项；面板状态转换表 15 步、82 项断言；验收离场审计用真实计时做 16 项检查：原地已验收样式、指针与键盘暂停、续跑剩余时间、焦点恢复和 polite 读屏区域；验收回执审计 14 项，覆盖有快照与旧格式回执、1440px 和 390px 下展开原始 JSON 不产生横向溢出、只发送 id 的复核、需取消或确认的作废，以及直到匹配宿主投影到达前保持可见且禁用的进行中状态；圆角令牌审计 25 项，覆盖三档实时宿主 token（标准 / 硬朗 / 柔和）下列表、详情、证据与折叠态、无宿主 token 回退以及同页同节点的稳定性。见 [ui-testing.md](docs/ui-testing.md)、[ui-layout-report.json](docs/ui-layout-report.json)、[ui-workitem-dock-report.json](docs/ui-workitem-dock-report.json)、[ui-a11y-report.json](docs/ui-a11y-report.json)、[ui-acceptance-departure-report.json](docs/ui-acceptance-departure-report.json) 与 [ui-receipt-report.json](docs/ui-receipt-report.json)。
 
 ![SAM 工作项列表，待处理、已验收与旧记录分栏显示](docs/effect-workitem-list.zh-CN.png)
 

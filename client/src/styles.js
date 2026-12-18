@@ -580,6 +580,80 @@
     overflow-wrap: anywhere;
   }
   .sam-panel .artifact[aria-busy="true"] { opacity: .55; cursor: progress; }
+
+  /* R1 receipt: summary first, raw JSON only on demand. Starts after the
+     verdict banner and does not steal the review footer. */
+  .sam-panel .decision-result.voided { color: var(--sam-muted); }
+  .sam-panel .samx-receipt {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 10px 0 0;
+    padding: 10px 11px;
+    border: 1px solid var(--sam-border-soft);
+    border-radius: var(--sam-r-block);
+    background: var(--sam-surface-soft);
+    color: var(--sam-body-2);
+  }
+  .sam-panel .samx-receipt-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .sam-panel .samx-receipt-head .samx-eyebrow { margin: 0; }
+  .sam-panel .samx-receipt-chip {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    padding: 1px 8px;
+    border: 1px solid var(--sam-border-soft);
+    border-radius: 999px; corner-shape: round;
+    background: var(--sam-bg);
+    color: var(--sam-body-2);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.6;
+    white-space: nowrap;
+  }
+  .sam-panel .samx-receipt-chip.is-clean,
+  .sam-panel .samx-receipt-chip.is-captured { border-color: var(--sam-ok-border); background: var(--sam-ok-bg); color: var(--sam-ok-ink); }
+  .sam-panel .samx-receipt-chip.is-changed,
+  .sam-panel .samx-receipt-chip.is-unavailable { border-color: var(--sam-err-border); background: var(--sam-err-bg); color: var(--sam-err-ink); }
+  .sam-panel .samx-receipt-chip.is-partial { border-color: var(--sam-border-strong); background: var(--sam-surface); color: var(--sam-label-strong); }
+  .sam-panel .samx-receipt-summary { margin: 0; color: var(--sam-body); font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; }
+  .sam-panel .samx-receipt-meta { margin: 0; color: var(--sam-hint); font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+  .sam-panel .samx-receipt-last { margin: 0; color: var(--sam-body-2); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+  .sam-panel .samx-receipt-note { margin: 0; color: var(--sam-muted); font-size: 11.5px; line-height: 1.5; overflow-wrap: anywhere; }
+  .sam-panel .samx-receipt > .samx-btn { align-self: flex-start; }
+  .sam-panel .samx-receipt-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .sam-panel .samx-receipt-confirm {
+    margin-top: 2px;
+    padding: 8px 9px;
+    border: 1px solid var(--sam-err-border);
+    border-radius: var(--sam-r-control);
+    background: var(--sam-err-bg);
+    color: var(--sam-err-ink);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .sam-panel .samx-receipt-confirm > p { margin: 0 0 7px; overflow-wrap: anywhere; }
+  .sam-panel .samx-receipt-voided { display: flex; flex-direction: column; gap: 3px; color: var(--sam-body-2); font-size: 12px; line-height: 1.5; }
+  .sam-panel .samx-receipt-voided p { margin: 0; overflow-wrap: anywhere; }
+  .sam-panel .samx-receipt-details { margin-top: 1px; color: var(--sam-muted-2); font-size: 11.5px; }
+  .sam-panel .samx-receipt-details > summary { width: fit-content; cursor: pointer; user-select: none; }
+  .sam-panel .samx-receipt-raw {
+    max-height: 220px;
+    margin: 7px 0 0;
+    padding: 8px;
+    overflow: auto;
+    border: 1px solid var(--sam-border-soft);
+    border-radius: var(--sam-r-control);
+    background: var(--sam-bg);
+    color: var(--sam-body-2);
+    font-family: "SFMono-Regular", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    font-size: 10.5px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .sam-panel .samx-btn-danger { border-color: var(--sam-err-border); color: var(--sam-err-ink); }
+  .sam-panel .samx-btn-danger:hover:not(:disabled) { background: var(--sam-err-bg); }
 `;
 
 module.exports = { STYLE_TEXT, INBOX_STYLE, BREAKPOINTS };

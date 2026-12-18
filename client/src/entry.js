@@ -17,6 +17,8 @@ var SamWorkitemDetails = components.SamWorkitemDetails;
 var createAcceptanceSubmitter = components.createAcceptanceSubmitter;
 var createEndSubmitter = components.createEndSubmitter;
 var createReworkSubmitter = components.createReworkSubmitter;
+var createRecheckSubmitter = components.createRecheckSubmitter;
+var createVoidSubmitter = components.createVoidSubmitter;
 var createArtifactOpener = components.createArtifactOpener;
 var timestampKey = components.timestampKey;
 var workitemBucket = components.workitemBucket;
@@ -111,6 +113,14 @@ const HOST_KEYS = Object.freeze({
               (sid, line, attachments) => ctx.remote.commands.execute(sid, line, attachments),
               sessionId,
             ),
+            submitRecheck: createRecheckSubmitter(
+              (sid, line, attachments) => ctx.remote.commands.execute(sid, line, attachments),
+              sessionId,
+            ),
+            submitVoid: createVoidSubmitter(
+              (sid, line, attachments) => ctx.remote.commands.execute(sid, line, attachments),
+              sessionId,
+            ),
             openArtifact: createArtifactOpener({
               getSidebarRight: () => sidebarRight,
               canOpenUrlInSidebar: () => Boolean(
@@ -142,6 +152,8 @@ module.exports = {
   createAcceptanceSubmitter,
   createEndSubmitter,
   createReworkSubmitter,
+  createRecheckSubmitter,
+  createVoidSubmitter,
   createArtifactOpener,
   artifactTarget,
   fileAddressFor,

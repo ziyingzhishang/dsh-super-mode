@@ -15,6 +15,7 @@ import {
 } from "../core/acceptance-command.js";
 import { END_COMMAND } from "../core/end-command.js";
 import { REWORK_COMMAND } from "../core/rework-command.js";
+import { RECHECK_COMMAND, VOID_COMMAND } from "../core/receipt-command.js";
 
 function fixture() {
   const dir = mkdtempSync(path.join(tmpdir(), "sam-accept-"));
@@ -318,10 +319,16 @@ function fixture() {
     applyCore(ctx, { stateDir: dir, locale: "en" });
     assert.ok(injected.some((names) => names.includes("commands")), "core optionally injects commands");
     assert.equal(registeredTools.length, 4);
-    assert.equal(commands.length, 3, "core registers all three human commands");
+    assert.equal(commands.length, 5, "core registers all five human commands");
     const reworkDefinition = commands.find((entry) => entry.name === REWORK_COMMAND);
     assert.ok(reworkDefinition, "the rework command is registered");
     assert.equal(reworkDefinition.definitionId, "superagent-mode.human-rework");
+    const recheckDefinition = commands.find((entry) => entry.name === RECHECK_COMMAND);
+    assert.ok(recheckDefinition, "the receipt recheck command is registered");
+    assert.equal(recheckDefinition.definitionId, "superagent-mode.human-receipt-recheck");
+    const voidDefinition = commands.find((entry) => entry.name === VOID_COMMAND);
+    assert.ok(voidDefinition, "the acceptance void command is registered");
+    assert.equal(voidDefinition.definitionId, "superagent-mode.human-receipt-void");
     const definition = commands.find((entry) => entry.name === ACCEPTANCE_COMMAND);
     assert.ok(definition, "the acceptance command is registered");
     const endDefinition = commands.find((entry) => entry.name === END_COMMAND);

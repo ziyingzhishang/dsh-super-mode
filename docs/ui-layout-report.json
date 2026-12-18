@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T08:42:03.811Z",
+  "generatedAt": "2026-12-18T08:22:14.376Z",
   "harness": "chrome-headless-shell over CDP (dynamic DOM measurement; no screenshot-coordinate assertions)",
   "source": "client.js (served unchanged; React 18.3.1 UMD vendored in tools/vendor/react)",
   "viewports": [

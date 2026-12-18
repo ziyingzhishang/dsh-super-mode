@@ -141,7 +141,7 @@ for (const locale of LOCALES) {
 }
 
 // ---------------------------------------------------------------------------
-// 4. The merged dictionary is the committed 201-key inventory, and zh/en stay
+// 4. The merged dictionary is the committed 264-key inventory, and zh/en stay
 //    identical after the merge. The parity check lives in a helper so the
 //    self-check below can prove it actually fires.
 // ---------------------------------------------------------------------------
@@ -166,10 +166,10 @@ assertKeyParity(zhTable, enTable);
 
 const zhKeys = Object.keys(zhTable).sort();
 const snapshot = JSON.parse(readFileSync(new URL("../docs/i18n-keys.snapshot.json", import.meta.url), "utf8"));
-assert.equal(snapshot.count, 201, "the merged dictionary has the committed 201 keys");
+assert.equal(snapshot.count, 264, "the merged dictionary has the committed 264 keys");
 assert.deepEqual(snapshot.keys, zhKeys,
   "the merged key inventory matches docs/i18n-keys.snapshot.json");
-assert.equal(zhKeys.length, 201, "the merged dictionary exposes exactly 201 keys");
+assert.equal(zhKeys.length, 264, "the merged dictionary exposes exactly 264 keys");
 
 // ---------------------------------------------------------------------------
 // 5. Self-check: the parity assertion must actually catch a dropped key.

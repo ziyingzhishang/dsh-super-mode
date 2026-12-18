@@ -42,6 +42,26 @@
       "required": [
         "id"
       ]
+    },
+    "sam-recheck": {
+      "name": "sam-recheck",
+      "grammar": "<workitem id>",
+      "fields": [
+        "id"
+      ],
+      "required": [
+        "id"
+      ]
+    },
+    "sam-void": {
+      "name": "sam-void",
+      "grammar": "<workitem id>",
+      "fields": [
+        "id"
+      ],
+      "required": [
+        "id"
+      ]
     }
   }
 }

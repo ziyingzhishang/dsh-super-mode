@@ -72,6 +72,7 @@ const DEFAULT_MANIFEST = {
       exports: [
         "SamWorkitemDock", "SamWorkitemDetails", "workitemBucket", "sortedWorkitems",
         "dockSummary", "timestampKey", "createAcceptanceSubmitter", "createEndSubmitter", "createReworkSubmitter",
+        "createRecheckSubmitter", "createVoidSubmitter",
         "createArtifactOpener", "artifactTarget", "fileAddressFor", "PROJECTION_KEY",
       ],
     },
@@ -84,6 +85,7 @@ const DEFAULT_MANIFEST = {
       "inject", "apply", "MESSAGES", "PROJECTION_KEY", "STYLE_TEXT", "INBOX_STYLE", "BREAKPOINTS",
       "resolveLocale", "timeText", "clockText", "timestampKey", "workitemBucket", "sortedWorkitems", "dockSummary",
       "SamWorkitemDock", "SamWorkitemDetails", "createAcceptanceSubmitter", "createEndSubmitter", "createReworkSubmitter",
+      "createRecheckSubmitter", "createVoidSubmitter",
       "createArtifactOpener", "artifactTarget", "fileAddressFor",
       "HostGeometryAdapter", "SamPanelGeometry", "derivePanelGeometry",
       "PANEL_HEIGHT_STORAGE_KEY", "PANEL_COLLAPSED_STORAGE_KEY",

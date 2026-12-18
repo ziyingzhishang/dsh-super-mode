@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T08:42:34.339Z",
+  "generatedAt": "2026-12-18T08:22:44.537Z",
   "harness": "chrome-headless-shell over CDP: Input.dispatchKeyEvent / Input.dispatchMouseEvent, Emulation.setEmulatedMedia; live DOM and computed-style measurements only (no screenshot-coordinate assertions)",
   "source": "client.js served unchanged by tools/ui-cdp.mjs; host variant at 1440x900",
   "repoRoot": "/Users/xudong/Documents/dsh-super-mode",

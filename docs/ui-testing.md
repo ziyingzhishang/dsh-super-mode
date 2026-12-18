@@ -15,11 +15,11 @@ on machines without Chrome.
 The scripts that need a browser are:
 
 ```bash
-npm run test:ui      # layout + interaction + a11y + scrollbar + state-table + acceptance-departure + radius-token audits
+npm run test:ui      # layout + interaction + a11y + scrollbar + state-table + acceptance-departure + receipt + radius-token audits
 npm run verify:ui    # alias of test:ui
 ```
 
-`test:ui` / `verify:ui` now run seven suites in order:
+`test:ui` / `verify:ui` now run eight suites in order:
 
 1. `tools/verify-ui-layout.mjs` — 8 viewports (including 699/700/701 px boundaries), 25 checks each.
 2. `tools/verify-workitem-dock.mjs` — inbox/decision-bar interactions, theme, collapse, persistence and motion.
@@ -32,7 +32,11 @@ npm run verify:ui    # alias of test:ui
 6. `tools/verify-acceptance-departure.mjs` — real-timer verified-acceptance departure: in-place
    accepted styling, pointer/keyboard pause and remaining-time resume, focus restoration and the
    polite live region, 16 checks.
-7. `tools/verify-radius-tokens.mjs` — live host `--dsw-radius-*` token scales (standard / sharp /
+7. `tools/verify-receipt-ui.mjs` — real pointer-driven receipt states: captured snapshot and
+   legacy acceptance variants, raw JSON disclosure at 1440px and 390px without overflow, id-only
+   recheck, two-step void with cancel, and disabled busy labels that remain until the matching
+   host projection arrives, 14 checks.
+8. `tools/verify-radius-tokens.mjs` — live host `--dsw-radius-*` token scales (standard / sharp /
    soft) measured in the expanded and collapsed dock and in the list, detail and evidence views:
    semantic alias mapping, full-round exceptions, 2px indicator and 0px adjacent-row seam,
    tokenless fallback, and same-page/same-node stability, 25 checks (six screenshots and

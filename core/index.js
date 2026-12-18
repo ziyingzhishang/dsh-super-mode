@@ -6,6 +6,7 @@ import { resolveLocale } from "./i18n.js";
 import { createAcceptanceCommand } from "./acceptance-command.js";
 import { createEndCommand } from "./end-command.js";
 import { createReworkCommand } from "./rework-command.js";
+import { createRecheckCommand, createVoidCommand } from "./receipt-command.js";
 import { appendSamWorkitemEvent, installSamWorkitemsProjection } from "./projection.js";
 import { AutoAcceptCoordinator } from "./auto-accept/coordinator.js";
 export { SCHEMA_VERSION, getPublicSnapshot, SNAPSHOT_API_VERSION } from "./contract.js";
@@ -61,10 +62,20 @@ export function apply(ctx, config) {
         locale,
         publishItem: (item) => appendSamWorkitemEvent(sessions, item),
       }));
+      const disposeRecheck = scope.commands.register(createRecheckCommand(store, {
+        locale,
+        publishItem: (item) => appendSamWorkitemEvent(sessions, item),
+      }));
+      const disposeVoid = scope.commands.register(createVoidCommand(store, {
+        locale,
+        publishItem: (item) => appendSamWorkitemEvent(sessions, item),
+      }));
       return () => {
         if (typeof disposeAcceptance === "function") disposeAcceptance();
         if (typeof disposeEnd === "function") disposeEnd();
         if (typeof disposeRework === "function") disposeRework();
+        if (typeof disposeRecheck === "function") disposeRecheck();
+        if (typeof disposeVoid === "function") disposeVoid();
       };
     }, "superagent-mode: human commands");
   });

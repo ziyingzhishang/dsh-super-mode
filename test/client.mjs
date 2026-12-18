@@ -15,12 +15,15 @@ import {
   ACCEPTANCE_COMMAND,
   END_COMMAND,
   REWORK_COMMAND,
+  RECHECK_COMMAND,
+  VOID_COMMAND,
   ACCEPTANCE_VERDICTS,
   COMMAND_CONTRACT,
   formatAcceptanceInput,
   formatEndInput,
   formatReworkInput,
   parseReworkInput,
+  parseReceiptIdInput,
   validateAcceptancePayload,
   validateEndPayload,
   validateReworkPayload,
@@ -238,6 +241,33 @@ function makeItem(overrides = {}) {
   };
 }
 
+function makeReceipt(overrides = {}) {
+  return {
+    version: 1,
+    id: "RCPT-101",
+    snapshot: {
+      version: 1,
+      capturedAt: "2026-12-15T16:00:00.000Z",
+      root: "/work/demo",
+      resultDigest: "d".repeat(64),
+      checksDigest: "e".repeat(64),
+      evidenceDigest: "f".repeat(64),
+      coverage: "partial",
+      items: [
+        { index: 0, source: "artifact", kind: "file", ref: "docs/guide.md", status: "bound",
+          absPath: "/work/demo/docs/guide.md", bytes: 128, sha256: "b".repeat(64) },
+        { index: 1, source: "check", kind: "command", ref: "npm test", status: "unverifiable",
+          reason: "checks_not_rerun" },
+        { index: 2, source: "artifact", kind: "file", ref: "../outside.txt", status: "skipped",
+          reason: "outside_cwd" },
+      ],
+      counts: { artifacts: 2, checks: 1, references: 0, bound: 1, unverifiable: 1, skipped: 1 },
+    },
+    lastCheck: null,
+    ...overrides,
+  };
+}
+
 const pending = makeItem();
 const accepted = makeItem({
   id: "WI-102",
@@ -252,6 +282,22 @@ const accepted = makeItem({
     at: "2026-12-15T16:00:00.000Z",
   },
   updatedAt: "2026-12-15T16:00:00.000Z",
+});
+const receiptAccepted = makeItem({
+  id: "WI-110",
+  title: "带回执快照的验收",
+  updatedAt: "2026-12-15T16:20:00.000Z",
+  verification: { state: "accepted" },
+  acceptance: {
+    verdict: "accepted",
+    byType: "user",
+    by: "local-user",
+    basedOnRevision: 3,
+    note: "回执已核对",
+    at: "2026-12-15T16:20:00.000Z",
+    commandId: "cmd-accept-110",
+    receipt: makeReceipt(),
+  },
 });
 const rejected = makeItem({
   id: "WI-103",
@@ -1704,6 +1750,78 @@ console.log("ok: the end bridge submits /sam-end without a revision, validates i
 console.log("ok: the rework bridge submits /sam-rework <id>, validates its input, and surfaces host errors");
 
 // ---------------------------------------------------------------------------
+// Receipt bridges: id-only lines, and sourceEventSeq survives only when the
+// host really refreshed the projection (so the dock can wait for that truth).
+// ---------------------------------------------------------------------------
+
+for (const [label, factory, command] of [
+  ["recheck", client.createRecheckSubmitter, RECHECK_COMMAND],
+  ["void", client.createVoidSubmitter, VOID_COMMAND],
+]) {
+  const executed = [];
+  let nextResponse = {
+    ok: true,
+    value: {
+      commandId: "cmd-" + label + "-8",
+      result: { kind: "success", sourceEventSeq: 81, text: "Recorded." },
+    },
+  };
+  const submit = factory(async (...args) => {
+    executed.push(args);
+    return nextResponse;
+  }, "owner-A");
+
+  assert.deepEqual(await submit({ id: " WI-42 " }), {
+    ok: true,
+    commandId: "cmd-" + label + "-8",
+    text: "Recorded.",
+    sourceEventSeq: 81,
+  });
+  assert.equal(executed[0][0], "owner-A");
+  assert.equal(executed[0][1], "/" + command + " WI-42");
+  assert.deepEqual(executed[0][2], []);
+  assert.deepEqual(parseReceiptIdInput(executed[0][1].slice(("/" + command + " ").length)), { id: "WI-42" });
+
+  nextResponse = {
+    ok: true,
+    value: { commandId: "cmd-" + label + "-9", result: { kind: "success", text: "Saved." } },
+  };
+  const withoutRefresh = await submit({ id: "WI-43" });
+  assert.equal(withoutRefresh.ok, true);
+  assert.equal("sourceEventSeq" in withoutRefresh, false, "no refresh means no projection token");
+
+  for (const bad of [{ id: "WI 42" }, { id: "" }, null]) {
+    const invalid = await submit(bad);
+    assert.equal(invalid.ok, false);
+  }
+  assert.equal(executed.length, 2, "invalid receipt ids never reach the host bridge");
+
+  nextResponse = {
+    ok: true,
+    value: { commandId: "cmd-refused", result: { kind: "error", text: "No such work item." } },
+  };
+  const refused = await submit({ id: "WI-404" });
+  assert.equal(refused.ok, false);
+  assert.match(refused.error, /No such work item/);
+
+  nextResponse = { ok: false, error: { code: "offline", message: "Host unavailable" } };
+  const unavailable = await submit({ id: "WI-42" });
+  assert.equal(unavailable.ok, false);
+  assert.match(unavailable.error, /Host unavailable/);
+
+  nextResponse = { ok: true, value: { result: { kind: "success", text: "Saved." } } };
+  const noCommand = await submit({ id: "WI-42" });
+  assert.equal(noCommand.ok, false);
+  assert.match(noCommand.error, /no commandId/);
+
+  const thrown = factory(async () => { throw new Error("bridge closed"); }, "owner-A");
+  const dropped = await thrown({ id: "WI-42" });
+  assert.equal(dropped.ok, false);
+  assert.match(dropped.error, /bridge closed/);
+}
+console.log("ok: receipt bridges submit /sam-recheck and /sam-void id-only lines and only forward a real refresh token");
+
+// ---------------------------------------------------------------------------
 // apply(): optional sidebarRight injection, slot wiring, style installation
 // ---------------------------------------------------------------------------
 
@@ -1770,6 +1888,8 @@ console.log("ok: the rework bridge submits /sam-rework <id>, validates its input
     const props = registration.def.inject("session-A");
     assert.equal(typeof props.submitAcceptance, "function");
     assert.equal(typeof props.submitEnd, "function");
+    assert.equal(typeof props.submitRecheck, "function");
+    assert.equal(typeof props.submitVoid, "function");
     assert.equal(typeof props.openArtifact, "function");
 
     const submitResult = await props.submitAcceptance({
@@ -1782,6 +1902,14 @@ console.log("ok: the rework bridge submits /sam-rework <id>, validates its input
     assert.equal(endResult.ok, true);
     assert.equal(endResult.commandId, "cmd-77");
     assert.deepEqual(remoteCalls[1], ["session-A", "/sam-end WI-101 No longer needed", []]);
+
+    const recheckResult = await props.submitRecheck({ id: "WI-101" });
+    assert.equal(recheckResult.ok, true);
+    assert.deepEqual(remoteCalls[2], ["session-A", "/sam-recheck WI-101", []]);
+
+    const voidResult = await props.submitVoid({ id: "WI-101" });
+    assert.equal(voidResult.ok, true);
+    assert.deepEqual(remoteCalls[3], ["session-A", "/sam-void WI-101", []]);
 
     const openResult = await props.openArtifact(pending, pending.result.artifacts[0]);
     assert.equal(openResult.ok, true);
@@ -2287,5 +2415,223 @@ console.log("ok: S-33 — every render runs the same hook sequence (order contra
   assert.equal(findAttr(view, "data-sam-acceptance-record", "rejected") !== undefined, true, "the source acceptance remains a rejection");
 }
 console.log("ok: rejection shows an independent rework button; the linked item and history appear only after the projection updates");
+
+// ---------------------------------------------------------------------------
+// R1 receipt: older acceptances have no snapshot, current ones show scope and
+// raw details. Recheck/void stay busy until the authoritative projection lands.
+// ---------------------------------------------------------------------------
+
+{
+  const state = dockState([accepted, receiptAccepted]);
+  const runtime = makeHookRenderer({
+    useProjection: () => state,
+    t,
+    submitRecheck: async () => ({ ok: false }),
+    submitVoid: async () => ({ ok: false }),
+  });
+  let view = runtime.render();
+  findAttr(view, "data-sam-tab", "accepted").props.onClick();
+  view = runtime.render();
+  view = openRow(runtime, "WI-102");
+  let receipt = findAttr(view, "data-sam-receipt");
+  assert.ok(receipt, "an accepted item always shows the receipt area");
+  assert.equal(receipt.props["data-sam-receipt-state"], "legacy");
+  assert.ok(compact(receipt).includes(zh["receipt.old"]), "a pre-receipt acceptance says it cannot be rechecked");
+  assert.equal(findAttr(receipt, "data-sam-receipt-recheck"), undefined, "legacy acceptances never get a recheck button");
+  assert.ok(findAttr(receipt, "data-sam-receipt-void", "WI-102"), "a legacy acceptance can still be voided");
+  findAttr(view, "data-sam-back").props.onClick();
+  view = runtime.render();
+  view = openRow(runtime, "WI-110");
+  receipt = findAttr(view, "data-sam-receipt");
+  assert.equal(receipt.props["data-sam-receipt-state"], "captured");
+  assert.equal(receipt.props["data-sam-receipt-id"], "RCPT-101");
+  assert.equal(receipt.props["data-sam-receipt-busy"], "false");
+  const summary = compact(receipt);
+  assert.ok(summary.includes(fill("receipt.snapshotSummary", {
+    bound: "1", unverifiable: "1", skipped: "1", total: "3",
+  })), "the receipt states its exact evidence scope");
+  assert.ok(summary.includes(fill("receipt.captured", { time: client.timeText("2026-12-15T16:00:00.000Z") })));
+  assert.ok(summary.includes(zh["receipt.noCheck"]), "a receipt without a recheck asks for an explicit one");
+  assert.equal(findAttr(receipt, "data-sam-receipt-last-check"), undefined);
+  assert.equal(findAttr(view, "data-sam-receipt-recheck", "WI-110").props.disabled, false);
+  assert.equal(findAttr(view, "data-sam-receipt-void", "WI-110").props.disabled, false);
+  const raw = findAttr(receipt, "data-sam-receipt-raw");
+  assert.ok(raw, "raw receipt JSON is available on demand");
+  assert.ok(String(raw.props.children).includes('"checks_not_rerun"'));
+  assert.ok(String(raw.props.children).includes('"symlink"') === false);
+}
+console.log("ok: receipt detail states scope, legacy limit and raw snapshot; both actions are exposed only where valid");
+
+{
+  const clock = installFakeClock();
+  try {
+    let state = dockState([receiptAccepted]);
+    const calls = [];
+    let resolveCommand;
+    const submitRecheck = (request) => {
+      calls.push(request);
+      return new Promise((resolve) => { resolveCommand = resolve; });
+    };
+    const runtime = makeHookRenderer({
+      useProjection: () => state,
+      t,
+      submitRecheck,
+      submitVoid: async () => ({ ok: false }),
+    });
+    let view = runtime.render();
+    findAttr(view, "data-sam-tab", "accepted").props.onClick();
+    view = runtime.render();
+    view = openRow(runtime, "WI-110");
+
+    const click = findAttr(view, "data-sam-receipt-recheck", "WI-110").props.onClick();
+    assert.deepEqual(calls, [{ id: "WI-110" }], "recheck sends the id and nothing else");
+    view = runtime.render();
+    let receipt = findAttr(view, "data-sam-receipt");
+    assert.equal(receipt.props["data-sam-receipt-busy"], "recheck");
+    assert.equal(findAttr(view, "data-sam-receipt-recheck", "WI-110").props.disabled, true);
+    assert.equal(findAttr(view, "data-sam-receipt-recheck", "WI-110").props["aria-busy"], "true");
+    assert.ok(compact(findAttr(view, "data-sam-receipt-recheck", "WI-110")).includes(zh["receipt.recheckWorking"]));
+    assert.equal(findAttr(view, "data-sam-receipt-last-check"), undefined, "submission does not fabricate a check result");
+
+    resolveCommand({ ok: true, commandId: "cmd-recheck-110", text: "已复核", sourceEventSeq: 91 });
+    await click;
+    view = runtime.render();
+    receipt = findAttr(view, "data-sam-receipt");
+    assert.equal(receipt.props["data-sam-receipt-busy"], "recheck",
+      "an acknowledged command stays busy until its projection arrives");
+    assert.equal(receipt.props["data-sam-receipt-state"], "captured");
+    assert.equal(findAttr(view, "data-sam-receipt-last-check"), undefined);
+    assert.equal(findAttr(view, "data-sam-receipt-void", "WI-110").props.disabled, true);
+
+    const checked = {
+      ...receiptAccepted,
+      acceptance: {
+        ...receiptAccepted.acceptance,
+        receipt: {
+          ...receiptAccepted.acceptance.receipt,
+          lastCheck: {
+            commandId: "cmd-recheck-110",
+            at: "2026-12-15T16:30:00.000Z",
+            byType: "user",
+            by: "local-user",
+            outcome: "changed",
+            counts: { tracked: 1, same: 0, changed: 1, missing: 0, unstable: 0, unavailable: 0 },
+            files: [{ index: 0, ref: "docs/guide.md", status: "changed",
+              expectedSha256: "b".repeat(64), sha256: "c".repeat(64), bytes: 129 }],
+          },
+        },
+      },
+    };
+    state = dockState([checked]);
+    view = runtime.render();
+    view = runtime.render();
+    receipt = findAttr(view, "data-sam-receipt");
+    assert.equal(receipt.props["data-sam-receipt-busy"], "false", "the matching projection releases the busy state");
+    assert.equal(receipt.props["data-sam-receipt-state"], "changed");
+    const last = findAttr(receipt, "data-sam-receipt-last-check", "changed");
+    assert.ok(last, "the latest explicit check outcome is visible");
+    assert.ok(compact(last).includes(zh["receipt.outcome.changed"]));
+    assert.ok(compact(last).includes("一致 0/1 · 变更 1"));
+    assert.equal(findAttr(view, "data-sam-receipt-recheck", "WI-110").props.disabled, false);
+    assert.equal(findAttr(view, "data-sam-receipt-void", "WI-110").props.disabled, false);
+    assert.ok(compact(findAttr(view, "data-sam-feedback")).includes("已复核"));
+  } finally {
+    clock.restore();
+  }
+}
+console.log("ok: recheck stays busy until its own projection, then shows the new check without touching the snapshot");
+
+{
+  const clock = installFakeClock();
+  try {
+    let state = dockState([receiptAccepted]);
+    const calls = [];
+    let resolveCommand;
+    const submitVoid = (request) => {
+      calls.push(request);
+      return new Promise((resolve) => { resolveCommand = resolve; });
+    };
+    const runtime = makeHookRenderer({
+      useProjection: () => state,
+      t,
+      submitVoid,
+      submitRecheck: () => { throw new Error("recheck must not run while confirming void"); },
+    });
+    let view = runtime.render();
+    findAttr(view, "data-sam-tab", "accepted").props.onClick();
+    view = runtime.render();
+    view = openRow(runtime, "WI-110");
+    const before = findAttr(view, "data-sam-acceptance-record");
+    assert.equal(before.props["data-sam-acceptance-record"], "accepted");
+
+    findAttr(view, "data-sam-receipt-void", "WI-110").props.onClick();
+    view = runtime.render();
+    assert.equal(calls.length, 0, "the first click only asks for confirmation");
+    assert.ok(findAttr(view, "data-sam-receipt-void-confirm-box"));
+    assert.ok(compact(findAttr(view, "data-sam-receipt-void-confirm-box")).includes(zh["receipt.voidConfirm"]));
+    assert.equal(findAttr(view, "data-sam-receipt-void", "WI-110"), undefined);
+    assert.equal(findAttr(view, "data-sam-receipt-recheck", "WI-110").props.disabled, true,
+      "recheck cannot compete with an open void confirmation");
+    findAttr(view, "data-sam-receipt-void-cancel", "WI-110").props.onClick();
+    view = runtime.render();
+    assert.equal(calls.length, 0);
+    assert.equal(findAttr(view, "data-sam-receipt-void-confirm-box"), undefined);
+    assert.ok(findAttr(view, "data-sam-receipt-void", "WI-110"));
+    assert.equal(findAttr(view, "data-sam-receipt-recheck", "WI-110").props.disabled, false);
+
+    findAttr(view, "data-sam-receipt-void", "WI-110").props.onClick();
+    view = runtime.render();
+    const confirm = findAttr(view, "data-sam-receipt-void-confirm", "WI-110").props.onClick();
+    assert.deepEqual(calls, [{ id: "WI-110" }]);
+    view = runtime.render();
+    let receipt = findAttr(view, "data-sam-receipt");
+    assert.equal(receipt.props["data-sam-receipt-busy"], "void");
+    assert.equal(receipt.props["data-sam-receipt-state"], "captured");
+    assert.equal(findAttr(view, "data-sam-acceptance-record").props["data-sam-acceptance-record"], "accepted",
+      "void is never applied optimistically");
+    assert.equal(findAttr(view, "data-sam-receipt-confirm-box"), undefined);
+    const voidBusyButton = findAttr(view, "data-sam-receipt-void", "WI-110");
+    assert.ok(voidBusyButton);
+    assert.equal(compact(voidBusyButton), zh["receipt.voidWorking"]);
+    assert.equal(voidBusyButton.props["aria-busy"], "true");
+    assert.equal(voidBusyButton.props.disabled, true);
+
+    resolveCommand({ ok: true, commandId: "cmd-void-110", text: "已作废", sourceEventSeq: 92 });
+    await confirm;
+    view = runtime.render();
+    receipt = findAttr(view, "data-sam-receipt");
+    assert.equal(receipt.props["data-sam-receipt-busy"], "void", "still waiting for the void projection");
+    assert.equal(receipt.props["data-sam-receipt-state"], "captured");
+    assert.equal(compact(findAttr(view, "data-sam-receipt-void", "WI-110")), zh["receipt.voidWorking"]);
+
+    const voidedAcceptance = {
+      ...receiptAccepted.acceptance,
+      voided: {
+        at: "2026-12-15T16:40:00.000Z",
+        byType: "user",
+        by: "local-user",
+        commandId: "cmd-void-110",
+        note: "需要重新取证",
+      },
+    };
+    state = dockState([{ ...receiptAccepted, verification: { state: "unverified" }, acceptance: voidedAcceptance }]);
+    view = runtime.render();
+    view = runtime.render();
+    receipt = findAttr(view, "data-sam-receipt");
+    assert.equal(receipt.props["data-sam-receipt-busy"], "false");
+    assert.equal(receipt.props["data-sam-receipt-state"], "voided");
+    assert.equal(findAttr(view, "data-sam-acceptance-record").props["data-sam-acceptance-record"], "voided");
+    assert.ok(compact(receipt).includes(fill("receipt.voidNote", { note: "需要重新取证" })));
+    assert.ok(compact(receipt).includes(zh["receipt.voidedHint"]));
+    assert.equal(findAttr(receipt, "data-sam-receipt-recheck"), undefined, "a voided receipt cannot be rechecked");
+    assert.equal(findAttr(receipt, "data-sam-receipt-void"), undefined, "a voided receipt cannot be voided again");
+    assert.equal(findAttr(receipt, "data-sam-receipt-void-confirm"), undefined);
+    assert.ok(findAttr(view, "data-sam-review-form"), "void returns the item to review while keeping done");
+    assert.ok(compact(findAttr(view, "data-sam-feedback")).includes("已作废"));
+  } finally {
+    clock.restore();
+  }
+}
+console.log("ok: void requires confirmation, never mutates locally, and the void projection restores review while keeping the audit record");
 
 console.log("\nclient checks passed");
